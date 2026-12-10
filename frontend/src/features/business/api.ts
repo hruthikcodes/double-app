@@ -103,3 +103,12 @@ export function useRemoveStaff(businessId: string) {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["business", businessId, "staff"] }),
   });
 }
+
+/** Any business the current user may see (their own, or any for admins). */
+export function useBusinessById(id: string | null | undefined) {
+  return useQuery({
+    queryKey: ["business", "byId", id],
+    queryFn: () => api<Business>(`/businesses/${id}`),
+    enabled: !!id,
+  });
+}

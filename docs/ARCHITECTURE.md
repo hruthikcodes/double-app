@@ -36,6 +36,32 @@ serialise the result. Services own transactions and write audit-log rows for sta
 - **Only verified redemptions count** toward earnings, fees, statements and invoices.
 - **Time:** the API stores UTC; reporting periods (months, "today") are computed in Asia/Kolkata.
 
+## Campaigns, matching and deals
+
+- **Campaign fee terms** (`double_fee_per_bill_paise`, `double_fee_cap_paise`) and the code-expiry
+  and refund-window defaults are copied from `platform_settings` when a campaign is created, so
+  later settings changes never touch existing campaigns. Admin-created campaigns are `is_managed`.
+- **Statuses:** `draft → active ⇄ paused → completed`, any open state → `cancelled`. Completing or
+  cancelling ends accepted deals and withdraws open proposals (each with a `deal_events` row).
+- **Can an offer issue codes?** `services/issuing.py` is the single answer, used by the campaign API
+  now and by the public offer page in Phase 4. It returns a reason code when issuing is blocked:
+  business suspended, draft, paused, not started, ended, budget reached (live commission ≥ budget),
+  `max_redemptions` reached (live redemptions + unexpired outstanding codes), or the deal's own
+  budget reached.
+- **Matching:** `core/matching_config.py` holds the weights (40 areas / 15 city / 25 age /
+  10 topic / 10 track record) and the scoring maths. Every term is clamped to 0–1, so scores are
+  0–100. `services/matching.py` turns each verified, active influencer's audience shares into
+  signals and a "why" sentence, e.g. *"25% of followers in Chandanagar, 8% in Miyapur · 70% in
+  Hyderabad · 75% aged 18–34 · food · new to Double"*. Track record = half volume
+  (verified bills / 100, capped) plus half conversion (verified bills / codes issued).
+- **Deals:** `services/deals.py` is the state machine. The business (owner or admin) proposes; the
+  influencer accepts, declines or counters; the business accepts a counter or withdraws; the
+  business can end an accepted deal. Each step writes a `deal_events` row (the history), notifies
+  the other side (owner **and** the admin running a managed campaign) and writes an audit row.
+  A partial unique index allows only one open deal per influencer per campaign.
+- **Offer links:** accepting generates a unique slug `<business>-x-<handle>` (`-2`, `-3`, … on
+  collision). The public URL is `PUBLIC_BASE_URL/o/<slug>`.
+
 ## Auth and sessions
 
 - Passwords: argon2id (m=19 MiB, t=2, p=1 — OWASP baseline, sized for a 1 GB server). Unknown

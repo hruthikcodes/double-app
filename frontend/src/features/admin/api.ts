@@ -97,3 +97,11 @@ export function useAdminCreateBusiness() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["admin", "businesses"] }),
   });
 }
+
+/** Active businesses for pickers (e.g. "Which business is this managed campaign for?"). */
+export function useBusinessOptions() {
+  return useQuery({
+    queryKey: ["admin", "businesses", "options"],
+    queryFn: () => api<Page<AdminBusinessListItem>>("/admin/businesses", { query: { status: "active", page_size: 100 } }),
+  });
+}

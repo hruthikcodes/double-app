@@ -22,6 +22,24 @@ const AdminOverviewPage = lazy(() => import("@/pages/admin/AdminOverviewPage"));
 const AdminVerificationPage = lazy(() => import("@/pages/admin/AdminVerificationPage"));
 const AdminInfluencerPage = lazy(() => import("@/pages/admin/AdminInfluencerPage"));
 const AdminBusinessesPage = lazy(() => import("@/pages/admin/AdminBusinessesPage"));
+const CampaignsPage = lazy(() => import("@/pages/campaigns/CampaignsPage"));
+const CampaignNewPage = lazy(() => import("@/pages/campaigns/CampaignNewPage"));
+const CampaignEditPage = lazy(() => import("@/pages/campaigns/CampaignEditPage"));
+const CampaignDetailPage = lazy(() => import("@/pages/campaigns/CampaignDetailPage"));
+const FindInfluencersPage = lazy(() => import("@/pages/campaigns/FindInfluencersPage"));
+const DealsPage = lazy(() => import("@/pages/deals/DealsPage"));
+const DealDetailPage = lazy(() => import("@/pages/deals/DealDetailPage"));
+
+/** Campaign screens, mounted under /app/campaigns (owners) and /admin/campaigns (Double team). */
+function campaignRoutes(base: string) {
+  return [
+    <Route key="list" path={base} element={<CampaignsPage />} />,
+    <Route key="new" path={`${base}/new`} element={<CampaignNewPage />} />,
+    <Route key="detail" path={`${base}/:id`} element={<CampaignDetailPage />} />,
+    <Route key="edit" path={`${base}/:id/edit`} element={<CampaignEditPage />} />,
+    <Route key="find" path={`${base}/:id/find`} element={<FindInfluencersPage />} />,
+  ];
+}
 
 export default function App() {
   return (
@@ -48,6 +66,11 @@ export default function App() {
             <Route path="/app/notifications" element={<NotificationsPage />} />
             <Route element={<RequireRole roles={["business_owner"]} />}>
               <Route path="/app/business" element={<BusinessSettingsPage />} />
+              {campaignRoutes("/app/campaigns")}
+            </Route>
+            <Route element={<RequireRole roles={["business_owner", "influencer", "admin"]} />}>
+              <Route path="/app/deals" element={<DealsPage />} />
+              <Route path="/app/deals/:id" element={<DealDetailPage />} />
             </Route>
             <Route element={<RequireRole roles={["influencer"]} />}>
               <Route path="/app/profile" element={<InfluencerProfilePage />} />
@@ -57,6 +80,7 @@ export default function App() {
               <Route path="/admin/verification" element={<AdminVerificationPage />} />
               <Route path="/admin/verification/:id" element={<AdminInfluencerPage />} />
               <Route path="/admin/businesses" element={<AdminBusinessesPage />} />
+              {campaignRoutes("/admin/campaigns")}
             </Route>
           </Route>
           <Route path="/redeem" element={<Navigate to="/app/dashboard" replace />} />

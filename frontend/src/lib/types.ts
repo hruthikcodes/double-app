@@ -160,3 +160,126 @@ export type Notification = {
   read_at: string | null;
   created_at: string;
 };
+
+export type CampaignStatus = "draft" | "active" | "paused" | "completed" | "cancelled";
+export type DealStatus = "proposed" | "countered" | "accepted" | "declined" | "withdrawn" | "ended";
+
+export type CampaignBranch = { id: string; name: string; address: string; locality_name: string; is_active: boolean };
+
+export type Campaign = {
+  id: string;
+  business_id: string;
+  business_name: string;
+  is_managed: boolean;
+  title: string;
+  offer_text: string;
+  terms: string | null;
+  target_city: City;
+  target_localities: { id: string; name: string }[];
+  target_age_brackets: AgeBracket[];
+  niches: Niche[];
+  default_commission_bps: number;
+  budget_paise: number;
+  min_bill_paise: number | null;
+  max_redemptions: number | null;
+  code_expiry_hours: number;
+  require_phone: boolean;
+  refund_window_days: number;
+  double_fee_per_bill_paise: number;
+  double_fee_cap_paise: number | null;
+  starts_at: string;
+  ends_at: string;
+  status: CampaignStatus;
+  branches: CampaignBranch[];
+  deal_counts: Partial<Record<DealStatus, number>>;
+  can_issue_codes: boolean;
+  issue_block_reason: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type CampaignListItem = {
+  id: string;
+  business_id: string;
+  business_name: string;
+  is_managed: boolean;
+  title: string;
+  offer_text: string;
+  status: CampaignStatus;
+  starts_at: string;
+  ends_at: string;
+  default_commission_bps: number;
+  budget_paise: number;
+  accepted_deals: number;
+  open_proposals: number;
+  created_at: string;
+};
+
+export type MatchResult = {
+  influencer_id: string;
+  handle: string;
+  display_name: string;
+  platform: Platform;
+  follower_count: number;
+  niches: Niche[];
+  avatar_url: string | null;
+  score: number;
+  breakdown: { locality: number; city: number; age: number; niche: number; performance: number };
+  reasons: string[];
+  explanation: string;
+  locality_share_bps: number;
+  city_share_bps: number;
+  age_share_bps: number;
+  past_campaigns: number;
+  verified_bills: number;
+  existing_deal: { id: string; status: DealStatus } | null;
+};
+
+export type Deal = {
+  id: string;
+  status: DealStatus;
+  commission_bps: number;
+  budget_paise: number | null;
+  message: string | null;
+  slug: string | null;
+  offer_url: string | null;
+  accepted_at: string | null;
+  ended_at: string | null;
+  awaiting: "business" | "influencer" | null;
+  campaign: {
+    id: string;
+    title: string;
+    offer_text: string;
+    terms: string | null;
+    business_id: string;
+    business_name: string;
+    status: CampaignStatus;
+    is_managed: boolean;
+    starts_at: string;
+    ends_at: string;
+    default_commission_bps: number;
+    budget_paise: number;
+    branch_areas: string[];
+  };
+  influencer: {
+    id: string;
+    handle: string;
+    display_name: string;
+    follower_count: number;
+    avatar_url: string | null;
+    niches: Niche[];
+  };
+  created_at: string;
+  updated_at: string;
+};
+
+export type DealEvent = {
+  id: string;
+  type: "proposed" | "countered" | "accepted" | "declined" | "withdrawn" | "ended";
+  actor_name: string | null;
+  actor_side: "business" | "influencer" | "admin" | "system";
+  payload: { commission_bps?: number; budget_paise?: number | null; message?: string | null; reason?: string; previous?: { commission_bps: number; budget_paise: number | null } };
+  created_at: string;
+};
+
+export type DealDetail = Deal & { events: DealEvent[] };

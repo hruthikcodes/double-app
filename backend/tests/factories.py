@@ -1,5 +1,8 @@
 """Direct-to-database builders for tests (faster than going through the API)."""
 
+from datetime import timedelta
+from typing import Any
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -10,12 +13,21 @@ from app.models import (
     AudienceLocalityShare,
     Branch,
     Business,
+    Campaign,
     City,
+    Deal,
     InfluencerProfile,
     Locality,
     User,
 )
-from app.models.enums import AgeBracket, BusinessCategory, Platform, VerificationStatus
+from app.models.enums import (
+    AgeBracket,
+    BusinessCategory,
+    CampaignStatus,
+    DealStatus,
+    Platform,
+    VerificationStatus,
+)
 
 PNG_BYTES = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
 
@@ -93,3 +105,86 @@ def make_influencer(
     db.add(profile)
     db.commit()
     return profile
+
+
+def campaign_payload(db: Session, branch_ids: list[Any], **overrides: Any) -> dict[str, Any]:
+    """JSON body for POST /campaigns — the §12 "Free coffee with lunch" campaign by default."""
+    now = clock.now()
+    body: dict[str, Any] = {
+        "title": "Lunch rush",
+        "offer_text": "Free coffee with lunch",
+        "terms": "One per customer. Dine-in only.",
+        "target_city_id": str(city(db).id),
+        "target_locality_ids": [
+            str(locality(db, "Chandanagar").id),
+            str(locality(db, "Miyapur").id),
+        ],
+        "target_age_brackets": ["18-24", "25-34"],
+        "niches": ["food"],
+        "default_commission_bps": 1000,
+        "budget_paise": 500000,
+        "starts_at": (now - timedelta(hours=1)).isoformat(),
+        "ends_at": (now + timedelta(days=30)).isoformat(),
+        "branch_ids": [str(b) for b in branch_ids],
+    }
+    body.update(overrides)
+    return body
+
+
+def make_campaign(
+    db: Session,
+    business: Business,
+    branches: list[Branch],
+    creator: User,
+    **overrides: Any,
+) -> Campaign:
+    now = clock.now()
+    values: dict[str, Any] = {
+        "business_id": business.id,
+        "created_by_user_id": creator.id,
+        "title": "Lunch rush",
+        "offer_text": "Free coffee with lunch",
+        "target_city_id": city(db).id,
+        "target_locality_ids": [locality(db, "Chandanagar").id, locality(db, "Miyapur").id],
+        "target_age_brackets": ["18-24", "25-34"],
+        "niches": ["food"],
+        "default_commission_bps": 1000,
+        "budget_paise": 500000,
+        "code_expiry_hours": 72,
+        "refund_window_days": 3,
+        "double_fee_per_bill_paise": 3000,
+        "double_fee_cap_paise": 150000,
+        "starts_at": now - timedelta(hours=1),
+        "ends_at": now + timedelta(days=30),
+        "status": CampaignStatus.active,
+        "branch_ids": [b.id for b in branches],
+    }
+    values.update(overrides)
+    campaign = Campaign(**values)
+    db.add(campaign)
+    db.commit()
+    return campaign
+
+
+def make_deal(
+    db: Session,
+    campaign: Campaign,
+    influencer: InfluencerProfile,
+    *,
+    status: DealStatus = DealStatus.accepted,
+    commission_bps: int | None = None,
+    budget_paise: int | None = None,
+    slug: str | None = None,
+) -> Deal:
+    deal = Deal(
+        campaign_id=campaign.id,
+        influencer_id=influencer.id,
+        status=status,
+        commission_bps=commission_bps or campaign.default_commission_bps,
+        budget_paise=budget_paise,
+        slug=slug or (f"deal-{influencer.handle}" if status == DealStatus.accepted else None),
+        accepted_at=clock.now() if status == DealStatus.accepted else None,
+    )
+    db.add(deal)
+    db.commit()
+    return deal

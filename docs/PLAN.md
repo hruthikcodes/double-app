@@ -51,12 +51,12 @@ from the first unchecked item.
 - [x] Admin: businesses list, suspend/reactivate, per-branch pricing plan, set up a business for managed campaigns
 
 ## Phase 3 — Campaigns, matching and deals
-- [ ] Campaign CRUD (owner + admin managed), fee settings copied at creation, status transitions
-- [ ] Matching service (weights in one config module) + explanations + filters + unit tests
-- [ ] Deals: propose / counter / accept / decline / withdraw / end with `deal_events`, notifications, audit
-- [ ] Offer slug generation on acceptance
-- [ ] Frontend: campaign list/create/detail, find influencers, deal pages with history, influencer deal inbox, copy link + caption
-- [ ] Tests
+- [x] Campaign CRUD (owner + admin managed), fee settings copied at creation, status transitions
+- [x] Matching service (weights in one config module) + explanations + filters + unit tests
+- [x] Deals: propose / counter / accept / decline / withdraw / end with `deal_events`, notifications, audit
+- [x] Offer slug generation on acceptance
+- [x] Frontend: campaign list/create/detail, find influencers, deal pages with history, influencer deal inbox, copy link + caption
+- [x] Tests — 109 backend tests green (campaigns, matching ranking/explanations/filters, deal flow + access)
 
 ## Phase 4 — Codes and redemption
 - [ ] `calculate_split` pure function + full §7.7 test list; campaign fee recompute in verification order

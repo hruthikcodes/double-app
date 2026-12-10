@@ -72,3 +72,18 @@ export function formatDate(iso: string | null | undefined): string {
 export function formatTime(iso: string | null | undefined): string {
   return iso ? TIME.format(new Date(iso)) : "—";
 }
+
+const ISO_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: IST, year: "numeric", month: "2-digit", day: "2-digit" });
+
+/** A timestamp → "YYYY-MM-DD" in India time, for <input type="date">. */
+export function toISTDateInput(iso: string | Date): string {
+  return ISO_DAY.format(typeof iso === "string" ? new Date(iso) : iso);
+}
+
+/** "2026-12-10" → start or end of that day in India time, as an ISO string with offset. */
+export function istDayStart(day: string): string {
+  return `${day}T00:00:00+05:30`;
+}
+export function istDayEnd(day: string): string {
+  return `${day}T23:59:59+05:30`;
+}

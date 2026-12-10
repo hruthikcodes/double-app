@@ -52,8 +52,9 @@ function describedBy(id: string, hint?: ReactNode, error?: string) {
 
 export const TextField = forwardRef<
   HTMLInputElement,
-  FieldChrome & Omit<InputHTMLAttributes<HTMLInputElement>, "className"> & { prefix?: ReactNode }
->(function TextField({ label, hint, error, className, optional, prefix, id, ...rest }, ref) {
+  FieldChrome &
+    Omit<InputHTMLAttributes<HTMLInputElement>, "className" | "prefix"> & { prefix?: ReactNode; suffix?: ReactNode }
+>(function TextField({ label, hint, error, className, optional, prefix, suffix, id, ...rest }, ref) {
   const autoId = useId();
   const fieldId = id ?? autoId;
   const input = (
@@ -62,18 +63,25 @@ export const TextField = forwardRef<
       id={fieldId}
       aria-invalid={error ? true : undefined}
       aria-describedby={describedBy(fieldId, hint, error)}
-      className={clsx(inputClasses, prefix != null && "pl-8")}
+      className={clsx(inputClasses, prefix != null && "pl-8", suffix != null && "pr-16")}
       {...rest}
     />
   );
   return (
     <FieldShell id={fieldId} label={label} hint={hint} error={error} className={className} optional={optional}>
-      {prefix != null ? (
+      {prefix != null || suffix != null ? (
         <div className="relative">
-          <span className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-muted">
-            {prefix}
-          </span>
+          {prefix != null && (
+            <span className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-muted">
+              {prefix}
+            </span>
+          )}
           {input}
+          {suffix != null && (
+            <span className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-sm text-muted">
+              {suffix}
+            </span>
+          )}
         </div>
       ) : (
         input
