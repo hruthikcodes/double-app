@@ -38,8 +38,7 @@ Phone width (360 px), from the demo data (`uv run python -m app.cli demo --with-
             └─────────────────────────────────────────────────────────────────────┘
 ```
 
-More detail in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). Server setup and runbook:
-[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) (Phase 7).
+More detail in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ## Local development
 
@@ -63,6 +62,17 @@ npm run dev                 # http://localhost:5173, proxies /api to :8000
 
 Tests and checks: `uv run pytest`, `uv run ruff check .` (backend); `npm run typecheck`,
 `npm run lint`, `npm run build` (frontend).
+
+## Deployment and CI
+
+- **Live** at <http://140.245.203.219> (HTTP until a domain is connected).
+- **Server:** one Oracle VM, set up once with `deploy/scripts/bootstrap_server.sh`. Updates use
+  `deploy/scripts/deploy.sh` (pull → migrate → restart → build → health check). The runbook (logs,
+  backups, restore, demo accounts, firewall) is [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
+- **CI:** GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs on every
+  push and pull request: ruff, a migration check and pytest on PostgreSQL 16; the frontend
+  typecheck, lint and build; and shellcheck. To deploy from GitHub, run the workflow by hand on
+  `main`. This needs four repository secrets (see `docs/DEPLOYMENT.md` → CI/CD).
 
 ## Docs
 

@@ -4,7 +4,8 @@ Double connects local businesses with influencers whose followers live nearby, i
 offer codes, and tracks every verified sale. Full scope: `docs/BRIEF.md`. Progress: `docs/PLAN.md`.
 
 ## Resuming work
-1. Read this file, then `docs/PLAN.md`; continue from the first unchecked item.
+1. Read this file, then `docs/PLAN.md`; continue from the first unchecked item (Phase 8, HTTPS,
+   waits until the human gives a domain).
 2. Check "Pending manual steps" in `docs/PLAN.md` before pushing or deploying.
 3. At the end of each phase: lint + tests (+ frontend build if it changed) → update `docs/PLAN.md`
    → Conventional Commit → `git push origin main` → short summary incl. manual steps for the human.
@@ -30,6 +31,7 @@ backend/   FastAPI app (app/api, core, models, schemas, services, jobs), alembic
 frontend/  React 18 + Vite + TS + Tailwind v4 (src/pages, components, features, lib, styles)
 deploy/    nginx/, systemd/, postgres/, scripts/ (bootstrap_server.sh, deploy.sh, backup.sh, double-manage, lib.sh)
 docs/      BRIEF.md, PLAN.md, ARCHITECTURE.md, DEPLOYMENT.md
+.github/   workflows/ci.yml (GitHub Actions: checks on every push/PR, manual deploy job)
 ```
 
 ## Commands
@@ -49,6 +51,12 @@ Frontend (`cd frontend`):
 - dev: `npm run dev` (proxies `/api` → `127.0.0.1:8000`)
 - checks: `npm run typecheck && npm run lint`
 - build: `NODE_OPTIONS=--max-old-space-size=1024 npm run build`
+
+CI (`.github/workflows/ci.yml`): backend ruff + format check, `alembic upgrade head && alembic check`,
+pytest against a PostgreSQL 16 service (no `.env` there: settings come from environment variables,
+so tests must not rely on `backend/.env`), frontend typecheck + lint + build, and shellcheck of
+`deploy/scripts`. Run the same checks locally before committing. Deploying from GitHub is a manual
+"Run workflow" on `main` (secrets and key setup: `docs/DEPLOYMENT.md` → CI/CD).
 
 ## Conventions
 - **Money is integer paise; percentages are integer basis points.** Never floats. Commission =

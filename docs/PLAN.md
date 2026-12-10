@@ -2,7 +2,8 @@
 
 Source of truth for scope: [`docs/BRIEF.md`](BRIEF.md). This checklist is kept up to date at the
 end of every phase. **Resuming after a restart:** read `CLAUDE.md`, then this file, and continue
-from the first unchecked item.
+from the first unchecked item. Phase 8 is the exception: it starts only when the human gives a
+domain that already points at the server, so skip it until then.
 
 ## Pending manual steps (human)
 
@@ -18,6 +19,13 @@ from the first unchecked item.
       (GitHub → repo → Settings → Deploy keys → Add deploy key → tick "Allow write access"),
       then give Claude the repo's SSH URL (`git@github.com:<owner>/<repo>.git`). Claude then
       runs `git remote add origin … && git push -u origin main`.
+
+- [ ] **Deploy from GitHub (optional, after the GitHub step above).** Create a deploy-only SSH key,
+      allow it to run only `deploy.sh` on the server, and add the repository secrets
+      `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY` and `DEPLOY_KNOWN_HOSTS`. Exact commands and
+      values: `docs/DEPLOYMENT.md` → CI/CD.
+- [ ] **Before real customers:** create your own admin (`double-manage create-admin`) and switch
+      the demo accounts off (`docs/DEPLOYMENT.md` → Demo accounts).
 
 ## Decisions and deviations from the brief
 
@@ -128,5 +136,12 @@ from the first unchecked item.
 - [ ] Nginx `server_name`, certbot, `COOKIE_SECURE=true`, CORS origin, HTTP→HTTPS, renew dry-run, docs
 
 ## Phase 9 — CI/CD
-- [ ] `.github/workflows/ci.yml` (backend ruff + pytest with Postgres service; frontend typecheck, lint, build)
-- [ ] Manual `deploy` job via SSH with `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`; instructions for a deploy-only key
+- [x] `.github/workflows/ci.yml` on every push and PR: backend (ruff lint + format,
+      `alembic upgrade head` + `alembic check`, pytest on a PostgreSQL 16 service), frontend
+      (`npm ci`, typecheck, lint, build), shellcheck of `deploy/scripts`. Checked here: YAML
+      structure, every `run:` script through shellcheck, and the backend steps in a clean copy
+      without `.env` (all pass). It first runs on GitHub once the repo is connected
+- [x] Manual `deploy` job (Actions → CI → Run workflow on `main`, after the checks): SSH with a
+      deploy-only key restricted to `deploy.sh` (forced command); secrets `DEPLOY_HOST`,
+      `DEPLOY_USER`, `DEPLOY_SSH_KEY`, optional `DEPLOY_KNOWN_HOSTS` (host-key pin); a push never
+      cancels a running deploy. Setup steps: `docs/DEPLOYMENT.md` → CI/CD

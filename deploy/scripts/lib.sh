@@ -1,5 +1,6 @@
 # Shared settings and helpers for Double's server scripts. Source it; don't run it.
 # shellcheck shell=bash
+# shellcheck disable=SC2034  # the settings below are used by the scripts that source this file
 
 APP_ROOT=/opt/double                 # code the services run (owned by the deploy user)
 BACKEND_DIR=$APP_ROOT/backend        # synced from the repo; holds the production .env

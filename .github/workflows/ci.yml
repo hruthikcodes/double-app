@@ -1,0 +1,153 @@
+# CI for Double: backend (ruff, migrations, pytest on PostgreSQL 16), frontend (typecheck, lint,
+# build) and the deploy scripts (shellcheck) on every push and pull request.
+# Deploying is manual: Actions → CI → "Run workflow" on main (with "Deploy to the server" ticked)
+# runs the checks, then SSHes into the server and runs deploy/scripts/deploy.sh.
+# Secrets (Settings → Secrets and variables → Actions): DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY,
+# and optionally DEPLOY_KNOWN_HOSTS (pins the server's host key). See docs/DEPLOYMENT.md.
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: Deploy to the server after the checks pass (main only)
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+# A newer push cancels an older run of the same branch. Manual runs have their own group, so a push
+# can never cancel a deploy that is in progress.
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+
+jobs:
+  backend:
+    name: Backend (ruff, migrations, pytest)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: double
+          POSTGRES_PASSWORD: double
+          POSTGRES_DB: double_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U double -d double_test"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      # The tests only ever use TEST_DATABASE_URL; the Alembic check runs against the same database.
+      TEST_DATABASE_URL: postgresql+psycopg://double:double@127.0.0.1:5432/double_test
+      DATABASE_URL: postgresql+psycopg://double:double@127.0.0.1:5432/double_test
+      ENVIRONMENT: test
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.14"
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - name: Install dependencies
+        run: uv sync --frozen
+      - name: Lint
+        run: uv run ruff check . --output-format=github
+      - name: Format
+        run: uv run ruff format --check .
+      - name: Migrations match the models
+        run: |
+          uv run alembic upgrade head
+          uv run alembic check
+      - name: Tests
+        run: uv run pytest
+
+  frontend:
+    name: Frontend (typecheck, lint, build)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Lint
+        run: npm run lint
+      - name: Build
+        run: npm run build
+
+  scripts:
+    name: Deploy scripts (shellcheck)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - name: shellcheck
+        run: shellcheck -x deploy/scripts/*.sh deploy/scripts/double-manage
+
+  deploy:
+    name: Deploy to the server
+    if: github.event_name == 'workflow_dispatch' && inputs.deploy && github.ref == 'refs/heads/main'
+    needs: [backend, frontend, scripts]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    concurrency:
+      group: production-deploy
+      cancel-in-progress: false
+    steps:
+      - name: Check the deploy secrets
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          missing=""
+          [ -n "$DEPLOY_HOST" ] || missing="$missing DEPLOY_HOST"
+          [ -n "$DEPLOY_USER" ] || missing="$missing DEPLOY_USER"
+          [ -n "$DEPLOY_SSH_KEY" ] || missing="$missing DEPLOY_SSH_KEY"
+          if [ -n "$missing" ]; then
+            echo "::error::Add these repository secrets first:$missing (see docs/DEPLOYMENT.md)"
+            exit 1
+          fi
+      - name: Run deploy.sh on the server
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          if [ -n "$DEPLOY_KNOWN_HOSTS" ]; then
+            printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          else
+            echo "::warning::DEPLOY_KNOWN_HOSTS is not set, so the server's host key is not pinned."
+            ssh-keyscan -T 15 -t ed25519 "$DEPLOY_HOST" > ~/.ssh/known_hosts
+          fi
+          # With the recommended forced-command key the server ignores this command and runs
+          # deploy.sh anyway; with a plain key, this is the command that runs.
+          ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            -o ServerAliveInterval=30 "$DEPLOY_USER@$DEPLOY_HOST" \
+            'cd ~/projects/double-app && deploy/scripts/deploy.sh'
+      - name: Remove the key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

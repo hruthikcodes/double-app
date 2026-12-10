@@ -212,6 +212,60 @@ own public IP, so test from another machine.
 - Cookies are `HttpOnly` and `SameSite=Lax`. They become `Secure` when HTTPS is on (Phase 8).
 - Until HTTPS, browsers block the camera, so staff type codes instead of scanning QR codes.
 
+## CI/CD (GitHub Actions)
+
+`.github/workflows/ci.yml` runs on every push and pull request:
+
+- **Backend:** ruff (lint + format), `alembic upgrade head` + `alembic check` (the models and the
+  migrations agree), then pytest against a PostgreSQL 16 service.
+- **Frontend:** `npm ci`, typecheck, lint, build.
+- **Deploy scripts:** shellcheck.
+
+**Deploying from GitHub is manual.** Go to Actions → CI → Run workflow, pick branch `main` and
+leave "Deploy to the server" ticked. Once the checks pass, the `deploy` job SSHes into the server
+and runs `deploy/scripts/deploy.sh`, which pulls the latest `main` and deploys it. A push while a
+deploy runs never cancels it, and two deploys never overlap. The server therefore needs
+read access to the repo (the GitHub deploy key in `docs/PLAN.md` → Pending manual steps).
+
+### One-time setup: a deploy-only SSH key and four secrets
+
+1. **Create the key on your own computer** (not on the server):
+
+   ```bash
+   ssh-keygen -t ed25519 -N "" -C "github-actions-deploy" -f double_deploy_key
+   ```
+
+2. **Allow that key to run `deploy.sh` and nothing else.** A forced command means no shell, no
+   port forwarding and no other commands:
+
+   ```bash
+   printf 'restrict,command="/home/ubuntu/projects/double-app/deploy/scripts/deploy.sh" %s\n' \
+       "$(cat double_deploy_key.pub)" | ssh ubuntu@140.245.203.219 'cat >> ~/.ssh/authorized_keys'
+   ```
+
+   Alternatively, paste the one-line `double_deploy_key.pub` into Claude Code on the server and
+   ask for it to be added with this restriction. The public half is not secret.
+
+3. **Add the repository secrets** (GitHub → repo → Settings → Secrets and variables → Actions →
+   New repository secret):
+
+   | Secret | Value |
+   |---|---|
+   | `DEPLOY_HOST` | `140.245.203.219` (the domain after Phase 8) |
+   | `DEPLOY_USER` | `ubuntu` |
+   | `DEPLOY_SSH_KEY` | Everything in `double_deploy_key` (the private key, with its BEGIN/END lines) |
+   | `DEPLOY_KNOWN_HOSTS` (optional, recommended) | `140.245.203.219 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILmHmDUfwOu8xSSMufdkLJMAAebi3lAcrOPS9DVvHpcx` |
+
+   `DEPLOY_KNOWN_HOSTS` pins the server's SSH host key (fingerprint
+   `SHA256:IK2Hek4nEBgrxldMNkrTVJAOGxjb1CHBgE8VxbIitrc`), so the workflow can't be tricked into
+   deploying to another machine. Without it, the job trusts whatever key `ssh-keyscan` returns
+   and logs a warning. If `DEPLOY_HOST` later becomes the domain, start this line with the domain
+   instead of the IP.
+
+4. Delete `double_deploy_key` from your computer, or keep it in a password manager. To revoke the
+   key, delete its line (comment `github-actions-deploy`) from `~/.ssh/authorized_keys` on the
+   server.
+
 ## HTTPS (Phase 8)
 
 When a domain points at 140.245.203.219:
