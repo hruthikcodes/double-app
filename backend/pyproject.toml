@@ -51,6 +51,7 @@ ignore = [
     "RUF012", # SQLAlchemy/Pydantic class-level config
     "RET504", # readability: assign then return
 ]
+allowed-confusables = ["–", "—", "×", "’", "‘"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["DTZ"]

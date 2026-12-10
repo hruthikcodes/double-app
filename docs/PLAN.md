@@ -32,14 +32,14 @@ from the first unchecked item.
 - [x] Lint + tests + build green; commit (push once remote exists)
 
 ## Phase 1 — Data and auth
-- [ ] SQLAlchemy models for every table in BRIEF §6 (+ refresh tokens, password resets, leads, invoice counters)
-- [ ] First Alembic migration (autogenerate + review), partial unique index on (branch_id, bill_number)
-- [ ] Settings via pydantic-settings; consistent error envelope; pagination helper; injectable clock
-- [ ] Auth: signup / login / logout / refresh (rotation + reuse detection) / me / change-password / forgot + reset (link logged)
-- [ ] argon2 hashing, JWT in httpOnly cookies, slowapi limits on login + signup
-- [ ] Role + ownership guard dependencies
-- [ ] Seed script: cities, Hyderabad localities, platform settings; `create-admin` CLI
-- [ ] Tests (auth flows, guards, seed idempotency)
+- [x] SQLAlchemy models for every table in BRIEF §6 (+ refresh tokens, password resets, leads, invoice counters)
+- [x] First Alembic migration (autogenerate + review), partial unique index on (branch_id, bill_number)
+- [x] Settings via pydantic-settings; consistent error envelope; pagination helper; injectable clock
+- [x] Auth: signup / login / logout / refresh (rotation + reuse detection) / me / change-password / forgot + reset (link logged)
+- [x] argon2 hashing, JWT in httpOnly cookies, slowapi limits on login + signup
+- [x] Role + ownership guard dependencies
+- [x] Seed script: cities, Hyderabad localities, platform settings; `create-admin` CLI
+- [x] Tests (auth flows, guards, seed idempotency)
 
 ## Phase 2 — Profiles and onboarding
 - [ ] Business + branches + staff API (owner-scoped), admin business management + branch pricing plan

@@ -2,14 +2,31 @@
 
 import logging
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.responses import HTMLResponse, JSONResponse
+from slowapi.errors import RateLimitExceeded
 
+from app.api.deps import get_optional_user
+from app.api.router import api_router
 from app.api.routes import health
 from app.core.config import get_settings
+from app.core.db import session_factory
 from app.core.errors import AppError, install_error_handlers
+from app.core.rate_limit import limiter, rate_limit_handler
+from app.models.enums import Role
+
+
+def _docs_allowed(request: Request) -> bool:
+    mode = get_settings().docs_mode
+    if mode == "public":
+        return True
+    if mode == "off":
+        return False
+    with session_factory()() as db:
+        user = get_optional_user(request, db)
+        return user is not None and user.role == Role.admin
 
 
 def create_app() -> FastAPI:
@@ -19,11 +36,14 @@ def create_app() -> FastAPI:
     app = FastAPI(
         title="Double API",
         version="0.1.0",
+        description="Local influencer promotions with one-time codes and verified sales.",
         docs_url=None,
         redoc_url=None,
         openapi_url=None,
     )
     install_error_handlers(app)
+    app.state.limiter = limiter
+    app.add_exception_handler(RateLimitExceeded, rate_limit_handler)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origin_list,
@@ -33,20 +53,19 @@ def create_app() -> FastAPI:
     )
 
     app.include_router(health.router)
+    app.include_router(api_router)
 
-    if settings.docs_mode != "off":
+    @app.get("/api/openapi.json", include_in_schema=False)
+    def openapi_json(request: Request) -> JSONResponse:
+        if not _docs_allowed(request):
+            raise AppError(404, "not_found", "Not found.")
+        return JSONResponse(app.openapi())
 
-        @app.get("/api/openapi.json", include_in_schema=False)
-        def openapi_json() -> JSONResponse:
-            if settings.docs_mode != "public":
-                raise AppError(404, "not_found", "Not found.")
-            return JSONResponse(app.openapi())
-
-        @app.get("/api/docs", include_in_schema=False)
-        def docs() -> HTMLResponse:
-            if settings.docs_mode != "public":
-                raise AppError(404, "not_found", "Not found.")
-            return get_swagger_ui_html(openapi_url="/api/openapi.json", title="Double API docs")
+    @app.get("/api/docs", include_in_schema=False)
+    def docs(request: Request) -> HTMLResponse:
+        if not _docs_allowed(request):
+            raise AppError(404, "not_found", "Not found.")
+        return get_swagger_ui_html(openapi_url="/api/openapi.json", title="Double API docs")
 
     return app
 

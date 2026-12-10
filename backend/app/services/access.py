@@ -1,0 +1,116 @@
+"""Ownership checks. Role checks happen in `app/api/deps.py`; these answer "is it *yours*?".
+
+Convention: 404 when the thing doesn't exist, 403 when it exists but belongs to someone else.
+Admins pass every ownership check.
+"""
+
+import uuid
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.core.errors import AppError, forbidden, not_found
+from app.models import (
+    Branch,
+    BranchStaff,
+    Business,
+    Campaign,
+    Deal,
+    InfluencerProfile,
+    User,
+)
+from app.models.enums import Role
+
+
+def is_admin(user: User) -> bool:
+    return user.role == Role.admin
+
+
+def business_for(db: Session, user: User, business_id: uuid.UUID) -> Business:
+    business = db.get(Business, business_id)
+    if business is None:
+        raise not_found("Business")
+    if is_admin(user) or (user.role == Role.business_owner and business.owner_user_id == user.id):
+        return business
+    raise forbidden("This business isn't yours.")
+
+
+def my_business(db: Session, user: User) -> Business:
+    """The signed-in owner's business (owners have one business in v1)."""
+    business = db.scalar(
+        select(Business)
+        .where(Business.owner_user_id == user.id)
+        .order_by(Business.created_at)
+        .limit(1)
+    )
+    if business is None:
+        raise AppError(404, "no_business", "Set up your business first.")
+    return business
+
+
+def branch_for(db: Session, user: User, branch_id: uuid.UUID) -> Branch:
+    branch = db.get(Branch, branch_id)
+    if branch is None:
+        raise not_found("Branch")
+    business_for(db, user, branch.business_id)
+    return branch
+
+
+def redeemable_branch_ids(db: Session, user: User) -> set[uuid.UUID] | None:
+    """Branches where this user may redeem codes. `None` means any branch (admins)."""
+    if is_admin(user):
+        return None
+    if user.role == Role.business_staff:
+        return set(db.scalars(select(BranchStaff.branch_id).where(BranchStaff.user_id == user.id)))
+    if user.role == Role.business_owner:
+        return set(
+            db.scalars(
+                select(Branch.id)
+                .join(Business, Business.id == Branch.business_id)
+                .where(Business.owner_user_id == user.id)
+            )
+        )
+    return set()
+
+
+def assert_can_redeem_at(db: Session, user: User, branch_id: uuid.UUID) -> Branch:
+    branch = db.get(Branch, branch_id)
+    if branch is None:
+        raise not_found("Branch")
+    allowed = redeemable_branch_ids(db, user)
+    if allowed is not None and branch_id not in allowed:
+        raise forbidden("You can't redeem codes at this branch.")
+    if not branch.is_active:
+        raise AppError(409, "branch_inactive", "This branch is not active.")
+    return branch
+
+
+def campaign_for(db: Session, user: User, campaign_id: uuid.UUID) -> Campaign:
+    campaign = db.get(Campaign, campaign_id)
+    if campaign is None:
+        raise not_found("Campaign")
+    if is_admin(user) or (
+        user.role == Role.business_owner and campaign.business.owner_user_id == user.id
+    ):
+        return campaign
+    raise forbidden("This campaign isn't yours.")
+
+
+def my_influencer_profile(db: Session, user: User) -> InfluencerProfile:
+    profile = db.scalar(select(InfluencerProfile).where(InfluencerProfile.user_id == user.id))
+    if profile is None:
+        raise AppError(404, "no_profile", "Create your influencer profile first.")
+    return profile
+
+
+def deal_for(db: Session, user: User, deal_id: uuid.UUID) -> Deal:
+    deal = db.get(Deal, deal_id)
+    if deal is None:
+        raise not_found("Deal")
+    if is_admin(user):
+        return deal
+    if user.role == Role.business_owner and deal.campaign.business.owner_user_id == user.id:
+        return deal
+    if user.role == Role.influencer and deal.influencer.user_id == user.id:
+        return deal
+    raise forbidden("This deal isn't yours.")

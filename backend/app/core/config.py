@@ -4,7 +4,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
@@ -34,6 +34,8 @@ class Settings(BaseSettings):
     access_token_minutes: int = 15
     refresh_token_days: int = 30
     password_reset_minutes: int = 60
+    argon2_time_cost: int = 2  # OWASP baseline (m=19 MiB, t=2, p=1); fits a 1 GB server
+    argon2_memory_kib: int = 19456
     cookie_secure: bool = False
     cookie_domain: str | None = None
 
@@ -42,7 +44,6 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:5173"
     docs_mode: Literal["public", "admin", "off"] = "public"
     rate_limit_enabled: bool = True
-    trust_proxy_headers: bool = False
 
     # Files
     upload_dir: Path = BACKEND_DIR.parent / "uploads"
@@ -55,6 +56,16 @@ class Settings(BaseSettings):
     high_bill_min_samples: int = 3
     code_ip_limit_per_hour: int = 5
     code_deal_limit_per_hour: int = 300
+
+    @model_validator(mode="after")
+    def _require_real_secrets_in_production(self) -> "Settings":
+        if self.environment == "production" and any(
+            "dev-insecure" in v for v in (self.secret_key, self.hash_secret)
+        ):
+            raise ValueError(
+                "SECRET_KEY and HASH_SECRET must be set to random values in production."
+            )
+        return self
 
     @property
     def cors_origin_list(self) -> list[str]:

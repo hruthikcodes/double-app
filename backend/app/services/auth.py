@@ -1,0 +1,289 @@
+"""Accounts, sessions (access JWT + rotating refresh tokens) and password resets."""
+
+import logging
+import uuid
+from datetime import timedelta
+
+from sqlalchemy import func, select, update
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.core import clock
+from app.core.config import get_settings
+from app.core.errors import AppError, conflict
+from app.core.security import (
+    create_access_token,
+    hash_password,
+    needs_rehash,
+    new_opaque_token,
+    sha256_hex,
+    verify_password,
+)
+from app.models import (
+    Branch,
+    BranchStaff,
+    Business,
+    InfluencerProfile,
+    PasswordResetToken,
+    RefreshToken,
+    User,
+)
+from app.models.enums import Role
+from app.schemas.auth import (
+    BusinessBrief,
+    InfluencerBrief,
+    MeOut,
+    SignupIn,
+    StaffBranchBrief,
+    UserOut,
+)
+from app.services import notifications
+
+logger = logging.getLogger("double.auth")
+
+# A rotated refresh token presented again within this window is treated as a benign race
+# (two tabs refreshing at once) rather than token theft.
+REFRESH_REUSE_GRACE = timedelta(seconds=20)
+
+
+def _unauthorized(message: str = "Your session has expired. Please log in again.") -> AppError:
+    return AppError(401, "unauthorized", message)
+
+
+def create_user(
+    db: Session,
+    *,
+    email: str,
+    password: str,
+    full_name: str,
+    role: Role,
+    phone: str | None = None,
+) -> User:
+    email = email.strip().lower()
+    if db.scalar(select(User.id).where(User.email == email)) is not None:
+        raise conflict("An account with this email already exists.", code="email_taken")
+    user = User(
+        email=email,
+        password_hash=hash_password(password),
+        full_name=full_name.strip(),
+        role=role,
+        phone=phone,
+    )
+    db.add(user)
+    try:
+        db.flush()
+    except IntegrityError as exc:
+        db.rollback()
+        raise conflict("An account with this email already exists.", code="email_taken") from exc
+    return user
+
+
+def signup(db: Session, data: SignupIn) -> User:
+    return create_user(
+        db,
+        email=data.email,
+        password=data.password,
+        full_name=data.full_name,
+        role=Role(data.role),
+        phone=data.phone,
+    )
+
+
+def authenticate(db: Session, email: str, password: str) -> User:
+    user = db.scalar(select(User).where(User.email == email.strip().lower()))
+    valid = verify_password(user.password_hash if user else None, password)
+    if user is None or not valid:
+        raise AppError(401, "invalid_credentials", "Email or password is incorrect.")
+    if not user.is_active:
+        raise AppError(
+            403, "account_disabled", "This account has been disabled. Contact Double support."
+        )
+    if needs_rehash(user.password_hash):
+        user.password_hash = hash_password(password)
+    user.last_login_at = clock.now()
+    return user
+
+
+def issue_tokens(
+    db: Session,
+    user: User,
+    *,
+    family_id: uuid.UUID | None = None,
+    user_agent: str | None = None,
+) -> tuple[str, str, RefreshToken]:
+    """Create an access JWT and a new refresh token row. Returns (access, refresh_raw, row)."""
+    access, _ = create_access_token(user.id, user.role.value)
+    raw = new_opaque_token()
+    row = RefreshToken(
+        user_id=user.id,
+        family_id=family_id or uuid.uuid4(),
+        token_hash=sha256_hex(raw),
+        expires_at=clock.now() + timedelta(days=get_settings().refresh_token_days),
+        user_agent=(user_agent or "")[:255] or None,
+    )
+    db.add(row)
+    db.flush()
+    return access, raw, row
+
+
+def revoke_family(db: Session, family_id: uuid.UUID) -> None:
+    db.execute(
+        update(RefreshToken)
+        .where(RefreshToken.family_id == family_id, RefreshToken.revoked_at.is_(None))
+        .values(revoked_at=clock.now())
+    )
+
+
+def revoke_all_for_user(db: Session, user_id: uuid.UUID) -> None:
+    db.execute(
+        update(RefreshToken)
+        .where(RefreshToken.user_id == user_id, RefreshToken.revoked_at.is_(None))
+        .values(revoked_at=clock.now())
+    )
+
+
+def rotate_refresh(db: Session, raw: str, user_agent: str | None) -> tuple[User, str, str]:
+    row = db.scalar(
+        select(RefreshToken).where(RefreshToken.token_hash == sha256_hex(raw)).with_for_update()
+    )
+    if row is None:
+        raise _unauthorized()
+    now = clock.now()
+    if row.revoked_at is not None:
+        benign_race = row.replaced_by_id is not None and now - row.revoked_at < REFRESH_REUSE_GRACE
+        if not benign_race:
+            logger.warning("Refresh token reuse detected; revoking family %s", row.family_id)
+            revoke_family(db, row.family_id)
+            db.commit()
+            raise _unauthorized()
+    if row.expires_at <= now:
+        raise _unauthorized()
+    user = db.get(User, row.user_id)
+    if user is None or not user.is_active:
+        raise _unauthorized()
+    access, new_raw, new_row = issue_tokens(
+        db, user, family_id=row.family_id, user_agent=user_agent
+    )
+    if row.revoked_at is None:
+        row.revoked_at = now
+        row.replaced_by_id = new_row.id
+    db.commit()
+    return user, access, new_raw
+
+
+def logout(db: Session, raw_refresh: str | None) -> None:
+    if not raw_refresh:
+        return
+    row = db.scalar(select(RefreshToken).where(RefreshToken.token_hash == sha256_hex(raw_refresh)))
+    if row is not None:
+        revoke_family(db, row.family_id)
+        db.commit()
+
+
+def change_password(db: Session, user: User, current: str, new: str) -> None:
+    if not verify_password(user.password_hash, current):
+        raise AppError(400, "wrong_password", "Your current password is incorrect.")
+    user.password_hash = hash_password(new)
+    revoke_all_for_user(db, user.id)
+
+
+def request_password_reset(db: Session, email: str) -> None:
+    """v1: no email yet. The reset link is written to the API log and admins get a note."""
+    user = db.scalar(select(User).where(User.email == email.strip().lower()))
+    if user is None or not user.is_active:
+        return
+    raw = new_opaque_token()
+    db.add(
+        PasswordResetToken(
+            user_id=user.id,
+            token_hash=sha256_hex(raw),
+            expires_at=clock.now() + timedelta(minutes=get_settings().password_reset_minutes),
+        )
+    )
+    link = f"{get_settings().public_base_url.rstrip('/')}/reset-password?token={raw}"
+    logger.warning("Password reset link for %s: %s", user.email, link)
+    notifications.notify_admins(
+        db,
+        "password_reset_requested",
+        "Password reset requested",
+        f"{user.full_name} ({user.email}) asked to reset their password. Email isn't set up yet: "
+        "the one-time reset link is in the API log "
+        "(journalctl -u double-api | grep 'Password reset link'). Share it with them directly.",
+    )
+    db.commit()
+
+
+def reset_password(db: Session, raw: str, new_password: str) -> None:
+    row = db.scalar(
+        select(PasswordResetToken)
+        .where(PasswordResetToken.token_hash == sha256_hex(raw))
+        .with_for_update()
+    )
+    if row is None or row.used_at is not None or row.expires_at <= clock.now():
+        raise AppError(
+            400, "invalid_token", "This reset link is invalid or has expired. Ask for a new one."
+        )
+    user = db.get(User, row.user_id)
+    if user is None or not user.is_active:
+        raise AppError(400, "invalid_token", "This reset link is invalid or has expired.")
+    user.password_hash = hash_password(new_password)
+    row.used_at = clock.now()
+    revoke_all_for_user(db, user.id)
+    db.commit()
+
+
+def build_me(db: Session, user: User) -> MeOut:
+    me = MeOut(
+        user=UserOut.model_validate(user),
+        unread_notifications=notifications.unread_count(db, user.id),
+    )
+    if user.role == Role.business_owner:
+        business = db.scalar(
+            select(Business)
+            .where(Business.owner_user_id == user.id)
+            .order_by(Business.created_at)
+            .limit(1)
+        )
+        if business is not None:
+            branch_count = db.scalar(
+                select(func.count()).select_from(Branch).where(Branch.business_id == business.id)
+            )
+            me.business = BusinessBrief(
+                id=business.id,
+                name=business.name,
+                category=business.category,
+                status=business.status,
+                branch_count=branch_count or 0,
+            )
+    elif user.role == Role.influencer:
+        profile = db.scalar(select(InfluencerProfile).where(InfluencerProfile.user_id == user.id))
+        if profile is not None:
+            me.influencer = InfluencerBrief(
+                id=profile.id,
+                handle=profile.handle,
+                display_name=profile.display_name,
+                verification_status=profile.verification_status,
+                submitted_at=profile.submitted_at,
+                has_audience=bool(
+                    profile.city_shares or profile.locality_shares or profile.age_shares
+                ),
+            )
+    elif user.role == Role.business_staff:
+        rows = db.execute(
+            select(Branch, Business.name)
+            .join(BranchStaff, BranchStaff.branch_id == Branch.id)
+            .join(Business, Business.id == Branch.business_id)
+            .where(BranchStaff.user_id == user.id, Branch.is_active.is_(True))
+            .order_by(Branch.name)
+        ).all()
+        me.staff_branches = [
+            StaffBranchBrief(
+                id=branch.id,
+                name=branch.name,
+                business_id=branch.business_id,
+                business_name=business_name,
+                locality_name=branch.locality.name,
+            )
+            for branch, business_name in rows
+        ]
+    return me
