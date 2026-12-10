@@ -99,6 +99,14 @@ domain that already points at the server, so skip it until then.
 - [x] Invoices (generate per month / per campaign, sequential numbers, issue / paid / void, printable page)
 - [x] Platform settings editor; public influencer profile `/i/:handle`
 - [x] End-to-end acceptance test (BRIEF §12) passing — `backend/tests/test_acceptance.py`
+- [x] §12 walked through in a real browser (headless Chromium at 360px) on a throwaway copy of the
+      stack (own database, same build): sign-up → onboarding → cashier → campaign → @foodieraj
+      ranked first → propose → counter 12% → accept → code survives refresh → redeem B-1001 ₹600
+      (₹72 + ₹30) → used code and reused bill rejected → refund → verification → dashboards
+      (cost per bill ₹102) → payment recorded and confirmed (₹0 left) → invoice DBL-2026-0001 ₹30
+      issued and paid → staff and other influencer get 403. All pass with no console errors or
+      5xx responses; the fee cap (step 10) is covered by the API tests. Not run on production, so
+      the live database and its invoice numbering stay clean.
 - [x] Tests — 158 backend tests green (reports, CSV, settlements, invoices, settings, audit, leads, public profile)
 
 ## Phase 6 — Marketing site and polish
