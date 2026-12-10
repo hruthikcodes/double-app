@@ -1,0 +1,72 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+
+import { meKey } from "@/features/auth/api";
+import { api, ApiError } from "@/lib/api";
+import type { AgeBracket, InfluencerProfile, Niche, Platform } from "@/lib/types";
+
+export const profileKey = ["influencer", "me"] as const;
+
+export function useMyProfile() {
+  return useQuery({
+    queryKey: profileKey,
+    queryFn: async () => {
+      try {
+        return await api<InfluencerProfile>("/influencers/me");
+      } catch (err) {
+        if (err instanceof ApiError && err.code === "no_profile") return null;
+        throw err;
+      }
+    },
+  });
+}
+
+export type ProfileInput = {
+  display_name: string;
+  handle: string;
+  platform: Platform;
+  profile_url?: string | null;
+  niches: Niche[];
+  follower_count: number;
+  bio?: string | null;
+  avatar_url?: string | null;
+  home_city_id?: string | null;
+};
+
+export type AudienceInput = {
+  cities: { city_id: string; share_bps: number }[];
+  localities: { locality_id: string; share_bps: number }[];
+  ages: { bracket: AgeBracket; share_bps: number }[];
+};
+
+function useProfileMutation<T>(fn: (body: T) => Promise<InfluencerProfile>) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: (profile) => {
+      qc.setQueryData(profileKey, profile);
+      void qc.invalidateQueries({ queryKey: meKey });
+    },
+  });
+}
+
+export const useCreateProfile = () =>
+  useProfileMutation((body: ProfileInput) => api<InfluencerProfile>("/influencers/me", { method: "POST", body }));
+export const useUpdateProfile = () =>
+  useProfileMutation((body: Partial<ProfileInput>) =>
+    api<InfluencerProfile>("/influencers/me", { method: "PATCH", body }),
+  );
+export const useSetAudience = () =>
+  useProfileMutation((body: AudienceInput) =>
+    api<InfluencerProfile>("/influencers/me/audience", { method: "PUT", body }),
+  );
+export const useUploadInsights = () =>
+  useProfileMutation((file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return api<InfluencerProfile>("/influencers/me/insights", { method: "POST", body: form });
+  });
+
+export const checkHandle = (handle: string) =>
+  api<{ handle: string; available: boolean }>("/influencers/handle-available", { query: { handle } });
+
+export const insightsUrl = (profileId: string) => `/api/v1/influencers/${profileId}/insights`;

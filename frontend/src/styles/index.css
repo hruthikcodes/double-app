@@ -13,6 +13,9 @@
   --color-cream: #faf8f3; /* page background */
   --color-coral: #f26b5b; /* pin / alerts, use sparingly */
   --color-coral-soft: #fde6e3;
+  --color-danger: #b42318; /* error text, 6:1 on cream */
+  --color-warn: #8a5a00;
+  --color-warn-soft: #fdf0cf;
   --color-muted: #4b6358; /* secondary text, 6:1 on cream */
   --color-line: #e4e0d5; /* hairlines on cream */
   --color-paper: #ffffff;

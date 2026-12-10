@@ -1,0 +1,162 @@
+/** API types mirroring backend/app/schemas. Money is integer paise; percentages are basis points. */
+
+export type Role = "admin" | "business_owner" | "business_staff" | "influencer";
+export type BusinessCategory = "cafe" | "restaurant" | "bakery" | "salon" | "gym" | "retail" | "other";
+export type BusinessStatus = "active" | "suspended";
+export type PricingPlan = "per_bill" | "subscription";
+export type Platform = "instagram" | "youtube" | "other";
+export type Niche = "food" | "lifestyle" | "fitness" | "fashion" | "tech" | "family" | "other";
+export type VerificationStatus = "pending" | "verified" | "rejected";
+export type AgeBracket = "13-17" | "18-24" | "25-34" | "35-44" | "45+";
+
+export const AGE_BRACKETS: AgeBracket[] = ["13-17", "18-24", "25-34", "35-44", "45+"];
+export const NICHES: { value: Niche; label: string }[] = [
+  { value: "food", label: "Food" },
+  { value: "lifestyle", label: "Lifestyle" },
+  { value: "fitness", label: "Fitness" },
+  { value: "fashion", label: "Fashion" },
+  { value: "tech", label: "Tech" },
+  { value: "family", label: "Family" },
+  { value: "other", label: "Other" },
+];
+export const CATEGORIES: { value: BusinessCategory; label: string }[] = [
+  { value: "cafe", label: "Café" },
+  { value: "restaurant", label: "Restaurant" },
+  { value: "bakery", label: "Bakery" },
+  { value: "salon", label: "Salon" },
+  { value: "gym", label: "Gym" },
+  { value: "retail", label: "Retail shop" },
+  { value: "other", label: "Other" },
+];
+export const PLATFORMS: { value: Platform; label: string }[] = [
+  { value: "instagram", label: "Instagram" },
+  { value: "youtube", label: "YouTube" },
+  { value: "other", label: "Other" },
+];
+
+export type Page<T> = { items: T[]; total: number; page: number; page_size: number };
+
+export type User = {
+  id: string;
+  email: string;
+  full_name: string;
+  phone: string | null;
+  role: Role;
+  is_active: boolean;
+  last_login_at: string | null;
+  created_at: string;
+};
+
+export type Me = {
+  user: User;
+  business: { id: string; name: string; category: BusinessCategory; status: BusinessStatus; branch_count: number } | null;
+  influencer: {
+    id: string;
+    handle: string;
+    display_name: string;
+    verification_status: VerificationStatus;
+    submitted_at: string | null;
+    has_audience: boolean;
+  } | null;
+  staff_branches: { id: string; name: string; business_id: string; business_name: string; locality_name: string }[];
+  unread_notifications: number;
+};
+
+export type City = { id: string; name: string; state: string };
+export type Locality = { id: string; name: string; city_id: string; lat: number | null; lng: number | null; city: City };
+
+export type Branch = {
+  id: string;
+  business_id: string;
+  name: string;
+  address: string;
+  locality: Locality;
+  pricing_plan: PricingPlan;
+  is_active: boolean;
+  created_at: string;
+};
+
+export type Business = {
+  id: string;
+  owner_user_id: string;
+  name: string;
+  category: BusinessCategory;
+  description: string | null;
+  logo_url: string | null;
+  gstin: string | null;
+  status: BusinessStatus;
+  created_at: string;
+  branches: Branch[];
+};
+
+export type Staff = {
+  id: string;
+  email: string;
+  full_name: string;
+  is_active: boolean;
+  last_login_at: string | null;
+  branch_ids: string[];
+};
+
+export type Audience = {
+  cities: { city_id: string; city_name: string; share_bps: number }[];
+  localities: { locality_id: string; locality_name: string; city_id: string; city_name: string; share_bps: number }[];
+  ages: { bracket: AgeBracket; share_bps: number }[];
+};
+
+export type InfluencerProfile = {
+  id: string;
+  user_id: string;
+  display_name: string;
+  handle: string;
+  platform: Platform;
+  profile_url: string | null;
+  niches: Niche[];
+  follower_count: number;
+  bio: string | null;
+  avatar_url: string | null;
+  home_city: City | null;
+  verification_status: VerificationStatus;
+  verification_note: string | null;
+  has_insights: boolean;
+  submitted_at: string | null;
+  verified_at: string | null;
+  created_at: string;
+  audience: Audience;
+};
+
+export type AdminInfluencer = InfluencerProfile & { user_email: string; user_full_name: string };
+export type AdminInfluencerListItem = {
+  id: string;
+  display_name: string;
+  handle: string;
+  platform: Platform;
+  follower_count: number;
+  niches: Niche[];
+  verification_status: VerificationStatus;
+  submitted_at: string | null;
+  created_at: string;
+  user_email: string;
+};
+
+export type AdminBusinessListItem = {
+  id: string;
+  name: string;
+  category: BusinessCategory;
+  status: BusinessStatus;
+  owner_email: string;
+  owner_name: string;
+  branch_count: number;
+  campaign_count: number;
+  created_at: string;
+};
+
+export type Notification = {
+  id: string;
+  type: string;
+  title: string;
+  body: string;
+  link: string | null;
+  read_at: string | null;
+  created_at: string;
+};

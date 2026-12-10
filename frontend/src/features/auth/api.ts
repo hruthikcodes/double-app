@@ -1,0 +1,88 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+
+import { api, ApiError } from "@/lib/api";
+import type { Me, Role } from "@/lib/types";
+
+export const meKey = ["me"] as const;
+
+/** Current session. Resolves to `null` when logged out (no error state for 401). */
+export function useMe() {
+  return useQuery({
+    queryKey: meKey,
+    queryFn: async () => {
+      try {
+        return await api<Me>("/auth/me");
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 401) return null;
+        throw err;
+      }
+    },
+    staleTime: 60_000,
+  });
+}
+
+function useSessionMutation<TBody>(path: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: TBody) => api<Me>(path, { method: "POST", body }),
+    onSuccess: (me) => {
+      qc.clear();
+      qc.setQueryData(meKey, me);
+    },
+  });
+}
+
+export const useLogin = () => useSessionMutation<{ email: string; password: string }>("/auth/login");
+export const useSignup = () =>
+  useSessionMutation<{ email: string; password: string; full_name: string; role: Extract<Role, "business_owner" | "influencer">; phone?: string }>(
+    "/auth/signup",
+  );
+
+export function useLogout() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<void>("/auth/logout", { method: "POST" }),
+    onSettled: () => {
+      qc.clear();
+      qc.setQueryData(meKey, null);
+    },
+  });
+}
+
+export function useUpdateAccount() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { full_name?: string; phone?: string | null }) =>
+      api<Me>("/auth/me", { method: "PATCH", body }),
+    onSuccess: (me) => qc.setQueryData(meKey, me),
+  });
+}
+
+export function useChangePassword() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { current_password: string; new_password: string }) =>
+      api<Me>("/auth/change-password", { method: "POST", body }),
+    onSuccess: (me) => qc.setQueryData(meKey, me),
+  });
+}
+
+export const forgotPassword = (email: string) =>
+  api<{ message: string }>("/auth/forgot-password", { method: "POST", body: { email } });
+export const resetPassword = (token: string, new_password: string) =>
+  api<void>("/auth/reset-password", { method: "POST", body: { token, new_password } });
+
+export function homePath(me: Me): string {
+  switch (me.user.role) {
+    case "admin":
+      return "/admin";
+    case "business_staff":
+      return "/redeem";
+    case "business_owner":
+      return me.business ? "/app/dashboard" : "/app/onboarding/business";
+    case "influencer":
+      return me.influencer?.submitted_at && me.influencer.has_audience
+        ? "/app/dashboard"
+        : "/app/onboarding/influencer";
+  }
+}

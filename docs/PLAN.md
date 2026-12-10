@@ -42,12 +42,13 @@ from the first unchecked item.
 - [x] Tests (auth flows, guards, seed idempotency)
 
 ## Phase 2 — Profiles and onboarding
-- [ ] Business + branches + staff API (owner-scoped), admin business management + branch pricing plan
-- [ ] Influencer profile + audience shares (≤10000 bps per group) + insights screenshot upload (private storage)
-- [ ] Admin verification endpoints (approve/reject + note, notifications, audit)
-- [ ] Notifications API (list, unread count, mark read)
-- [ ] Frontend: auth pages, app shell (sidebar desktop / bottom nav mobile), business + influencer onboarding, profile editing, staff management, admin verification queue
-- [ ] Tests (ownership, validation, upload rules)
+- [x] Business + branches + staff API (owner-scoped), admin business management + branch pricing plan
+- [x] Influencer profile + audience shares (≤10000 bps per group) + insights screenshot upload (private storage)
+- [x] Admin verification endpoints (approve/reject + note, notifications, audit)
+- [x] Notifications API (list, unread count, mark read)
+- [x] Frontend: auth pages, app shell (sidebar desktop / bottom nav mobile), business + influencer onboarding, profile editing, staff management, admin verification queue
+- [x] Tests (ownership, validation, upload rules) — 80 backend tests green
+- [x] Admin: businesses list, suspend/reactivate, per-branch pricing plan, set up a business for managed campaigns
 
 ## Phase 3 — Campaigns, matching and deals
 - [ ] Campaign CRUD (owner + admin managed), fee settings copied at creation, status transitions

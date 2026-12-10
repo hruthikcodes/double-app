@@ -1,0 +1,344 @@
+"""Influencer profiles, audience data, insights screenshots and admin verification."""
+
+import uuid
+
+from sqlalchemy import func, or_, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.core import clock, storage
+from app.core.errors import AppError, conflict
+from app.models import (
+    AudienceAgeShare,
+    AudienceCityShare,
+    AudienceLocalityShare,
+    City,
+    InfluencerProfile,
+    Locality,
+    User,
+)
+from app.models.enums import VerificationStatus
+from app.schemas.common import PageParams
+from app.schemas.geo import CityOut
+from app.schemas.influencer import (
+    AdminInfluencerListItem,
+    AdminInfluencerOut,
+    AgeShareOut,
+    AudienceIn,
+    AudienceOut,
+    CityShareOut,
+    InfluencerProfileIn,
+    InfluencerProfileOut,
+    InfluencerProfileUpdate,
+    LocalityShareOut,
+    VerificationDecision,
+)
+from app.services import audit, notifications
+
+AGE_ORDER = ["13-17", "18-24", "25-34", "35-44", "45+"]
+
+
+def audience_out(db: Session, profile: InfluencerProfile) -> AudienceOut:
+    city_ids = {s.city_id for s in profile.city_shares}
+    loc_ids = {s.locality_id for s in profile.locality_shares}
+    cities = {c.id: c for c in db.scalars(select(City).where(City.id.in_(city_ids)))}
+    locs = {loc.id: loc for loc in db.scalars(select(Locality).where(Locality.id.in_(loc_ids)))}
+    return AudienceOut(
+        cities=sorted(
+            (
+                CityShareOut(
+                    city_id=s.city_id, city_name=cities[s.city_id].name, share_bps=s.share_bps
+                )
+                for s in profile.city_shares
+            ),
+            key=lambda x: -x.share_bps,
+        ),
+        localities=sorted(
+            (
+                LocalityShareOut(
+                    locality_id=s.locality_id,
+                    locality_name=locs[s.locality_id].name,
+                    city_id=locs[s.locality_id].city_id,
+                    city_name=locs[s.locality_id].city.name,
+                    share_bps=s.share_bps,
+                )
+                for s in profile.locality_shares
+            ),
+            key=lambda x: -x.share_bps,
+        ),
+        ages=sorted(
+            (AgeShareOut(bracket=s.bracket, share_bps=s.share_bps) for s in profile.age_shares),
+            key=lambda x: AGE_ORDER.index(x.bracket.value),
+        ),
+    )
+
+
+def profile_out(db: Session, profile: InfluencerProfile) -> InfluencerProfileOut:
+    home_city = db.get(City, profile.home_city_id) if profile.home_city_id else None
+    return InfluencerProfileOut(
+        id=profile.id,
+        user_id=profile.user_id,
+        display_name=profile.display_name,
+        handle=profile.handle,
+        platform=profile.platform,
+        profile_url=profile.profile_url,
+        niches=list(profile.niches),
+        follower_count=profile.follower_count,
+        bio=profile.bio,
+        avatar_url=profile.avatar_url,
+        home_city=CityOut.model_validate(home_city) if home_city else None,
+        verification_status=profile.verification_status,
+        verification_note=profile.verification_note,
+        has_insights=profile.insights_screenshot_path is not None,
+        submitted_at=profile.submitted_at,
+        verified_at=profile.verified_at,
+        created_at=profile.created_at,
+        audience=audience_out(db, profile),
+    )
+
+
+def admin_profile_out(db: Session, profile: InfluencerProfile) -> AdminInfluencerOut:
+    user = db.get(User, profile.user_id)
+    assert user is not None
+    return AdminInfluencerOut(
+        **profile_out(db, profile).model_dump(),
+        user_email=user.email,
+        user_full_name=user.full_name,
+    )
+
+
+def handle_available(db: Session, handle: str, exclude: uuid.UUID | None = None) -> bool:
+    stmt = select(InfluencerProfile.id).where(InfluencerProfile.handle == handle)
+    if exclude is not None:
+        stmt = stmt.where(InfluencerProfile.id != exclude)
+    return db.scalar(stmt) is None
+
+
+def _check_city(db: Session, city_id: uuid.UUID | None) -> None:
+    if city_id is not None and db.get(City, city_id) is None:
+        raise AppError(422, "validation_error", "Choose a city from the list.")
+
+
+def create_profile(db: Session, user: User, data: InfluencerProfileIn) -> InfluencerProfile:
+    if db.scalar(select(InfluencerProfile.id).where(InfluencerProfile.user_id == user.id)):
+        raise conflict("You already have a profile.", code="profile_exists")
+    if not handle_available(db, data.handle):
+        raise conflict("That handle is already taken on Double.", code="handle_taken")
+    _check_city(db, data.home_city_id)
+    values = data.model_dump()
+    values["niches"] = [n.value for n in data.niches]
+    profile = InfluencerProfile(user_id=user.id, **values)
+    db.add(profile)
+    try:
+        db.flush()
+    except IntegrityError as exc:
+        db.rollback()
+        raise conflict("That handle is already taken on Double.", code="handle_taken") from exc
+    return profile
+
+
+def update_profile(
+    db: Session, profile: InfluencerProfile, data: InfluencerProfileUpdate
+) -> InfluencerProfile:
+    changes = data.model_dump(exclude_unset=True)
+    if changes.get("handle") and not handle_available(db, changes["handle"], exclude=profile.id):
+        raise conflict("That handle is already taken on Double.", code="handle_taken")
+    if "home_city_id" in changes:
+        _check_city(db, changes["home_city_id"])
+    required = {"display_name", "handle", "platform", "niches", "follower_count"}
+    for field, value in changes.items():
+        if value is None and field in required:
+            continue
+        if field == "niches":
+            value = [n.value if hasattr(n, "value") else n for n in value]
+        setattr(profile, field, value)
+    return profile
+
+
+def _audience_signature(profile: InfluencerProfile) -> tuple[frozenset[tuple[str, int]], ...]:
+    return (
+        frozenset((str(s.city_id), s.share_bps) for s in profile.city_shares),
+        frozenset((str(s.locality_id), s.share_bps) for s in profile.locality_shares),
+        frozenset((s.bracket.value, s.share_bps) for s in profile.age_shares),
+    )
+
+
+def set_audience(
+    db: Session, profile: InfluencerProfile, data: AudienceIn, actor: User
+) -> InfluencerProfile:
+    city_ids = {c.city_id for c in data.cities}
+    loc_ids = {loc.locality_id for loc in data.localities}
+    found_cities = set(db.scalars(select(City.id).where(City.id.in_(city_ids))))
+    found_locs = set(db.scalars(select(Locality.id).where(Locality.id.in_(loc_ids))))
+    if found_cities != city_ids or found_locs != loc_ids:
+        raise AppError(422, "validation_error", "Choose cities and areas from the list.")
+
+    before = _audience_signature(profile)
+    # Delete old rows first: the unit of work would otherwise INSERT before DELETE and trip the
+    # (influencer, city/locality/bracket) unique constraints.
+    profile.city_shares.clear()
+    profile.locality_shares.clear()
+    profile.age_shares.clear()
+    db.flush()
+    profile.city_shares.extend(
+        AudienceCityShare(city_id=c.city_id, share_bps=c.share_bps)
+        for c in data.cities
+        if c.share_bps > 0
+    )
+    profile.locality_shares.extend(
+        AudienceLocalityShare(locality_id=loc.locality_id, share_bps=loc.share_bps)
+        for loc in data.localities
+        if loc.share_bps > 0
+    )
+    profile.age_shares.extend(
+        AudienceAgeShare(bracket=a.bracket, share_bps=a.share_bps)
+        for a in data.ages
+        if a.share_bps > 0
+    )
+    db.flush()
+    changed = before != _audience_signature(profile)
+    if changed and profile.verification_status == VerificationStatus.verified:
+        # Audience data drives matching, so a verified profile is checked again after edits.
+        profile.verification_status = VerificationStatus.pending
+        profile.verified_at = None
+        profile.verification_note = (
+            "Audience data changed; waiting for the Double team to re-check."
+        )
+        audit.record(
+            db,
+            actor_id=actor.id,
+            action="influencer.reverification_required",
+            entity_type="influencer_profile",
+            entity_id=profile.id,
+        )
+        notifications.notify_admins(
+            db,
+            "verification_requested",
+            f"@{profile.handle} changed their audience data",
+            "Their profile is back in the verification queue.",
+            f"/admin/verification/{profile.id}",
+        )
+    return profile
+
+
+def upload_insights(
+    db: Session, profile: InfluencerProfile, data: bytes, actor: User
+) -> InfluencerProfile:
+    rel = storage.save_image(data, f"insights/{profile.id}")
+    old = profile.insights_screenshot_path
+    profile.insights_screenshot_path = rel
+    profile.submitted_at = clock.now()
+    if profile.verification_status == VerificationStatus.rejected:
+        profile.verification_status = VerificationStatus.pending
+    if profile.verification_status == VerificationStatus.pending:
+        notifications.notify_admins(
+            db,
+            "verification_requested",
+            f"@{profile.handle} is waiting for verification",
+            "A new insights screenshot was uploaded.",
+            f"/admin/verification/{profile.id}",
+        )
+    audit.record(
+        db,
+        actor_id=actor.id,
+        action="influencer.insights_uploaded",
+        entity_type="influencer_profile",
+        entity_id=profile.id,
+    )
+    db.flush()
+    storage.delete(old)
+    return profile
+
+
+def decide_verification(
+    db: Session,
+    profile: InfluencerProfile,
+    decision: VerificationDecision,
+    actor: User,
+    ip: str | None,
+) -> InfluencerProfile:
+    if decision.status == "verified":
+        if profile.insights_screenshot_path is None:
+            raise AppError(
+                409, "missing_insights", "This influencer hasn't uploaded an insights screenshot."
+            )
+        if not (profile.city_shares or profile.locality_shares or profile.age_shares):
+            raise AppError(409, "missing_audience", "This influencer hasn't added audience data.")
+    old = profile.verification_status
+    profile.verification_status = VerificationStatus(decision.status)
+    profile.verification_note = decision.note
+    profile.verified_at = clock.now() if decision.status == "verified" else None
+    audit.record(
+        db,
+        actor_id=actor.id,
+        action=f"influencer.{decision.status}",
+        entity_type="influencer_profile",
+        entity_id=profile.id,
+        data={"old": old.value, "new": decision.status, "note": decision.note},
+        ip=ip,
+    )
+    if decision.status == "verified":
+        notifications.notify(
+            db,
+            profile.user_id,
+            "verification_approved",
+            "You're verified on Double",
+            "Businesses can now find you and send you proposals.",
+            "/app/profile",
+        )
+    else:
+        notifications.notify(
+            db,
+            profile.user_id,
+            "verification_rejected",
+            "Your verification needs changes",
+            decision.note or "",
+            "/app/profile",
+        )
+    return profile
+
+
+def admin_list(
+    db: Session,
+    params: PageParams,
+    status: VerificationStatus | None,
+    q: str | None,
+    submitted_only: bool,
+) -> tuple[list[AdminInfluencerListItem], int]:
+    stmt = select(InfluencerProfile, User.email).join(User, User.id == InfluencerProfile.user_id)
+    if status is not None:
+        stmt = stmt.where(InfluencerProfile.verification_status == status)
+    if submitted_only:
+        stmt = stmt.where(InfluencerProfile.submitted_at.is_not(None))
+    if q:
+        like = f"%{q.strip().lstrip('@')}%"
+        stmt = stmt.where(
+            or_(
+                InfluencerProfile.handle.ilike(like),
+                InfluencerProfile.display_name.ilike(like),
+                User.email.ilike(like),
+            )
+        )
+    total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
+    order = (
+        InfluencerProfile.submitted_at.asc().nulls_last()
+        if status == VerificationStatus.pending
+        else InfluencerProfile.created_at.desc()
+    )
+    rows = db.execute(stmt.order_by(order).limit(params.page_size).offset(params.offset)).all()
+    items = [
+        AdminInfluencerListItem(
+            id=p.id,
+            display_name=p.display_name,
+            handle=p.handle,
+            platform=p.platform,
+            follower_count=p.follower_count,
+            niches=list(p.niches),
+            verification_status=p.verification_status,
+            submitted_at=p.submitted_at,
+            created_at=p.created_at,
+            user_email=email,
+        )
+        for p, email in rows
+    ]
+    return items, total

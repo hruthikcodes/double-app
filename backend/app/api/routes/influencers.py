@@ -1,0 +1,101 @@
+import uuid
+
+from fastapi import APIRouter, File, Query, UploadFile, status
+from fastapi.responses import FileResponse
+
+from app.api.deps import CurrentUser, DbSession, InfluencerOrAdmin, InfluencerUser
+from app.core import storage
+from app.core.config import get_settings
+from app.core.errors import AppError, forbidden, not_found
+from app.core.validators import normalize_handle
+from app.models import InfluencerProfile
+from app.schemas.influencer import (
+    AudienceIn,
+    HandleAvailability,
+    InfluencerProfileIn,
+    InfluencerProfileOut,
+    InfluencerProfileUpdate,
+)
+from app.services import access
+from app.services import influencers as svc
+
+router = APIRouter(prefix="/influencers", tags=["influencers"])
+
+
+@router.get("/handle-available", response_model=HandleAvailability)
+def handle_available(
+    user: CurrentUser, db: DbSession, handle: str = Query(max_length=40)
+) -> HandleAvailability:
+    try:
+        normalized = normalize_handle(handle)
+    except ValueError as exc:
+        raise AppError(422, "validation_error", str(exc)) from exc
+    mine = db.query(InfluencerProfile.id).filter(InfluencerProfile.user_id == user.id).scalar()
+    return HandleAvailability(
+        handle=normalized, available=svc.handle_available(db, normalized, exclude=mine)
+    )
+
+
+@router.post("/me", response_model=InfluencerProfileOut, status_code=status.HTTP_201_CREATED)
+def create_profile(
+    body: InfluencerProfileIn, user: InfluencerUser, db: DbSession
+) -> InfluencerProfileOut:
+    profile = svc.create_profile(db, user, body)
+    db.commit()
+    return svc.profile_out(db, profile)
+
+
+@router.get("/me", response_model=InfluencerProfileOut)
+def get_profile(user: InfluencerUser, db: DbSession) -> InfluencerProfileOut:
+    return svc.profile_out(db, access.my_influencer_profile(db, user))
+
+
+@router.patch("/me", response_model=InfluencerProfileOut)
+def update_profile(
+    body: InfluencerProfileUpdate, user: InfluencerUser, db: DbSession
+) -> InfluencerProfileOut:
+    profile = access.my_influencer_profile(db, user)
+    svc.update_profile(db, profile, body)
+    db.commit()
+    return svc.profile_out(db, profile)
+
+
+@router.put("/me/audience", response_model=InfluencerProfileOut)
+def set_audience(body: AudienceIn, user: InfluencerUser, db: DbSession) -> InfluencerProfileOut:
+    profile = access.my_influencer_profile(db, user)
+    svc.set_audience(db, profile, body, user)
+    db.commit()
+    db.refresh(profile)
+    return svc.profile_out(db, profile)
+
+
+@router.post("/me/insights", response_model=InfluencerProfileOut)
+def upload_insights(
+    user: InfluencerUser, db: DbSession, file: UploadFile = File(...)
+) -> InfluencerProfileOut:
+    profile = access.my_influencer_profile(db, user)
+    data = file.file.read(get_settings().max_upload_bytes + 1)
+    svc.upload_insights(db, profile, data, user)
+    db.commit()
+    return svc.profile_out(db, profile)
+
+
+@router.get("/{profile_id}/insights")
+def get_insights(profile_id: uuid.UUID, user: InfluencerOrAdmin, db: DbSession) -> FileResponse:
+    profile = db.get(InfluencerProfile, profile_id)
+    if profile is None:
+        raise not_found("Profile")
+    if not access.is_admin(user) and profile.user_id != user.id:
+        raise forbidden("You can only view your own insights screenshot.")
+    if not profile.insights_screenshot_path:
+        raise not_found("Screenshot")
+    path = storage.resolve(profile.insights_screenshot_path)
+    return FileResponse(
+        path,
+        media_type=storage.MEDIA_TYPES.get(path.suffix.lstrip("."), "application/octet-stream"),
+        headers={
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+            "Content-Disposition": "inline",
+        },
+    )
