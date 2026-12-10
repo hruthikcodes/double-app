@@ -19,6 +19,7 @@
   --color-muted: #4b6358; /* secondary text, 6:1 on cream */
   --color-line: #e4e0d5; /* hairlines on cream */
   --color-paper: #ffffff;
+  --color-chart: #1f7a4f; /* single-series chart marks: forest hue, validated for charts */
 
   --radius-card: 1.25rem;
   --shadow-card: 0 1px 2px rgb(15 61 46 / 0.06), 0 4px 16px rgb(15 61 46 / 0.06);
@@ -49,5 +50,14 @@
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  @page {
+    margin: 14mm;
+  }
+  body {
+    background: #fff;
   }
 }

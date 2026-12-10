@@ -32,6 +32,16 @@ const DealDetailPage = lazy(() => import("@/pages/deals/DealDetailPage"));
 const OfferPage = lazy(() => import("@/pages/offer/OfferPage"));
 const RedeemPage = lazy(() => import("@/pages/redeem/RedeemPage"));
 const AdminFlagsPage = lazy(() => import("@/pages/admin/AdminFlagsPage"));
+const AdminInvoicesPage = lazy(() => import("@/pages/admin/AdminInvoicesPage"));
+const AdminLeadsPage = lazy(() => import("@/pages/admin/AdminLeadsPage"));
+const AdminSettingsPage = lazy(() => import("@/pages/admin/AdminSettingsPage"));
+const AdminAuditPage = lazy(() => import("@/pages/admin/AdminAuditPage"));
+const PaymentsPage = lazy(() => import("@/pages/settlements/PaymentsPage"));
+const InvoicesPage = lazy(() => import("@/pages/invoices/InvoicesPage"));
+const InvoiceDetailPage = lazy(() => import("@/pages/invoices/InvoiceDetailPage"));
+const InvoicePrintPage = lazy(() => import("@/pages/invoices/InvoicePrintPage"));
+const EarningsPage = lazy(() => import("@/pages/influencer/EarningsPage"));
+const PublicProfilePage = lazy(() => import("@/pages/public/PublicProfilePage"));
 
 /** Campaign screens, mounted under /app/campaigns (owners) and /admin/campaigns (Double team). */
 function campaignRoutes(base: string) {
@@ -54,6 +64,7 @@ export default function App() {
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/o/:slug" element={<OfferPage />} />
+        <Route path="/i/:handle" element={<PublicProfilePage />} />
 
         <Route element={<RequireAuth />}>
           <Route path="/app" element={<AppHome />} />
@@ -63,6 +74,9 @@ export default function App() {
           <Route element={<RequireRole roles={["influencer"]} />}>
             <Route path="/app/onboarding/influencer" element={<InfluencerOnboardingPage />} />
           </Route>
+          <Route element={<RequireRole roles={["business_owner", "admin"]} />}>
+            <Route path="/invoices/:id/print" element={<InvoicePrintPage />} />
+          </Route>
 
           <Route element={<AppShell />}>
             <Route path="/app/dashboard" element={<DashboardPage />} />
@@ -70,6 +84,9 @@ export default function App() {
             <Route path="/app/notifications" element={<NotificationsPage />} />
             <Route element={<RequireRole roles={["business_owner"]} />}>
               <Route path="/app/business" element={<BusinessSettingsPage />} />
+              <Route path="/app/payments" element={<PaymentsPage />} />
+              <Route path="/app/invoices" element={<InvoicesPage />} />
+              <Route path="/app/invoices/:id" element={<InvoiceDetailPage />} />
               {campaignRoutes("/app/campaigns")}
             </Route>
             <Route element={<RequireRole roles={["business_staff", "business_owner", "admin"]} />}>
@@ -81,6 +98,7 @@ export default function App() {
             </Route>
             <Route element={<RequireRole roles={["influencer"]} />}>
               <Route path="/app/profile" element={<InfluencerProfilePage />} />
+              <Route path="/app/earnings" element={<EarningsPage />} />
             </Route>
             <Route element={<RequireRole roles={["admin"]} />}>
               <Route path="/admin" element={<AdminOverviewPage />} />
@@ -88,6 +106,11 @@ export default function App() {
               <Route path="/admin/verification/:id" element={<AdminInfluencerPage />} />
               <Route path="/admin/businesses" element={<AdminBusinessesPage />} />
               <Route path="/admin/flags" element={<AdminFlagsPage />} />
+              <Route path="/admin/invoices" element={<AdminInvoicesPage />} />
+              <Route path="/admin/invoices/:id" element={<InvoiceDetailPage />} />
+              <Route path="/admin/leads" element={<AdminLeadsPage />} />
+              <Route path="/admin/settings" element={<AdminSettingsPage />} />
+              <Route path="/admin/audit" element={<AdminAuditPage />} />
               {campaignRoutes("/admin/campaigns")}
             </Route>
           </Route>

@@ -87,3 +87,26 @@ export function istDayStart(day: string): string {
 export function istDayEnd(day: string): string {
   return `${day}T23:59:59+05:30`;
 }
+
+/** The current month in India time, as "YYYY-MM". */
+export function currentPeriod(now: Date = new Date()): string {
+  return toISTDateInput(now).slice(0, 7);
+}
+
+const MONTH = new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric", timeZone: "UTC" });
+
+/** "2026-12" → "December 2026". */
+export function formatPeriod(period: string | null | undefined): string {
+  if (!period) return "—";
+  const [y, m] = period.split("-").map(Number);
+  return MONTH.format(new Date(Date.UTC(y, m - 1, 15)));
+}
+
+/** The last `count` months, newest first: ["2026-12", "2026-11", …]. */
+export function recentPeriods(count = 12, from: string = currentPeriod()): string[] {
+  const [y, m] = from.split("-").map(Number);
+  return Array.from({ length: count }, (_, i) => {
+    const d = new Date(Date.UTC(y, m - 1 - i, 1));
+    return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+  });
+}

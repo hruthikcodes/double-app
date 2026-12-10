@@ -5,10 +5,14 @@ import type {
   AdminBusinessListItem,
   AdminInfluencer,
   AdminInfluencerListItem,
+  AuditEntry,
   Branch,
   Business,
   BusinessStatus,
+  Lead,
+  LeadStatus,
   Page,
+  PlatformSetting,
   PricingPlan,
   VerificationStatus,
 } from "@/lib/types";
@@ -39,7 +43,6 @@ export function useDecideVerification(id: string) {
     },
   });
 }
-
 
 export function useAdminBusinesses(params: { q?: string; status?: BusinessStatus | ""; page: number }) {
   return useQuery({
@@ -103,5 +106,55 @@ export function useBusinessOptions() {
   return useQuery({
     queryKey: ["admin", "businesses", "options"],
     queryFn: () => api<Page<AdminBusinessListItem>>("/admin/businesses", { query: { status: "active", page_size: 100 } }),
+  });
+}
+
+export function useSettings() {
+  return useQuery({ queryKey: ["admin", "settings"], queryFn: () => api<PlatformSetting[]>("/admin/settings") });
+}
+
+export function useUpdateSettings() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (values: Record<string, number>) =>
+      api<PlatformSetting[]>("/admin/settings", { method: "PATCH", body: { values } }),
+    onSuccess: (data) => qc.setQueryData(["admin", "settings"], data),
+  });
+}
+
+export function useAuditLog(params: { page: number; action?: string; entityType?: string; entityId?: string }) {
+  return useQuery({
+    queryKey: ["admin", "audit", params],
+    queryFn: () =>
+      api<Page<AuditEntry>>("/admin/audit", {
+        query: {
+          page: params.page,
+          action: params.action || undefined,
+          entity_type: params.entityType || undefined,
+          entity_id: params.entityId || undefined,
+        },
+      }),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useLeads(params: { page: number; status?: LeadStatus | "" }) {
+  return useQuery({
+    queryKey: ["admin", "leads", params],
+    queryFn: () => api<Page<Lead>>("/admin/leads", { query: { page: params.page, status: params.status || undefined } }),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useUpdateLead() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...body }: { id: string; status?: LeadStatus; notes?: string | null }) =>
+      api<Lead>(`/admin/leads/${id}`, { method: "PATCH", body }),
+    onSuccess: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: ["admin", "leads"] }),
+        qc.invalidateQueries({ queryKey: ["admin", "overview"] }),
+      ]),
   });
 }

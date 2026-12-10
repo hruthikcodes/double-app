@@ -33,14 +33,25 @@ export function useCampaignBase(): string {
   return pathname.startsWith("/admin") ? "/admin/campaigns" : "/app/campaigns";
 }
 
-export function useCampaigns(params: { status?: CampaignStatus | ""; q?: string; managed?: boolean; page: number }) {
+export function useCampaigns(
+  params: { status?: CampaignStatus | ""; q?: string; managed?: boolean; businessId?: string; page: number; pageSize?: number },
+  enabled = true,
+) {
   return useQuery({
     queryKey: ["campaigns", "list", params],
     queryFn: () =>
       api<Page<CampaignListItem>>("/campaigns", {
-        query: { status: params.status || undefined, q: params.q || undefined, managed: params.managed, page: params.page },
+        query: {
+          status: params.status || undefined,
+          q: params.q || undefined,
+          managed: params.managed,
+          business_id: params.businessId,
+          page: params.page,
+          page_size: params.pageSize,
+        },
       }),
     placeholderData: keepPreviousData,
+    enabled,
   });
 }
 

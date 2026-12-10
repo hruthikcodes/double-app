@@ -24,6 +24,7 @@ import {
   useCampaignDeals,
 } from "@/features/campaigns/api";
 import { DealRow } from "@/features/deals/DealRow";
+import { BusinessResults } from "@/features/reports/BusinessResults";
 import { errorMessage } from "@/lib/api";
 import { formatBps, formatDate, formatINR } from "@/lib/format";
 import type { Campaign } from "@/lib/types";
@@ -202,6 +203,11 @@ export default function CampaignDetailPage() {
                 </p>
               </Card>
             </div>
+            {c.status !== "draft" && (
+              <section className="mt-5" aria-label="Campaign results">
+                <BusinessResults scope={{ campaignId: c.id }} />
+              </section>
+            )}
             <ConfirmDialog
               open={pending != null}
               title={pending ? `${ACTIONS[pending].label}?` : ""}

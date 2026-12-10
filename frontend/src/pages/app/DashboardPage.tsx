@@ -6,7 +6,9 @@ import { DealRow } from "@/features/deals/DealRow";
 import { useMyProfile } from "@/features/influencer/api";
 import { AudienceSummary } from "@/features/influencer/AudienceSummary";
 import { VerificationBanner } from "@/features/influencer/VerificationBanner";
-import { formatNumber } from "@/lib/format";
+import { useInfluencerReport } from "@/features/reports/api";
+import { BusinessResults } from "@/features/reports/BusinessResults";
+import { formatINR, formatNumber } from "@/lib/format";
 import type { DealStatus } from "@/lib/types";
 
 function DealList({
@@ -14,13 +16,16 @@ function DealList({
   status,
   perspective,
   empty,
+  hideWhenEmpty = false,
 }: {
   title: string;
   status: DealStatus;
   perspective: "business" | "influencer";
   empty: string;
+  hideWhenEmpty?: boolean;
 }) {
   const deals = useDeals({ status, page: 1 });
+  if (hideWhenEmpty && deals.data?.items.length === 0) return null;
   return (
     <Card>
       <CardHeader
@@ -65,35 +70,74 @@ function OwnerHome() {
           <PageHeader
             eyebrow="Dashboard"
             title={b?.name ?? "Your business"}
-            description="Find influencers whose followers live near you."
+            description="Sales from your influencer campaigns, checked for duplicates and refunds."
             action={<ButtonLink to="/app/campaigns/new">New campaign</ButtonLink>}
           />
-          <div className="grid gap-5 lg:grid-cols-2">
+          <div className="flex flex-col gap-5">
             <DealList
               title="Counter-offers waiting for you"
               status="countered"
               perspective="business"
               empty="No counter-offers right now."
+              hideWhenEmpty
             />
-            <DealList title="Live influencer deals" status="accepted" perspective="business" empty="No live deals yet." />
-            <Card>
-              <CardHeader
-                title="Your branches"
-                action={
-                  <ButtonLink to="/app/business" variant="secondary" size="sm">
-                    Manage
-                  </ButtonLink>
-                }
-              />
-              <dl className="grid grid-cols-2 gap-3">
-                <Stat label="Branches" value={b?.branches.length ?? 0} />
-                <Stat label="Areas" value={new Set(b?.branches.map((br) => br.locality.name)).size} />
-              </dl>
-            </Card>
+            {b && <BusinessResults scope={{}} campaignLink={(id) => `/app/campaigns/${id}`} />}
+            <div className="grid gap-5 lg:grid-cols-2">
+              <DealList title="Live influencer deals" status="accepted" perspective="business" empty="No live deals yet." />
+              <Card>
+                <CardHeader
+                  title="Your branches"
+                  action={
+                    <ButtonLink to="/app/business" variant="secondary" size="sm">
+                      Manage
+                    </ButtonLink>
+                  }
+                />
+                <dl className="grid grid-cols-2 gap-3">
+                  <Stat label="Branches" value={b?.branches.length ?? 0} />
+                  <Stat label="Areas" value={new Set(b?.branches.map((br) => br.locality.name)).size} />
+                </dl>
+              </Card>
+            </div>
           </div>
         </>
       )}
     </QueryState>
+  );
+}
+
+function InfluencerResults() {
+  const report = useInfluencerReport();
+  const r = report.data;
+  if (!r) return null;
+  return (
+    <Card className="lg:col-span-2">
+      <CardHeader
+        title="Your results"
+        description="Only verified bills count toward your commission."
+        action={
+          <ButtonLink to="/app/earnings" variant="secondary" size="sm">
+            Earnings
+          </ButtonLink>
+        }
+      />
+      <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <Stat label="Verified bills" value={formatNumber(r.totals.verified_bills)} hint={`${formatNumber(r.totals.codes_issued)} codes issued`} />
+        <Stat label="Sales generated" value={formatINR(r.totals.sales_paise)} />
+        <Stat label="Commission earned" value={formatINR(r.earned_paise)} />
+        <Stat label="Still to be paid" value={formatINR(r.outstanding_paise)} />
+      </dl>
+      {r.unconfirmed_payouts > 0 && (
+        <div className="mt-4">
+          <Alert tone="info" title="Payments to confirm">
+            {r.unconfirmed_payouts === 1 ? "A business recorded a payment to you." : `Businesses recorded ${r.unconfirmed_payouts} payments to you.`}{" "}
+            <ButtonLink to="/app/earnings" size="sm" variant="secondary" className="mt-2">
+              Confirm received
+            </ButtonLink>
+          </Alert>
+        </div>
+      )}
+    </Card>
   );
 }
 
@@ -109,6 +153,7 @@ function InfluencerHome() {
               <VerificationBanner profile={p} />
             </div>
             <div className="grid gap-5 lg:grid-cols-2">
+              {p.verification_status === "verified" && <InfluencerResults />}
               <DealList
                 title="New proposals"
                 status="proposed"

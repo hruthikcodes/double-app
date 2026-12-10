@@ -27,23 +27,35 @@ class SettingSpec:
 
 SPECS: dict[str, SettingSpec] = {
     "fee_per_bill_paise": SettingSpec(
-        3000, 0, 1_000_000, "Double fee per verified bill (paise)", "Pilot price: ₹30 = 3000"
+        3000,
+        0,
+        1_000_000,
+        "Double fee per verified bill",
+        "Pilot price ₹30. Copied onto new campaigns; existing campaigns keep their fee.",
     ),
     "fee_cap_paise": SettingSpec(
-        150000, 0, 100_000_000, "Double fee cap per campaign (paise)", "Pilot cap: ₹1,500 = 150000"
+        150000,
+        0,
+        100_000_000,
+        "Double fee cap per campaign",
+        "Pilot cap ₹1,500. Bills after the cap carry no Double fee.",
     ),
     "default_refund_window_days": SettingSpec(
-        3, 0, 30, "Default refund window (days)", "Bills are verified after this many days"
+        3,
+        0,
+        30,
+        "Default refund window (days)",
+        "Bills are verified this many days after the sale unless refunded.",
     ),
     "default_code_expiry_hours": SettingSpec(
-        72, 1, 720, "Default code expiry (hours)", "How long a customer's code stays valid"
+        72, 1, 720, "Default code expiry (hours)", "How long a customer's code stays valid."
     ),
     "invoice_tax_bps": SettingSpec(
         0,
         0,
         5000,
-        "Invoice tax (basis points)",
-        "Configure with your accountant before charging tax (1800 = 18% GST)",
+        "Invoice tax rate",
+        "Keep at 0% until tax (e.g. 18% GST) is set up with your accountant.",
     ),
 }
 

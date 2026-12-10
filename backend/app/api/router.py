@@ -8,9 +8,13 @@ from app.api.routes import (
     deals,
     geo,
     influencers,
+    invoices,
     notifications,
     offers,
+    public,
     redeem,
+    reports,
+    settlements,
 )
 
 api_router = APIRouter(prefix="/api/v1")
@@ -23,6 +27,10 @@ for module in (
     deals,
     offers,
     redeem,
+    reports,
+    settlements,
+    invoices,
+    public,
     notifications,
     admin,
 ):

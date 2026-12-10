@@ -98,6 +98,40 @@ serialise the result. Services own transactions and write audit-log rows for sta
 - **Snapshots:** each redemption stores `commission_bps` and the branch `pricing_plan` at
   redemption time, so later deal or plan changes never alter old bills.
 
+## Reports, settlements and invoices
+
+- **One rule for money:** only `verified` redemptions count toward sales, commission, Double fees,
+  statements and invoices. Pending and flagged bills are shown as "pending"; refunded and rejected
+  bills count for nothing.
+- **Reports** (`services/reports.py`) aggregate per deal in SQL (`count() FILTER`, `sum() FILTER`),
+  then roll up per campaign and per influencer:
+  - cost per bill = (commission + Double fee) ÷ verified bills, rounded half-up to the paisa;
+  - conversion = verified bills ÷ codes issued, in basis points.
+  "Worth booking again" marks the cheapest third (at least one) of the influencers with at least
+  3 verified bills. The daily series groups verified bills by their India-time sale date and fills
+  missing days with zero. The CSV export (UTF-8 with BOM, rupees with 2 decimals) shows commission and
+  fee only for verified rows.
+- **Statements and payouts** (`services/settlements.py`): a monthly statement covers bills
+  *verified* in that India-time month, grouped by influencer. Balances are cumulative: earned
+  (verified commission) minus paid (recorded payouts), per business–influencer pair. The business
+  pays the influencer directly. The owner records the payment (amount, reference, month) and the
+  influencer confirms it. Both steps are audited and notify the other side.
+- **Invoices** (`services/invoices.py`, admin only):
+  - A draft collects the not-yet-invoiced verified redemptions of a business for a month and/or a
+    campaign, one line per campaign, and stamps `invoice_id` on them so no bill is invoiced twice.
+  - Drafts carry a temporary `DRAFT-…` number. Issuing assigns the gap-free sequential number
+    `DBL-YYYY-NNNN` from the row-locked `invoice_counters` table and notifies the owner.
+  - Statuses run draft → issued → paid; void releases the invoice's bills for re-invoicing.
+  - Tax uses the `invoice_tax_bps` setting (default 0%, "configure with your accountant").
+  - `/invoices/:id/print` renders the brand-receipt layout for Print → Save as PDF. Owners never
+    see drafts.
+- **Platform settings** (fee per bill, fee cap, default refund window and code expiry, invoice tax)
+  are edited by admins and audited. Fee settings are copied onto each campaign at creation, so a
+  change never alters existing campaigns.
+- **Public profile** `/i/:handle` shows counts only: campaigns completed, verified bills, areas
+  reached and businesses worked with. Earnings are never shown. Unverified profiles are visible
+  only to their owner and admins.
+
 ## Auth and sessions
 
 - Passwords: argon2id (m=19 MiB, t=2, p=1 — OWASP baseline, sized for a 1 GB server). Unknown

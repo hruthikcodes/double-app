@@ -48,6 +48,18 @@ def my_business(db: Session, user: User) -> Business:
     return business
 
 
+def resolve_business(db: Session, user: User, business_id: uuid.UUID | None) -> Business:
+    """Owners act on their own business; admins must name one."""
+    if is_admin(user):
+        if business_id is None:
+            raise AppError(422, "validation_error", "Choose a business.")
+        return business_for(db, user, business_id)
+    business = my_business(db, user)
+    if business_id is not None and business_id != business.id:
+        raise forbidden("This business isn't yours.")
+    return business
+
+
 def branch_for(db: Session, user: User, branch_id: uuid.UUID) -> Branch:
     branch = db.get(Branch, branch_id)
     if branch is None:

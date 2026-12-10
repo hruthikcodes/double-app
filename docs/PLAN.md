@@ -67,14 +67,14 @@ from the first unchecked item.
 - [x] Tests — 144 backend tests green (§7.7 fee list, codes, limits, redemption, flags, refunds, job, review)
 
 ## Phase 5 — Dashboards, settlements and invoices
-- [ ] Business reports (per campaign / per influencer, cost per bill, conversion, worth-booking-again, daily chart, CSV)
-- [ ] Influencer dashboard (deals, links, earnings paid vs pending per business)
-- [ ] Admin dashboard (totals, queues, leads, businesses, campaigns, invoices, settings, audit log)
-- [ ] Monthly statements, payouts (record + confirm), balances
-- [ ] Invoices (generate per month / per campaign, sequential numbers, issue / paid / void, printable page)
-- [ ] Platform settings editor; public influencer profile `/i/:handle`
-- [ ] End-to-end acceptance test (BRIEF §12) passing
-- [ ] Tests
+- [x] Business reports (per campaign / per influencer, cost per bill, conversion, worth-booking-again, daily chart, CSV)
+- [x] Influencer dashboard (deals, links, earnings paid vs pending per business)
+- [x] Admin dashboard (totals, queues, leads, businesses, campaigns, invoices, settings, audit log)
+- [x] Monthly statements, payouts (record + confirm), balances
+- [x] Invoices (generate per month / per campaign, sequential numbers, issue / paid / void, printable page)
+- [x] Platform settings editor; public influencer profile `/i/:handle`
+- [x] End-to-end acceptance test (BRIEF §12) passing — `backend/tests/test_acceptance.py`
+- [x] Tests — 158 backend tests green (reports, CSV, settlements, invoices, settings, audit, leads, public profile)
 
 ## Phase 6 — Marketing site and polish
 - [ ] Home, Pricing, How it works, Contact (lead form)

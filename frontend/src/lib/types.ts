@@ -359,3 +359,241 @@ export const FLAG_LABELS: Record<string, string> = {
   staff_velocity: "Staff member redeemed many codes in 10 minutes",
   high_bill: "Bill is more than 5× this campaign's median",
 };
+
+// ---- Reports, settlements, invoices (Phase 5) ----
+
+export type Metrics = {
+  codes_issued: number;
+  redemptions: number;
+  pending: number;
+  verified_bills: number;
+  refunded: number;
+  sales_paise: number;
+  commission_paise: number;
+  double_fee_paise: number;
+  cost_per_bill_paise: number | null;
+  conversion_bps: number | null;
+};
+
+export type CampaignReportRow = {
+  campaign_id: string;
+  title: string;
+  status: CampaignStatus;
+  is_managed: boolean;
+  metrics: Metrics;
+};
+
+export type InfluencerReportRow = {
+  influencer_id: string;
+  handle: string;
+  display_name: string;
+  metrics: Metrics;
+  worth_booking_again: boolean;
+};
+
+export type DailyPoint = { date: string; verified_bills: number; sales_paise: number };
+
+export type BusinessReport = {
+  business_id: string;
+  business_name: string;
+  campaign_id: string | null;
+  active_campaigns: number;
+  totals: Metrics;
+  campaigns: CampaignReportRow[];
+  influencers: InfluencerReportRow[];
+  daily: DailyPoint[];
+};
+
+export type InfluencerDealRow = {
+  deal_id: string;
+  campaign_id: string;
+  campaign_title: string;
+  business_id: string;
+  business_name: string;
+  status: DealStatus;
+  commission_bps: number;
+  offer_url: string | null;
+  metrics: Metrics;
+};
+
+export type BusinessBalance = {
+  business_id: string;
+  business_name: string;
+  earned_paise: number;
+  paid_paise: number;
+  confirmed_paise: number;
+  outstanding_paise: number;
+};
+
+export type InfluencerReport = {
+  influencer_id: string;
+  handle: string;
+  totals: Metrics;
+  deals_by_status: Partial<Record<DealStatus, number>>;
+  deals: InfluencerDealRow[];
+  businesses: BusinessBalance[];
+  earned_paise: number;
+  paid_paise: number;
+  outstanding_paise: number;
+  unconfirmed_payouts: number;
+};
+
+export type AdminOverview = {
+  businesses: number;
+  active_businesses: number;
+  influencers: number;
+  verified_influencers: number;
+  active_campaigns: number;
+  verified_bills: number;
+  gmv_paise: number;
+  double_revenue_month_paise: number;
+  month: string;
+  influencers_waiting: number;
+  flagged_redemptions: number;
+  new_leads: number;
+  draft_invoices: number;
+};
+
+export type PublicInfluencer = {
+  handle: string;
+  display_name: string;
+  avatar_url: string | null;
+  platform: Platform;
+  profile_url: string | null;
+  niches: Niche[];
+  follower_count: number;
+  bio: string | null;
+  home_city: string | null;
+  verified: boolean;
+  record: {
+    campaigns_completed: number;
+    verified_bills: number;
+    areas_reached: string[];
+    businesses_worked_with: number;
+  };
+};
+
+export type Payout = {
+  id: string;
+  business_id: string;
+  business_name: string;
+  influencer_id: string;
+  influencer_handle: string;
+  influencer_name: string;
+  period: string;
+  amount_paise: number;
+  reference: string;
+  paid_at: string;
+  recorded_by_name: string | null;
+  influencer_confirmed_at: string | null;
+  note: string | null;
+  created_at: string;
+};
+
+export type InfluencerBalance = {
+  influencer_id: string;
+  handle: string;
+  display_name: string;
+  earned_paise: number;
+  paid_paise: number;
+  confirmed_paise: number;
+  outstanding_paise: number;
+};
+
+export type StatementRow = {
+  influencer_id: string;
+  handle: string;
+  display_name: string;
+  verified_bills: number;
+  sales_paise: number;
+  commission_paise: number;
+  paid_for_period_paise: number;
+};
+
+export type Statement = {
+  business_id: string;
+  business_name: string;
+  period: string;
+  rows: StatementRow[];
+  verified_bills: number;
+  sales_paise: number;
+  commission_paise: number;
+  paid_for_period_paise: number;
+  payouts: Payout[];
+  balances: InfluencerBalance[];
+};
+
+export type InvoiceStatus = "draft" | "issued" | "paid" | "void";
+
+export type InvoiceLine = {
+  campaign_id: string;
+  campaign_title: string;
+  verified_bills: number;
+  fee_per_bill_paise: number;
+  amount_paise: number;
+  capped: boolean;
+};
+
+export type Invoice = {
+  id: string;
+  number: string;
+  business_id: string;
+  business_name: string;
+  business_gstin: string | null;
+  campaign_id: string | null;
+  period: string | null;
+  line_items: InvoiceLine[];
+  subtotal_paise: number;
+  tax_bps: number;
+  tax_paise: number;
+  total_paise: number;
+  status: InvoiceStatus;
+  issued_at: string | null;
+  paid_at: string | null;
+  voided_at: string | null;
+  notes: string | null;
+  tax_note: string;
+  created_at: string;
+};
+
+export type InvoiceListItem = Pick<
+  Invoice,
+  "id" | "number" | "business_id" | "business_name" | "period" | "campaign_id" | "total_paise" | "status" | "issued_at" | "paid_at" | "created_at"
+>;
+
+export type PlatformSetting = {
+  key: string;
+  value: number;
+  default: number;
+  minimum: number;
+  maximum: number;
+  label: string;
+  help: string;
+};
+
+export type AuditEntry = {
+  id: string;
+  created_at: string;
+  actor_name: string | null;
+  actor_email: string | null;
+  action: string;
+  entity_type: string;
+  entity_id: string | null;
+  data: Record<string, unknown>;
+  ip: string | null;
+};
+
+export type LeadStatus = "new" | "contacted" | "closed";
+
+export type Lead = {
+  id: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  business_name: string | null;
+  city: string | null;
+  message: string | null;
+  status: LeadStatus;
+  notes: string | null;
+  created_at: string;
+};
