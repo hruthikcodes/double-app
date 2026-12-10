@@ -1,11 +1,15 @@
 import { lazy, Suspense } from "react";
 import { Route, Routes } from "react-router";
 
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { AppShell } from "@/components/layout/AppShell";
 import { AppHome, RequireAuth, RequireRole } from "@/components/layout/RequireAuth";
 import { PageSpinner } from "@/components/ui";
 
-const HomePage = lazy(() => import("@/pages/HomePage"));
+const HomePage = lazy(() => import("@/pages/marketing/HomePage"));
+const PricingPage = lazy(() => import("@/pages/marketing/PricingPage"));
+const HowItWorksPage = lazy(() => import("@/pages/marketing/HowItWorksPage"));
+const ContactPage = lazy(() => import("@/pages/marketing/ContactPage"));
 const NotFoundPage = lazy(() => import("@/pages/NotFoundPage"));
 const LoginPage = lazy(() => import("@/pages/auth/LoginPage"));
 const SignupPage = lazy(() => import("@/pages/auth/SignupPage"));
@@ -56,9 +60,13 @@ function campaignRoutes(base: string) {
 
 export default function App() {
   return (
-    <Suspense fallback={<PageSpinner />}>
+    <ErrorBoundary>
+      <Suspense fallback={<PageSpinner />}>
       <Routes>
         <Route path="/" element={<HomePage />} />
+        <Route path="/pricing" element={<PricingPage />} />
+        <Route path="/how-it-works" element={<HowItWorksPage />} />
+        <Route path="/contact" element={<ContactPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignupPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
@@ -118,6 +126,7 @@ export default function App() {
 
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
-    </Suspense>
+      </Suspense>
+    </ErrorBoundary>
   );
 }

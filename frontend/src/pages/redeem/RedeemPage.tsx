@@ -223,24 +223,25 @@ function TodayList({ branchId }: { branchId: string }) {
               ) : (
                 <ul className="-mx-5 divide-y divide-line sm:-mx-6">
                   {list.map((r) => (
-                    <li key={r.id} className="flex flex-wrap items-center gap-3 px-5 py-3 sm:px-6">
-                      <div className="min-w-0 flex-1">
-                        <p className="font-semibold">
-                          Bill {r.bill_number} · {formatINR(r.bill_amount_paise)}
+                    <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-3 sm:px-6">
+                      {/* basis-56: on a phone the button wraps below instead of squeezing the text */}
+                      <div className="min-w-0 flex-1 basis-56">
+                        <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <span className="font-semibold">
+                            Bill {r.bill_number} · {formatINR(r.bill_amount_paise)}
+                          </span>
+                          {r.status === "flagged" ? <Badge tone="warn">Under review</Badge> : <StatusBadge status={r.status} />}
                         </p>
                         <p className="text-sm text-muted">
                           {formatTime(r.created_at)} · {r.code} · @{r.influencer_handle}
                           {r.redeemed_by_name && ` · ${r.redeemed_by_name}`}
                         </p>
                       </div>
-                      <div className="flex items-center gap-2">
-                        {r.status === "flagged" ? <Badge tone="warn">Under review</Badge> : <StatusBadge status={r.status} />}
-                        {r.can_refund && (
-                          <Button size="sm" variant="ghost" onClick={() => setTarget(r)}>
-                            Mark refunded
-                          </Button>
-                        )}
-                      </div>
+                      {r.can_refund && (
+                        <Button size="sm" variant="secondary" onClick={() => setTarget(r)}>
+                          Mark refunded<span className="sr-only">: bill {r.bill_number}</span>
+                        </Button>
+                      )}
                     </li>
                   ))}
                 </ul>

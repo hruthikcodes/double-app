@@ -66,7 +66,7 @@ function OfferLink({ deal, isInfluencer }: { deal: DealDetail; isInfluencer: boo
           href={deal.offer_url}
           target="_blank"
           rel="noreferrer"
-          className="min-w-0 flex-1 truncate rounded-xl bg-cream px-4 py-3 font-mono text-sm text-forest underline-offset-2 hover:underline"
+          className="min-w-0 flex-1 break-all rounded-xl bg-cream px-4 py-3 font-mono text-sm text-forest underline-offset-2 hover:underline"
         >
           {deal.offer_url}
         </a>

@@ -49,7 +49,7 @@ function StatementTable({ statement }: { statement: Statement }) {
     return <p className="text-sm text-muted">No bills were verified in {formatPeriod(statement.period)}.</p>;
   }
   return (
-    <div className="-mx-5 overflow-x-auto px-5 sm:-mx-6 sm:px-6">
+    <div className="-mx-5 overflow-x-auto px-5 sm:-mx-6 sm:px-6" tabIndex={0} role="region" aria-label={`Statement for ${formatPeriod(statement.period)}`}>
       <table className="w-full min-w-[32rem] text-sm">
         <caption className="sr-only">Statement for {formatPeriod(statement.period)}</caption>
         <thead>

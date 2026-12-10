@@ -65,7 +65,7 @@ export default function AdminAuditPage() {
                       {Object.keys(e.data).length > 0 && (
                         <details className="mt-1 text-sm">
                           <summary className="cursor-pointer font-semibold text-forest">Details</summary>
-                          <pre className="mt-1 overflow-x-auto rounded-xl bg-cream p-3 text-xs">{JSON.stringify(e.data, null, 2)}</pre>
+                          <pre tabIndex={0} className="mt-1 overflow-x-auto rounded-xl bg-cream p-3 text-xs">{JSON.stringify(e.data, null, 2)}</pre>
                         </details>
                       )}
                     </li>

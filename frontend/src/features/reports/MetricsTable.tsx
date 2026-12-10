@@ -49,7 +49,7 @@ export function MetricsTable({ rows, nameHeader, caption }: { rows: MetricsRow[]
           </li>
         ))}
       </ul>
-      <div className="hidden overflow-x-auto sm:block">
+      <div className="hidden overflow-x-auto sm:block" tabIndex={0} role="region" aria-label={caption}>
         <table className="w-full min-w-[46rem] text-sm">
           <caption className="sr-only">{caption}</caption>
           <thead>

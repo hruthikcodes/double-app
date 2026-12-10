@@ -34,7 +34,9 @@ Backend (`cd backend`; `uv` lives in `~/.local/bin`):
 - tests: `uv run pytest` (uses `TEST_DATABASE_URL` → `double_test`)
 - lint/format: `uv run ruff check . && uv run ruff format --check .` (fix: `ruff check --fix`, `ruff format`)
 - migrations: `uv run alembic revision --autogenerate -m "..."` (review the file!), `uv run alembic upgrade head`
-- CLI: `uv run python -m app.cli --help` (seed, create-admin, demo data)
+- CLI: `uv run python -m app.cli --help` — `seed`, `create-admin`, `verify`, and
+  `demo [--with-activity] [--logins-file PATH]` (idempotent; random passwords printed once and saved
+  `chmod 600` outside the repo, default `~/double-demo-logins.txt`; refuses a path inside the repo)
 - verification job: `uv run python -m app.jobs.verify`
 
 Frontend (`cd frontend`):

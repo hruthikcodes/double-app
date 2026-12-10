@@ -10,8 +10,8 @@ from app.models import InfluencerProfile, Lead
 from app.models.enums import Role, VerificationStatus
 from app.schemas.admin import LeadIn
 from app.schemas.common import Message
-from app.schemas.report import PublicInfluencer
-from app.services import notifications, reports
+from app.schemas.report import PublicInfluencer, PublicPricing
+from app.services import notifications, platform_settings, reports
 
 router = APIRouter(tags=["public"])
 
@@ -32,6 +32,16 @@ def public_influencer(
     if not visible:
         raise not_found("Profile")
     return reports.public_profile(db, profile)
+
+
+@router.get("/public/pricing", response_model=PublicPricing)
+@limiter.limit("60/minute")
+def pricing(request: Request, db: DbSession) -> PublicPricing:
+    """Pilot pricing for the marketing pages (new campaigns copy these values)."""
+    values = platform_settings.get_all(db)
+    return PublicPricing(
+        fee_per_bill_paise=values["fee_per_bill_paise"], fee_cap_paise=values["fee_cap_paise"]
+    )
 
 
 @router.post("/leads", response_model=Message, status_code=status.HTTP_201_CREATED)

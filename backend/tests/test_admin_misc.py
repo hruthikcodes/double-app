@@ -90,3 +90,14 @@ def test_public_influencer_profile(db: Session, make_user: MakeUser, client_for:
     assert client_for(None).get("/api/v1/public/influencers/newcomer").status_code == 404
     assert client_for(pending_user).get("/api/v1/public/influencers/newcomer").status_code == 200
     assert client_for(None).get("/api/v1/public/influencers/ghost").status_code == 404
+
+
+def test_public_pricing(db: Session, make_user: MakeUser, client_for: ClientFor) -> None:
+    public = client_for(None)
+    assert public.get("/api/v1/public/pricing").json() == {
+        "fee_per_bill_paise": 3000,
+        "fee_cap_paise": 150000,
+    }
+    admin = client_for(make_user(Role.admin))
+    admin.patch("/api/v1/admin/settings", json={"values": {"fee_cap_paise": 200000}})
+    assert public.get("/api/v1/public/pricing").json()["fee_cap_paise"] == 200000

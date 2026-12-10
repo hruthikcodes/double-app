@@ -26,6 +26,12 @@
 }
 
 @layer base {
+  /* Grid items default to min-width:auto, so one long unbreakable line (a URL, truncated text)
+     can widen a whole column past the screen. Let them shrink; content wraps or truncates. */
+  .grid > * {
+    min-width: 0;
+  }
+
   html {
     -webkit-text-size-adjust: 100%;
     text-rendering: optimizeLegibility;

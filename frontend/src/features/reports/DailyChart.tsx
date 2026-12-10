@@ -88,7 +88,7 @@ export default function DailyChart({ data }: { data: DailyPoint[] }) {
       </ResponsiveContainer>
       <details className="mt-3 text-sm">
         <summary className="cursor-pointer font-semibold text-forest">Show as a table</summary>
-        <div className="mt-2 max-h-64 overflow-y-auto rounded-xl border border-line">
+        <div className="mt-2 max-h-64 overflow-y-auto rounded-xl border border-line" tabIndex={0} role="region" aria-label="Verified bills per day, as a table">
           <table className="w-full tabular-nums">
             <caption className="sr-only">Verified bills and sales per day, last 30 days</caption>
             <thead className="sticky top-0 bg-cream text-left text-muted">

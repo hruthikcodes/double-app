@@ -1,21 +1,23 @@
 import clsx from "clsx";
 import { useState } from "react";
-import { Link, NavLink, Outlet, useNavigate } from "react-router";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 
 import { BellIcon, LogoutIcon, MenuIcon } from "@/components/icons";
 import { Logo } from "@/components/Logo";
 import { Dialog } from "@/components/ui";
 import { useLogout, useMe } from "@/features/auth/api";
 import { useUnreadCount } from "@/features/notifications/api";
+import { useDocumentTitle } from "@/lib/useDocumentTitle";
 
 import { NAV, SECONDARY_NAV, type NavItem } from "./nav";
 
+/** "Meera Rao" → "MR"; words that don't start with a letter or digit ("·", "(demo)") are skipped. */
 function initials(name: string) {
   return name
     .split(/\s+/)
-    .filter(Boolean)
+    .filter((word) => /^[\p{L}\p{N}]/u.test(word))
     .slice(0, 2)
-    .map((p) => p[0]?.toUpperCase())
+    .map((word) => word[0].toUpperCase())
     .join("");
 }
 
@@ -58,6 +60,16 @@ export function NotificationBell() {
   );
 }
 
+/** Names the tab after the current section ("Payments · Double"). */
+function SectionTitle({ items }: { items: NavItem[] }) {
+  const { pathname } = useLocation();
+  const current = items
+    .filter((i) => (i.end ? pathname === i.to : pathname === i.to || pathname.startsWith(`${i.to}/`)))
+    .sort((a, b) => b.to.length - a.to.length)[0];
+  useDocumentTitle(current?.label ?? "Your account");
+  return null;
+}
+
 export function AppShell() {
   const me = useMe();
   const logout = useLogout();
@@ -74,6 +86,7 @@ export function AppShell() {
 
   return (
     <div className="min-h-dvh">
+      <SectionTitle items={[...items, ...SECONDARY_NAV]} />
       <a
         href="#main"
         className="sr-only z-50 rounded-full bg-ink px-4 py-2 text-cream focus:not-sr-only focus:fixed focus:left-4 focus:top-3"
@@ -117,7 +130,7 @@ export function AppShell() {
             <Link
               to="/app/account"
               className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-mint text-sm font-bold text-forest hover:bg-lime"
-              aria-label="Your account"
+              aria-label={`${initials(user.full_name) || "?"}: your account`}
             >
               {initials(user.full_name) || "?"}
             </Link>

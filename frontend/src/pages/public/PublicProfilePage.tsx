@@ -5,6 +5,7 @@ import { Alert, Badge, ButtonLink, PageSpinner } from "@/components/ui";
 import { usePublicInfluencer } from "@/features/reports/api";
 import { ApiError } from "@/lib/api";
 import { formatNumber } from "@/lib/format";
+import { useDocumentTitle } from "@/lib/useDocumentTitle";
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
@@ -35,6 +36,7 @@ function RecordStat({ value, label }: { value: string; label: string }) {
 export default function PublicProfilePage() {
   const { handle = "" } = useParams();
   const profile = usePublicInfluencer(handle);
+  useDocumentTitle(profile.data ? `${profile.data.display_name} (@${profile.data.handle})` : `@${handle}`);
 
   if (profile.isPending) return <PageSpinner />;
   if (profile.isError) {

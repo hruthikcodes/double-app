@@ -9,6 +9,7 @@ import { forgetCode, loadStoredCode, storeCode, useCodeStatus, useIssueCode, use
 import { ApiError, errorMessage } from "@/lib/api";
 import { formatDate, formatDateTime, formatINR } from "@/lib/format";
 import type { Offer } from "@/lib/types";
+import { useDocumentTitle } from "@/lib/useDocumentTitle";
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
@@ -101,6 +102,7 @@ export default function OfferPage() {
   const { slug = "" } = useParams();
   const offer = useOffer(slug);
   const issue = useIssueCode(slug);
+  useDocumentTitle(offer.data ? `${offer.data.offer_text} at ${offer.data.business.name}` : "Offer");
   const [stored, setStored] = useState(() => loadStoredCode(slug));
   const [phone, setPhone] = useState("");
 

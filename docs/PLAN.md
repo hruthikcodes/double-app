@@ -20,6 +20,10 @@ from the first unchecked item.
   `/etc/postgresql/16/main/conf.d/10-double-lowmem.conf`.
 - Single Postgres role `double` owns both `double` (app DB; becomes production data in Phase 7)
   and `double_test` (pytest truncates it freely).
+- Per-IP limits (code issuing, login, leads) use the client IP that Uvicorn takes from
+  `X-Forwarded-For`, which it trusts only from 127.0.0.1. Nginx must therefore **set** that header to
+  `$remote_addr` (never append a client-supplied one), or customers could dodge the 5-codes-per-hour
+  limit by sending their own header.
 
 ---
 
@@ -77,9 +81,20 @@ from the first unchecked item.
 - [x] Tests — 158 backend tests green (reports, CSV, settlements, invoices, settings, audit, leads, public profile)
 
 ## Phase 6 — Marketing site and polish
-- [ ] Home, Pricing, How it works, Contact (lead form)
-- [ ] Empty / loading / error states, 404
-- [ ] Mobile QA at 360px, accessibility pass
+- [x] Home, Pricing, How it works, Contact (lead form → admin Leads + notification); prices come
+      live from `GET /api/v1/public/pricing`, so the site always matches what new campaigns pay
+- [x] Empty / loading / error states, 404; app-wide error boundary ("Double has been updated" +
+      reload when a deploy removed an old chunk); a page title on every screen
+- [x] Mobile QA at 360px, accessibility pass — 37 pages checked with Playwright + axe-core
+      (WCAG 2 A/AA): no horizontal overflow, no squeezed text, no violations. Fixed: grid blowout
+      from long URLs, label-in-name on the account button, `dl` markup, keyboard-reachable scroll
+      regions, the cashier's "Today's redemptions" rows. Flows checked in the browser: mobile menu,
+      lead form, code survives a refresh, staff redeem (lower case, no prefix), error + retry,
+      stale deploy, new owner → onboarding
+- [x] Demo dataset command (used by Phase 7): `python -m app.cli demo [--with-activity]` — admin,
+      Café Mocha + Chandanagar branch, cashier, 5 verified Hyderabad influencers; logins printed once
+      and saved `chmod 600` outside the repo
+- [x] README screenshots (`docs/screenshots/`); ruff + 163 backend tests + typecheck/lint/build green
 
 ## Phase 7 — Production deployment (HTTP)
 - [ ] `deploy/scripts/bootstrap_server.sh` (idempotent) + run

@@ -132,6 +132,27 @@ serialise the result. Services own transactions and write audit-log rows for sta
   reached and businesses worked with. Earnings are never shown. Unverified profiles are visible
   only to their owner and admins.
 
+## Public site, resilience and demo data
+
+- **Marketing pages** (`/`, `/pricing`, `/how-it-works`, `/contact`) live in
+  `frontend/src/pages/marketing` and share blocks from `features/marketing/blocks.tsx` (timeline,
+  receipt card, CTAs). Prices come from `GET /api/v1/public/pricing` (the current platform
+  settings, pilot defaults as fallback), so the site never disagrees with what new campaigns pay.
+- **Leads:** the contact form posts `POST /api/v1/leads` (5/hour per IP); admins get a notification
+  and work the lead under Admin → Leads.
+- **Failure handling:** `ErrorBoundary` wraps the app. A failed lazy-chunk import (a tab left open
+  across a deploy) shows "Double has been updated" with a reload button; any other render error
+  shows a short apology and a way home. Query errors render inline through `QueryState` with
+  "Try again". Server errors are retried twice with backoff first; 4xx responses never are.
+- **Page titles:** every screen sets `document.title` via `useDocumentTitle` (the app shell uses
+  the matching nav label).
+- **Demo data:** `app/services/demo.py` (`python -m app.cli demo`) creates an admin, Café Mocha
+  with a Chandanagar branch, a cashier and five verified Hyderabad influencers, idempotently.
+  Passwords are random, printed once and written `chmod 600` outside the repo. `--with-activity`
+  adds a live campaign with negotiated deals, codes and bills in every state (verified, pending,
+  refunded, flagged), recomputed fees and a confirmed payment, all dated in the past. It is for
+  screenshots and QA, not production.
+
 ## Auth and sessions
 
 - Passwords: argon2id (m=19 MiB, t=2, p=1 — OWASP baseline, sized for a 1 GB server). Unknown

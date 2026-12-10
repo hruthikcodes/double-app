@@ -121,3 +121,8 @@ class PublicInfluencer(BaseModel):
     home_city: str | None
     verified: bool
     record: PublicRecord
+
+
+class PublicPricing(BaseModel):
+    fee_per_bill_paise: int
+    fee_cap_paise: int

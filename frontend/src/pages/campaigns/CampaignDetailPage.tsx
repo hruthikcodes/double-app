@@ -57,9 +57,9 @@ function availableActions(c: Campaign): CampaignAction[] {
   }
 }
 
-function Detail({ label, children }: { label: string; children: React.ReactNode }) {
+function Detail({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
   return (
-    <div>
+    <div className={className}>
       <dt className="text-sm text-muted">{label}</dt>
       <dd className="font-semibold">{children}</dd>
     </div>
@@ -168,32 +168,26 @@ export default function CampaignDetailPage() {
                   <Detail label="Ends">{formatDate(c.ends_at)}</Detail>
                   <Detail label="Codes expire after">{c.code_expiry_hours} hours</Detail>
                   <Detail label="Refund window">{c.refund_window_days} days</Detail>
-                  <div className="col-span-2">
-                    <Detail label="Audience">
-                      {[
-                        c.target_localities.map((l) => l.name).join(", ") || "Anywhere",
-                        c.target_city.name,
-                        c.target_age_brackets.length ? `ages ${c.target_age_brackets.join(", ")}` : null,
-                        c.niches.length ? c.niches.join(", ") : null,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </Detail>
-                  </div>
-                  <div className="col-span-2">
-                    <Detail label="Redeem at">
-                      {c.branches.map((b) => `${b.name} (${b.locality_name})`).join(", ")}
-                    </Detail>
-                  </div>
-                  <div className="col-span-2">
-                    <Detail label="Phone number">{c.require_phone ? "Required to get a code" : "Not asked"}</Detail>
-                  </div>
+                  <Detail className="col-span-2" label="Audience">
+                    {[
+                      c.target_localities.map((l) => l.name).join(", ") || "Anywhere",
+                      c.target_city.name,
+                      c.target_age_brackets.length ? `ages ${c.target_age_brackets.join(", ")}` : null,
+                      c.niches.length ? c.niches.join(", ") : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </Detail>
+                  <Detail className="col-span-2" label="Redeem at">
+                    {c.branches.map((b) => `${b.name} (${b.locality_name})`).join(", ")}
+                  </Detail>
+                  <Detail className="col-span-2" label="Phone number">
+                    {c.require_phone ? "Required to get a code" : "Not asked"}
+                  </Detail>
                   {c.terms && (
-                    <div className="col-span-2">
-                      <Detail label="Terms">
-                        <span className="whitespace-pre-line font-normal">{c.terms}</span>
-                      </Detail>
-                    </div>
+                    <Detail className="col-span-2" label="Terms">
+                      <span className="whitespace-pre-line font-normal">{c.terms}</span>
+                    </Detail>
                   )}
                 </dl>
                 <p className="mt-5 rounded-2xl bg-cream px-4 py-3 text-sm text-muted">

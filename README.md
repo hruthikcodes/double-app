@@ -17,7 +17,13 @@ duplicates and refunds, then works out who earns what.
 
 ## Screenshots
 
-_Added after the marketing site and app screens are finished (Phase 6)._
+Phone width (360 px), from the demo data (`uv run python -m app.cli demo --with-activity`).
+
+| Customer: one-time code | Staff: link the bill | Business: find influencers |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/offer-code.png" width="240" alt="Offer page showing a one-time code and its QR code"> | <img src="docs/screenshots/redeem.png" width="240" alt="Redeem screen: valid code, bill number and amount, Confirm button"> | <img src="docs/screenshots/find-influencers.png" width="240" alt="Influencers ranked by a score out of 100, with the reasons"> |
+| **Business: results** | **Influencer: earnings** | **Home page** |
+| <img src="docs/screenshots/business-dashboard.png" width="240" alt="Business dashboard: verified bills, sales, commission owed and Double fee"> | <img src="docs/screenshots/influencer-earnings.png" width="240" alt="Influencer earnings: commission earned, paid and still to be paid"> | <img src="docs/screenshots/home.png" width="240" alt="Home page: Double helps local businesses find influencers"> |
 
 ## Architecture
 
@@ -45,6 +51,8 @@ cd backend
 cp .env.example .env        # fill in DATABASE_URL, TEST_DATABASE_URL, secrets
 uv sync
 uv run alembic upgrade head
+uv run python -m app.cli seed               # cities, Hyderabad areas, platform settings
+uv run python -m app.cli demo               # optional demo logins (--with-activity adds sample sales)
 uv run uvicorn app.main:app --port 8000
 
 # frontend (another terminal)

@@ -3,12 +3,15 @@
 uv run python -m app.cli seed                       # cities, localities, settings
 uv run python -m app.cli create-admin --email a@b.c --name "Asha"
 uv run python -m app.cli verify                     # run the verification job once
+uv run python -m app.cli demo [--with-activity]     # demo accounts (logins saved outside the repo)
 """
 
 import argparse
 import getpass
+import os
 import secrets
 import sys
+from pathlib import Path
 
 from app.core.db import session_factory
 from app.models.enums import Role
@@ -54,6 +57,44 @@ def _cmd_create_admin(args: argparse.Namespace) -> int:
     return 0
 
 
+REPO_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_LOGINS_FILE = Path.home() / "double-demo-logins.txt"
+
+
+def _write_private(path: Path, text: str) -> None:
+    """Create or replace `path` as owner-only (0600), never briefly world-readable."""
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        os.fchmod(fh.fileno(), 0o600)
+        fh.write(text)
+
+
+def _cmd_demo(args: argparse.Namespace) -> int:
+    from app.services.demo import seed_demo
+
+    target = Path(args.logins_file).expanduser().resolve()
+    if target == REPO_ROOT or REPO_ROOT in target.parents:
+        print("Save the demo logins outside the repository.", file=sys.stderr)
+        return 1
+    with session_factory()() as db:
+        result = seed_demo(db, with_activity=args.with_activity)
+    if not result.created:
+        print(f"Demo data already exists. Its logins were saved when it was created ({target}).")
+        return 0
+    width = max(len(login.email) for login in result.logins)
+    lines = ["Double demo logins (shown once; keep this file private)", ""]
+    lines += [
+        f"{lg.email.ljust(width)}  {lg.password}  {lg.role:<15} {lg.who}" for lg in result.logins
+    ]
+    if result.activity:
+        lines += ["", result.activity]
+    text = "\n".join(lines) + "\n"
+    _write_private(target, text)
+    print(text)
+    print(f"Saved to {target} (chmod 600).")
+    return 0
+
+
 def _cmd_verify(_: argparse.Namespace) -> int:
     from app.jobs.verify import main as verify_main
 
@@ -74,8 +115,27 @@ def main(argv: list[str] | None = None) -> int:
 
     sub.add_parser("verify", help="Run the redemption verification job once")
 
+    demo = sub.add_parser(
+        "demo", help="Create demo accounts: admin, Café Mocha, a cashier and 5 influencers"
+    )
+    demo.add_argument(
+        "--with-activity",
+        action="store_true",
+        help="Also add a live campaign with deals, codes, bills and a payment",
+    )
+    demo.add_argument(
+        "--logins-file",
+        default=str(DEFAULT_LOGINS_FILE),
+        help="Where to save the logins, outside the repo (default: ~/double-demo-logins.txt)",
+    )
+
     args = parser.parse_args(argv)
-    handlers = {"seed": _cmd_seed, "create-admin": _cmd_create_admin, "verify": _cmd_verify}
+    handlers = {
+        "seed": _cmd_seed,
+        "create-admin": _cmd_create_admin,
+        "verify": _cmd_verify,
+        "demo": _cmd_demo,
+    }
     return handlers[args.command](args)
 
 
