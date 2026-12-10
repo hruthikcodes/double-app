@@ -1,0 +1,47 @@
+[Unit]
+Description=Double API (FastAPI on Uvicorn); runbook in docs/DEPLOYMENT.md
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=exec
+User=double
+Group=double
+WorkingDirectory=/opt/double/backend
+Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+# One worker (the brief allows up to two): slowapi's in-memory rate limits stay exact and it saves
+# about 90 MB on this 1 GB server. Sync endpoints still run concurrently in a thread pool.
+ExecStart=/opt/double/backend/.venv/bin/uvicorn app.main:app \
+    --host 127.0.0.1 --port 8000 --workers 1 \
+    --proxy-headers --forwarded-allow-ips 127.0.0.1 \
+    --no-server-header --timeout-graceful-shutdown 10
+Restart=always
+RestartSec=3
+TimeoutStopSec=20
+MemoryHigh=300M
+MemoryMax=400M
+
+# Hardening: the API can write only its uploads directory.
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/double/uploads
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target

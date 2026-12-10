@@ -5,9 +5,9 @@
 | Layer | Choice | Notes |
 |---|---|---|
 | Web server | Nginx | Serves the built SPA with `try_files` fallback, proxies `/api` to Uvicorn, gzip, security headers |
-| API | FastAPI + Pydantic v2 on Uvicorn (≤ 2 workers) | `/api/v1/*`, health at `/api/health`, docs at `/api/docs` (admin-only in production) |
+| API | FastAPI + Pydantic v2 on Uvicorn (1 worker as user `double`, systemd-sandboxed) | `/api/v1/*`, health at `/api/health`, docs at `/api/docs` (admin-only in production) |
 | Data | PostgreSQL 16 via SQLAlchemy 2.0 (sync, psycopg 3) + Alembic | UUID keys, money in paise, percentages in bps, `timestamptz` in UTC |
-| Jobs | systemd timers | Hourly verification job, nightly `pg_dump` backup |
+| Jobs | systemd timers | Hourly verification job, nightly `pg_dump` backup (7 days); runbook in `docs/DEPLOYMENT.md` |
 | Frontend | React 18, Vite, TypeScript, Tailwind v4, React Router, TanStack Query, RHF + Zod | Mobile-first, brand tokens in `src/styles/index.css` |
 
 ## Backend modules

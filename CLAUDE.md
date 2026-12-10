@@ -13,17 +13,22 @@ offer codes, and tracks every verified sale. Full scope: `docs/BRIEF.md`. Progre
 - No Docker. Postgres, Nginx and the API run natively under systemd.
 - Never run the Vite dev server, a production build and pytest at the same time. Stop dev servers
   (`kill <pid>` of the process you started) when done.
-- Build with `NODE_OPTIONS=--max-old-space-size=1024`. API runs with ≤ 2 Uvicorn workers.
+- Build with `NODE_OPTIONS=--max-old-space-size=1024`. The API runs with 1 Uvicorn worker (≤ 2 allowed).
 - If something is OOM-killed: say so, retry with lower concurrency (e.g. `pytest -p no:cacheprovider`,
   `npm ci --maxsockets=2`).
-- The `double` database is the real app database (production from Phase 7). Tests only ever touch
-  `double_test`. Never truncate/drop `double`.
+- **Live since Phase 7** at http://140.245.203.219. The services run from `/opt/double` (synced by
+  `deploy/scripts/deploy.sh`), not from this checkout. Runbook: `docs/DEPLOYMENT.md`.
+- Databases: `double` = **production** (services connect as the `double` system user over the local
+  socket); `double_dev` = development (the checkout's `backend/.env`); `double_test` = pytest only.
+  Never truncate/drop `double`; never point the checkout's `.env` at it.
+- Ship a change: commit, then `deploy/scripts/deploy.sh` (pulls, migrates, restarts, builds, checks
+  health). Production admin tasks: `double-manage <cli command>` (runs as `double` with the prod env).
 
 ## Layout
 ```
 backend/   FastAPI app (app/api, core, models, schemas, services, jobs), alembic/, tests/
 frontend/  React 18 + Vite + TS + Tailwind v4 (src/pages, components, features, lib, styles)
-deploy/    nginx/, systemd/, scripts/ (bootstrap_server.sh, deploy.sh, backup.sh)
+deploy/    nginx/, systemd/, postgres/, scripts/ (bootstrap_server.sh, deploy.sh, backup.sh, double-manage, lib.sh)
 docs/      BRIEF.md, PLAN.md, ARCHITECTURE.md, DEPLOYMENT.md
 ```
 

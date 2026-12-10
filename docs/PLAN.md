@@ -6,6 +6,12 @@ from the first unchecked item.
 
 ## Pending manual steps (human)
 
+- [ ] **Open http://140.245.203.219 from your computer or phone.** The server cannot reach its own
+      public IP, and in the first ~15 minutes after opening the firewall no outside traffic arrived
+      on ports 80/443 (SSH scanners kept arriving). If the page does not load, add **ingress rules
+      for TCP 80 and 443 from 0.0.0.0/0** to the subnet's security list (or the instance's network
+      security group) in the Oracle Cloud console. Nothing else is needed on the server.
+
 - [ ] **GitHub push access.** The server had no `origin` remote and no GitHub credentials. A key
       was generated at `~/.ssh/id_ed25519` (comment `double-app-server`). Add its public key
       (`cat ~/.ssh/id_ed25519.pub`) to the private repo as a **Deploy key with write access**
@@ -14,6 +20,13 @@ from the first unchecked item.
       runs `git remote add origin … && git push -u origin main`.
 
 ## Decisions and deviations from the brief
+
+- Production runs from `/opt/double` as the `double` system user (not from the checkout as
+  `ubuntu`): the app cannot modify its own code, and PostgreSQL uses peer authentication over the
+  local socket, so production has no database password. Development moved to `double_dev`.
+- One Uvicorn worker (the brief allows up to two): exact in-memory rate limits, ~90 MB saved.
+- `deploy.sh` restarts the API right after migrations and builds the frontend afterwards (the brief
+  lists build before restart): old API code never runs against a new schema for ~45 s.
 
 - Repo lives at `/home/ubuntu/projects/double-app` (the brief assumed an existing repo; none existed).
 - Low-memory PostgreSQL tuning was applied in Phase 0 (not only Phase 7) because the box has 1 GB RAM:
@@ -97,12 +110,19 @@ from the first unchecked item.
 - [x] README screenshots (`docs/screenshots/`); ruff + 163 backend tests + typecheck/lint/build green
 
 ## Phase 7 — Production deployment (HTTP)
-- [ ] `deploy/scripts/bootstrap_server.sh` (idempotent) + run
-- [ ] `double` system user, directories, production env file, migrations, build
-- [ ] Nginx config, systemd API service, verify + backup timers
-- [ ] iptables 80/443 before REJECT + `netfilter-persistent save`
-- [ ] `deploy/scripts/deploy.sh`, `backup.sh`; demo dataset seeding behind a flag; demo logins file (chmod 600)
-- [ ] `curl http://<PUBLIC_IP>/api/health` OK; `docs/DEPLOYMENT.md`
+- [x] `deploy/scripts/bootstrap_server.sh` (idempotent) + run — live at http://140.245.203.219
+- [x] `double` system user, directories (`/opt/double`, `/var/www/double`, `/var/lib/double/uploads`,
+      `/var/backups/double`), production `.env` (new secrets, `double:double` 600), migrations, build
+- [x] Nginx (SPA fallback, `/api` proxy, gzip, 6 MB bodies, CSP + security headers, JSON errors for
+      413/429/502-504, 20 r/s per IP on `/api`), systemd API service (1 worker, sandboxed), hourly
+      verify timer, nightly backup timer (7 days)
+- [x] iptables 80/443 before REJECT + `netfilter-persistent save`
+- [x] `deploy.sh` (pull → deps → migrate → restart → build → publish → health check), `backup.sh`,
+      `double-manage`; demo accounts via `--demo`; logins in `~/double-demo-logins.txt` (600)
+- [x] Health OK through Nginx; backup restored into a scratch DB with identical counts; 31 pages
+      smoke-tested in a browser through Nginx for every role (no console errors, no CSP
+      violations); `docs/DEPLOYMENT.md`. The VM cannot reach its own public IP, so the outside
+      check is the human's (see Pending manual steps)
 
 ## Phase 8 — Domain and HTTPS (waits for a domain from the human)
 - [ ] Nginx `server_name`, certbot, `COOKIE_SECURE=true`, CORS origin, HTTP→HTTPS, renew dry-run, docs

@@ -6,9 +6,11 @@ import type { Branch, Business, BusinessCategory, Staff } from "@/lib/types";
 
 export const businessKey = ["business", "me"] as const;
 
-export function useMyBusiness() {
+/** The signed-in owner's business (null before onboarding). Owners only: admins pass `enabled: false`. */
+export function useMyBusiness({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: businessKey,
+    enabled,
     queryFn: async () => {
       try {
         return await api<Business>("/businesses/me");

@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Run Double's admin CLI (or Alembic) on the server, as the `double` service user with the
+# production settings in /opt/double/backend/.env. Installed as /usr/local/bin/double-manage.
+#
+#   double-manage --help                       list commands
+#   double-manage create-admin                 create a Double admin (asks for a password)
+#   double-manage seed                         cities, localities, platform settings (idempotent)
+#   double-manage verify                       run the verification job now
+#   double-manage demo [--with-activity] --logins-file /var/lib/double/demo-logins.txt
+#   double-manage alembic current|upgrade head
+set -euo pipefail
+
+APP=/opt/double/backend
+cd "$APP" 2>/dev/null || {
+    echo "Double is not installed at $APP (run deploy/scripts/bootstrap_server.sh)." >&2
+    exit 1
+}
+
+if [ "${1:-}" = alembic ]; then
+    shift
+    exec sudo -u double -- "$APP/.venv/bin/alembic" "$@"
+fi
+exec sudo -u double -- "$APP/.venv/bin/python" -m app.cli "$@"

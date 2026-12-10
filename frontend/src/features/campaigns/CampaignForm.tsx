@@ -155,8 +155,8 @@ export function CampaignForm({
   const e = formState.errors;
 
   const cities = useCities();
-  const myBusiness = useMyBusiness();
-  const businessOptions = useBusinessOptions();
+  const myBusiness = useMyBusiness({ enabled: !isAdmin });
+  const businessOptions = useBusinessOptions({ enabled: isAdmin });
   const pickedBusinessId = useWatch({ control, name: "business_id" });
   const businessId = initial?.business_id ?? (isAdmin ? pickedBusinessId : myBusiness.data?.id);
   const business = useBusinessById(businessId);

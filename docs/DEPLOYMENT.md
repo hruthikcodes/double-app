@@ -1,0 +1,233 @@
+# Deploying and running Double
+
+Double runs on one small Oracle Cloud VM: `VM.Standard.E2.1.Micro` (x86_64, 1 GB RAM + 4 GB swap,
+Ubuntu 24.04). Everything runs natively under systemd, with no Docker: PostgreSQL 16, Nginx and
+the API (FastAPI on Uvicorn).
+
+**Live at:** <http://140.245.203.219> (HTTP only; HTTPS comes with a domain in Phase 8).
+
+```
+ browser ──► Nginx :80 ─┬─ /        → /var/www/double (built React app; unknown paths → index.html)
+                        └─ /api/*   → 127.0.0.1:8000 double-api (Uvicorn, 1 worker, user `double`)
+                                          └─► PostgreSQL 16 `double` (local socket, peer auth)
+ timers: double-verify (hourly) · double-backup (nightly 02:30 IST → /var/backups/double, 7 days)
+```
+
+## Where things live
+
+| Path | What | Owner / mode |
+|---|---|---|
+| `~/projects/double-app` | Git checkout. Deploys run from here. | ubuntu |
+| `/opt/double/backend` | The backend the services run (synced from the checkout) + its `.venv` | ubuntu |
+| `/opt/double/backend/.env` | **Production settings and secrets** | `double:double` 600 |
+| `/opt/double/scripts/backup.sh` | Backup script used by the timer | ubuntu |
+| `/opt/double/DEPLOYED` | Commit and time of the last deploy | ubuntu |
+| `/var/www/double` | Built frontend served by Nginx | ubuntu |
+| `/var/lib/double/uploads` | Insights screenshots (never served by Nginx; the API checks access) | `double` 750 |
+| `/var/backups/double` | Nightly database dumps and uploads archives, 7 days | `double` 750 |
+| `/etc/nginx/sites-available/double` | Nginx site (from `deploy/nginx/double.conf`) | root |
+| `/etc/systemd/system/double-*` | Units and timers (from `deploy/systemd/`) | root |
+| `/usr/local/bin/double-manage` | Admin CLI wrapper (from `deploy/scripts/double-manage`) | root |
+| `/etc/postgresql/16/main/conf.d/10-double-lowmem.conf` | PostgreSQL tuning for 1 GB RAM | root |
+| `~/double-demo-logins.txt` | Demo logins, if `--demo` was used | ubuntu 600 |
+
+**Databases:** `double` is production. The services reach it over the local socket as the
+`double` system user (peer authentication, so no database password exists in production).
+`double_dev` is for development (the checkout's `backend/.env`); `double_test` is for pytest.
+
+**Users:** the API, the jobs and backups run as `double`, a system user with no login shell. The
+API's systemd sandbox lets it write only to `/var/lib/double/uploads`. Code is owned by `ubuntu`,
+the deploy user, so the running app cannot modify itself.
+
+## First-time setup
+
+Before you start, in the Oracle Cloud console: the subnet's security list (or the instance's
+network security group) needs **ingress rules for TCP 80 and 443 from 0.0.0.0/0**.
+
+```bash
+cd ~/projects/double-app
+deploy/scripts/bootstrap_server.sh --demo     # --demo is optional
+```
+
+`bootstrap_server.sh` is idempotent: every step checks first, so it is safe to re-run. It:
+
+1. installs packages if missing (PostgreSQL 16, Nginx, build tools, iptables-persistent, rsync,
+   Node.js 22 from NodeSource, uv);
+2. applies the low-memory PostgreSQL tuning and creates the `double` role and database;
+3. creates the `double` system user and the directories above;
+4. writes `/opt/double/backend/.env` with new random `SECRET_KEY` and `HASH_SECRET`, but only if
+   it does not exist (the public address is detected, or pass `--public-host HOST`);
+5. installs the systemd units, the Nginx site (replacing Nginx's default page) and `double-manage`;
+6. runs the first deploy (below), then enables the verification and backup timers;
+7. opens ports 80 and 443 in iptables just before Oracle's REJECT rule and saves them with
+   `netfilter-persistent` (UFW is not used: it conflicts with Oracle's rules);
+8. with `--demo`, creates the demo accounts and prints their logins once. They are saved to
+   `~/double-demo-logins.txt` (chmod 600).
+
+## Deploying an update
+
+```bash
+cd ~/projects/double-app
+deploy/scripts/deploy.sh             # git pull, then deploy
+deploy/scripts/deploy.sh --no-pull   # deploy the checkout as it is
+cat /opt/double/DEPLOYED             # what is running
+```
+
+`deploy.sh` runs these steps in order:
+1. syncs `backend/` to `/opt/double/backend`, keeping the `.env` and `.venv`;
+2. installs the locked dependencies (`uv sync --frozen --no-dev`);
+3. refreshes the systemd units and Nginx config if they changed (`nginx -t` first);
+4. runs `alembic upgrade head` and `seed`;
+5. **restarts the API**;
+6. builds the frontend (`npm ci` only when the lockfile changed);
+7. publishes new assets before `index.html`;
+8. checks `/api/health` through Nginx.
+
+The API restarts right after the migrations, so old code never runs against the new schema for
+long. The restart takes about 4 seconds. Meanwhile the API answers with a JSON 503 ("Double is
+restarting"), and the app shows its normal error state with "Try again". Old asset files stay for
+7 days. A tab left open across a deploy then shows "Double has been updated" with a reload button
+instead of breaking.
+
+If a deploy fails, the script stops with the reason. The site keeps serving whatever was last
+published. Fix the cause and run it again.
+
+## Everyday operations
+
+| Task | Command |
+|---|---|
+| Is it up? | `curl http://127.0.0.1/api/health` → `{"status":"ok","db":"ok"}` |
+| Service status | `systemctl status double-api` · `systemctl list-timers 'double-*'` |
+| Follow API logs | `journalctl -u double-api -f` |
+| Recent errors | `journalctl -u double-api -p warning --since today` |
+| Verification job runs | `journalctl -u double-verify -n 20` |
+| Nginx logs | `/var/log/nginx/access.log`, `/var/log/nginx/error.log` |
+| Restart the API | `sudo systemctl restart double-api` |
+| Reload Nginx | `sudo nginx -t && sudo systemctl reload nginx` |
+| Create a Double admin | `double-manage create-admin` (asks for a password) |
+| Run verification now | `double-manage verify` (or `sudo systemctl start double-verify`) |
+| Migration status | `double-manage alembic current` |
+| Database shell | `cd / && sudo -u double psql double` |
+| Edit production settings | `sudoedit /opt/double/backend/.env`, then restart the API |
+| Find a password-reset link | `journalctl -u double-api \| grep "Password reset link"` |
+
+There is no email yet, so a "forgot password" request writes the one-time link to the API log
+(valid 60 minutes), and admins get an in-app note to pass it on.
+
+## Backups and restore
+
+`double-backup.timer` runs nightly at 02:30 IST (21:00 UTC). It writes
+`/var/backups/double/double-<UTC stamp>.dump` (`pg_dump` custom format) and
+`uploads-<stamp>.tar.gz`, and deletes files older than 7 days.
+
+```bash
+sudo systemctl start double-backup          # back up now
+sudo ls -lh /var/backups/double             # list backups
+journalctl -u double-backup -n 5            # last result
+```
+
+The backups sit on the same disk as the database. Copy them off the server regularly, for
+example from your computer:
+
+```bash
+ssh ubuntu@140.245.203.219 'sudo cat /var/backups/double/double-<stamp>.dump' > double-<stamp>.dump
+```
+
+**Check a backup without touching production.** This was done in Phase 7: row counts matched.
+
+```bash
+cd /
+sudo -u postgres createdb -O double double_restore_check
+sudo -u double pg_restore --no-owner -d double_restore_check /var/backups/double/double-<stamp>.dump
+sudo -u double psql -d double_restore_check -c 'select count(*) from users'
+sudo -u postgres dropdb double_restore_check
+```
+
+**Restore production from a backup.** This replaces current data, so take a fresh backup first:
+
+```bash
+sudo systemctl start double-backup                       # safety copy of the current state
+sudo systemctl stop double-api double-verify.timer
+cd / && sudo -u double pg_restore --clean --if-exists --no-owner -d double \
+    /var/backups/double/double-<stamp>.dump
+sudo tar -C /var/lib/double -xzf /var/backups/double/uploads-<stamp>.tar.gz
+sudo systemctl start double-api double-verify.timer
+curl http://127.0.0.1/api/health
+```
+
+## Demo accounts
+
+`bootstrap_server.sh --demo` creates an admin, the owner of "Café Mocha" (branch in Chandanagar,
+Hyderabad), a cashier at that branch and five verified Hyderabad food and lifestyle influencers.
+They have realistic audience data and no campaigns. Passwords are random. They are printed once
+and kept in `~/double-demo-logins.txt` (`cat` it to see them). To recreate them elsewhere, run
+`double-manage demo --logins-file /var/lib/double/demo-logins.txt`.
+
+Before real customers use the site, create your own admin (`double-manage create-admin`), then
+switch the demo accounts off. Inactive users cannot log in, and their sessions stop working:
+
+```bash
+cd / && sudo -u double psql double -c \
+  "update users set is_active = false where email like '%@demo.example.com' or email like '%@cafemocha.example.com'"
+```
+
+## Firewall
+
+Oracle's Ubuntu image ships iptables rules that reject everything except SSH. The bootstrap
+inserts `ACCEPT` rules for TCP 80 and 443 just before the `REJECT` rule and saves them
+(`/etc/iptables/rules.v4`, restored at boot by `netfilter-persistent`).
+
+```bash
+sudo iptables -L INPUT -n -v --line-numbers   # 22, 80, 443 accepted before REJECT; pkts counts traffic
+```
+
+If `curl http://127.0.0.1/api/health` works but the site does not load from outside, the Oracle
+security list or network security group is not letting ports 80/443 in. The VM cannot reach its
+own public IP, so test from another machine.
+
+## Memory (1 GB RAM)
+
+- PostgreSQL: `shared_buffers=64MB`, `max_connections=20`, `work_mem=2MB`,
+  `maintenance_work_mem=32MB`.
+- API: **one** Uvicorn worker. The brief allows two, but one keeps slowapi's in-memory rate
+  limits exact and saves about 90 MB. Sync endpoints still run concurrently in a thread pool. The
+  unit caps memory at 300 MB (soft) and 400 MB (hard).
+- Frontend builds use `NODE_OPTIONS=--max-old-space-size=1024`. Don't run a build and the test
+  suite at the same time.
+- If something is killed: `journalctl -k | grep -i oom` and `free -m`. Swap is 4 GB.
+
+## Security notes
+
+- Secrets live only in `/opt/double/backend/.env` (600, owned by `double`), never in Git.
+- Rotating `SECRET_KEY` signs everyone out. Rotating `HASH_SECRET` resets duplicate-phone
+  detection for existing codes.
+- Nginx sends a strict Content-Security-Policy, `X-Frame-Options: DENY`, `nosniff`, a referrer
+  policy, a permissions policy (camera only for this site, used by the QR scanner) and COOP. It
+  limits `/api` to 20 requests/s per IP (burst 40) and request bodies to 6 MB; the app allows
+  5 MB uploads.
+- Nginx sets `X-Forwarded-For` to the real client address, and Uvicorn trusts it only from
+  127.0.0.1. Per-IP limits (5 codes per hour, logins) therefore cannot be dodged with a forged
+  header.
+- `/api/docs` is visible to admins only (`DOCS_MODE=admin`).
+- Cookies are `HttpOnly` and `SameSite=Lax`. They become `Secure` when HTTPS is on (Phase 8).
+- Until HTTPS, browsers block the camera, so staff type codes instead of scanning QR codes.
+
+## HTTPS (Phase 8)
+
+When a domain points at 140.245.203.219:
+1. Set `server_name` in `deploy/nginx/double.conf` and run `certbot --nginx -d <domain> -d www.<domain>`.
+2. In `.env`, set `COOKIE_SECURE=true`, and `PUBLIC_BASE_URL` and `CORS_ORIGINS` to `https://<domain>`.
+3. Redirect HTTP to HTTPS, then check renewal with `sudo certbot renew --dry-run`.
+
+This section will be completed in Phase 8.
+
+## Troubleshooting
+
+| Symptom | Look at |
+|---|---|
+| JSON 503 "Double is restarting" for more than a few seconds | `systemctl status double-api`, `journalctl -u double-api -n 100` |
+| `/api/health` says `"db":"error"` | `systemctl status postgresql`, `journalctl -u postgresql -n 50` |
+| Works on the server, not from outside | Oracle security list / NSG (80, 443); `sudo iptables -L INPUT -n` |
+| 413 "That file is too big" | Upload over 5 MB (Nginx stops bodies over 6 MB) |
+| Deploy stops at `npm ci` | `package-lock.json` out of sync: run `npm install --package-lock-only` in `frontend/`, review, commit |
+| Verification seems stuck | `systemctl list-timers double-verify.timer`, `journalctl -u double-verify` |

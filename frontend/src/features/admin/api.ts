@@ -101,11 +101,13 @@ export function useAdminCreateBusiness() {
   });
 }
 
-/** Active businesses for pickers (e.g. "Which business is this managed campaign for?"). */
-export function useBusinessOptions() {
+/** Active businesses for pickers (e.g. "Which business is this managed campaign for?"). Admins only:
+ * pass `enabled: false` in screens other roles share, so they never call the admin endpoint. */
+export function useBusinessOptions({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: ["admin", "businesses", "options"],
     queryFn: () => api<Page<AdminBusinessListItem>>("/admin/businesses", { query: { status: "active", page_size: 100 } }),
+    enabled,
   });
 }
 
