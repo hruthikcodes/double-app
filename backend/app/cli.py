@@ -57,7 +57,7 @@ def _cmd_create_admin(args: argparse.Namespace) -> int:
 def _cmd_verify(_: argparse.Namespace) -> int:
     from app.jobs.verify import main as verify_main
 
-    return verify_main()
+    return verify_main([])
 
 
 def main(argv: list[str] | None = None) -> int:

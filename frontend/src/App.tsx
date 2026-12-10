@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { Navigate, Route, Routes } from "react-router";
+import { Route, Routes } from "react-router";
 
 import { AppShell } from "@/components/layout/AppShell";
 import { AppHome, RequireAuth, RequireRole } from "@/components/layout/RequireAuth";
@@ -29,6 +29,9 @@ const CampaignDetailPage = lazy(() => import("@/pages/campaigns/CampaignDetailPa
 const FindInfluencersPage = lazy(() => import("@/pages/campaigns/FindInfluencersPage"));
 const DealsPage = lazy(() => import("@/pages/deals/DealsPage"));
 const DealDetailPage = lazy(() => import("@/pages/deals/DealDetailPage"));
+const OfferPage = lazy(() => import("@/pages/offer/OfferPage"));
+const RedeemPage = lazy(() => import("@/pages/redeem/RedeemPage"));
+const AdminFlagsPage = lazy(() => import("@/pages/admin/AdminFlagsPage"));
 
 /** Campaign screens, mounted under /app/campaigns (owners) and /admin/campaigns (Double team). */
 function campaignRoutes(base: string) {
@@ -50,6 +53,7 @@ export default function App() {
         <Route path="/signup" element={<SignupPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
+        <Route path="/o/:slug" element={<OfferPage />} />
 
         <Route element={<RequireAuth />}>
           <Route path="/app" element={<AppHome />} />
@@ -68,6 +72,9 @@ export default function App() {
               <Route path="/app/business" element={<BusinessSettingsPage />} />
               {campaignRoutes("/app/campaigns")}
             </Route>
+            <Route element={<RequireRole roles={["business_staff", "business_owner", "admin"]} />}>
+              <Route path="/redeem" element={<RedeemPage />} />
+            </Route>
             <Route element={<RequireRole roles={["business_owner", "influencer", "admin"]} />}>
               <Route path="/app/deals" element={<DealsPage />} />
               <Route path="/app/deals/:id" element={<DealDetailPage />} />
@@ -80,10 +87,10 @@ export default function App() {
               <Route path="/admin/verification" element={<AdminVerificationPage />} />
               <Route path="/admin/verification/:id" element={<AdminInfluencerPage />} />
               <Route path="/admin/businesses" element={<AdminBusinessesPage />} />
+              <Route path="/admin/flags" element={<AdminFlagsPage />} />
               {campaignRoutes("/admin/campaigns")}
             </Route>
           </Route>
-          <Route path="/redeem" element={<Navigate to="/app/dashboard" replace />} />
         </Route>
 
         <Route path="*" element={<NotFoundPage />} />

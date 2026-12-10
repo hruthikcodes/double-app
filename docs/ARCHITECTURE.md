@@ -62,6 +62,42 @@ serialise the result. Services own transactions and write audit-log rows for sta
 - **Offer links:** accepting generates a unique slug `<business>-x-<handle>` (`-2`, `-3`, … on
   collision). The public URL is `PUBLIC_BASE_URL/o/<slug>`.
 
+## Codes, redemption and verification
+
+- **Codes:** `DBL-` + 6 characters from `23456789ABCDEFGHJKMNPQRSTVWXYZ` (Crockford base32 without
+  0/O, 1/I/L, U), drawn with `secrets`, retried on the (unlikely) unique-index collision. Staff can
+  type them in any case, with or without the prefix or dash. A code expires after the campaign's
+  `code_expiry_hours`, never later than the campaign's end.
+- **Issuing** (`services/codes.py`) locks the campaign row, re-checks `services/issuing.py`, and
+  enforces DB-backed limits: per IP hash (5/hour) and per deal (300/hour). These hold across both
+  Uvicorn workers, unlike slowapi's in-memory limits, which are only a cheap first line. Only
+  keyed HMACs of phone, IP and user agent are stored. If the campaign requires a phone, each phone
+  gets one active code per deal. The page keeps the issued code in `localStorage`, so a refresh
+  shows the same code.
+- **Redeeming** (`services/redemptions.py`): the staff member must be assigned to an active branch.
+  The code must be `issued`, unexpired, and for a campaign that includes this branch. The campaign
+  must not be cancelled and the business must not be suspended. Paused and ended campaigns still
+  honour codes already issued. The bill must meet `min_bill_paise`, and its number must be unused
+  at the branch: numbers are normalised to upper case, and a partial unique index ignores rejected
+  bills. The code row is locked `FOR UPDATE`, so a code can't be used twice.
+- **Fraud flags** (`services/fraud.py`) send a redemption to `flagged` (the admin queue) instead of
+  `pending`. A bill is flagged when:
+  - the phone already redeemed in this campaign;
+  - it was redeemed less than 60 s after issue;
+  - one staff user redeemed more than 10 codes in 10 minutes;
+  - the bill is more than 5× the campaign median (with at least 3 samples).
+  Admins approve or reject. Approving inside the refund window makes the bill pending, and the job
+  verifies it when the window closes; approving after the window verifies it at once.
+- **Verification job** (`app/jobs/verify.py`, hourly via systemd, manual with
+  `python -m app.jobs.verify` or Admin → Run now). It holds a Postgres advisory lock, expires old
+  codes, and moves pending bills past their refund window to `verified`. It then recomputes each
+  touched campaign's fees with `recompute_campaign_fees`, in this order: verified bills by
+  `verified_at`, then open bills by redemption time. Because verified bills never change status,
+  their fees are final, which keeps the ₹1,500 cap deterministic. Refunded and rejected bills carry
+  ₹0 Double fee and count for nothing.
+- **Snapshots:** each redemption stores `commission_bps` and the branch `pricing_plan` at
+  redemption time, so later deal or plan changes never alter old bills.
+
 ## Auth and sessions
 
 - Passwords: argon2id (m=19 MiB, t=2, p=1 — OWASP baseline, sized for a 1 GB server). Unknown

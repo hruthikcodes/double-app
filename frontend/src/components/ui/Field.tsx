@@ -63,7 +63,11 @@ export const TextField = forwardRef<
       id={fieldId}
       aria-invalid={error ? true : undefined}
       aria-describedby={describedBy(fieldId, hint, error)}
-      className={clsx(inputClasses, prefix != null && "pl-8", suffix != null && "pr-16")}
+      className={clsx(
+        inputClasses,
+        prefix != null && (typeof prefix === "string" && prefix.length > 1 ? "pl-12" : "pl-8"),
+        suffix != null && "pr-16",
+      )}
       {...rest}
     />
   );

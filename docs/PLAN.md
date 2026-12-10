@@ -59,12 +59,12 @@ from the first unchecked item.
 - [x] Tests — 109 backend tests green (campaigns, matching ranking/explanations/filters, deal flow + access)
 
 ## Phase 4 — Codes and redemption
-- [ ] `calculate_split` pure function + full §7.7 test list; campaign fee recompute in verification order
-- [ ] Public offer API + page `/o/:slug`, code issuing (Crockford alphabet, collision retry, phone HMAC, IP/UA hashes, rate limits, localStorage)
-- [ ] Auto-pause rules (budget, max redemptions, ends_at) + "offer has ended" page
-- [ ] Staff redeem flow `/redeem` (lookup, validate, confirm), duplicate checks, fraud flags, refunds, today's list
-- [ ] Verification job (`python -m app.jobs.verify`) + admin verify/reject flagged
-- [ ] Tests
+- [x] `calculate_split` pure function + full §7.7 test list; campaign fee recompute in verification order
+- [x] Public offer API + page `/o/:slug`, code issuing (Crockford alphabet, collision retry, phone HMAC, IP/UA hashes, rate limits, localStorage)
+- [x] Auto-pause rules (budget, max redemptions, ends_at) + "offer has ended" page
+- [x] Staff redeem flow `/redeem` (lookup, validate, confirm), duplicate checks, fraud flags, refunds, today's list
+- [x] Verification job (`python -m app.jobs.verify`) + admin verify/reject flagged
+- [x] Tests — 144 backend tests green (§7.7 fee list, codes, limits, redemption, flags, refunds, job, review)
 
 ## Phase 5 — Dashboards, settlements and invoices
 - [ ] Business reports (per campaign / per influencer, cost per bill, conversion, worth-booking-again, daily chart, CSV)

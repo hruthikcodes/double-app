@@ -283,3 +283,79 @@ export type DealEvent = {
 };
 
 export type DealDetail = Deal & { events: DealEvent[] };
+
+export type CodeStatus = "issued" | "redeemed" | "expired" | "void";
+export type RedemptionStatus = "pending" | "verified" | "refunded" | "rejected" | "flagged";
+
+export type Offer = {
+  slug: string;
+  title: string;
+  offer_text: string;
+  terms: string | null;
+  business: { name: string; category: BusinessCategory; logo_url: string | null };
+  branches: { name: string; address: string; locality_name: string; city_name: string }[];
+  influencer: { handle: string; display_name: string; avatar_url: string | null; platform: Platform };
+  starts_at: string;
+  ends_at: string;
+  code_expiry_hours: number;
+  require_phone: boolean;
+  min_bill_paise: number | null;
+  available: boolean;
+  unavailable_reason: string | null;
+  message: string | null;
+};
+
+export type IssuedCode = { code: string; status: CodeStatus; issued_at: string; expires_at: string; redeemed_at?: string | null };
+
+export type RedeemBranch = { id: string; name: string; business_id: string; business_name: string; locality_name: string };
+
+export type CodeLookup = {
+  code: string;
+  code_status: CodeStatus;
+  issued_at: string;
+  expires_at: string;
+  business_name: string;
+  campaign_title: string;
+  offer_text: string;
+  terms: string | null;
+  influencer_handle: string;
+  influencer_name: string;
+  min_bill_paise: number | null;
+  commission_bps: number;
+};
+
+export type Redemption = {
+  id: string;
+  code: string;
+  deal_id: string;
+  campaign_id: string;
+  campaign_title: string;
+  business_name: string;
+  branch_id: string;
+  branch_name: string;
+  influencer_handle: string;
+  redeemed_by_name: string | null;
+  bill_number: string;
+  bill_amount_paise: number;
+  commission_bps: number;
+  commission_paise: number;
+  double_fee_paise: number;
+  pricing_plan: PricingPlan;
+  status: RedemptionStatus;
+  flag_reasons: string[];
+  code_issued_at: string;
+  created_at: string;
+  verified_at: string | null;
+  refunded_at: string | null;
+  rejected_at: string | null;
+  refund_deadline: string;
+  can_refund: boolean;
+  notes: string | null;
+};
+
+export const FLAG_LABELS: Record<string, string> = {
+  repeat_phone: "Same phone number redeemed before in this campaign",
+  fast_redeem: "Redeemed within a minute of getting the code",
+  staff_velocity: "Staff member redeemed many codes in 10 minutes",
+  high_bill: "Bill is more than 5× this campaign's median",
+};

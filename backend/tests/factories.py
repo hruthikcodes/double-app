@@ -1,6 +1,6 @@
 """Direct-to-database builders for tests (faster than going through the API)."""
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 from sqlalchemy import select
@@ -12,22 +12,29 @@ from app.models import (
     AudienceCityShare,
     AudienceLocalityShare,
     Branch,
+    BranchStaff,
     Business,
     Campaign,
     City,
     Deal,
     InfluencerProfile,
     Locality,
+    OfferCode,
+    Redemption,
     User,
 )
 from app.models.enums import (
     AgeBracket,
     BusinessCategory,
     CampaignStatus,
+    CodeStatus,
     DealStatus,
     Platform,
+    RedemptionStatus,
     VerificationStatus,
 )
+from app.services.codes import generate_code
+from app.services.fees import commission_for
 
 PNG_BYTES = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
 
@@ -188,3 +195,71 @@ def make_deal(
     db.add(deal)
     db.commit()
     return deal
+
+
+def assign_staff(db: Session, user: User, *branches: Branch) -> User:
+    for branch in branches:
+        db.add(BranchStaff(branch_id=branch.id, user_id=user.id))
+    db.commit()
+    return user
+
+
+def make_code(
+    db: Session,
+    deal: Deal,
+    *,
+    issued_at: datetime | None = None,
+    hours: int = 72,
+    status: CodeStatus = CodeStatus.issued,
+    phone_hash: str | None = None,
+) -> OfferCode:
+    issued = issued_at or clock.now() - timedelta(minutes=5)
+    code = OfferCode(
+        deal_id=deal.id,
+        code=generate_code(),
+        status=status,
+        issued_at=issued,
+        expires_at=issued + timedelta(hours=hours),
+        phone_hash=phone_hash,
+    )
+    db.add(code)
+    db.commit()
+    return code
+
+
+def make_redemption(
+    db: Session,
+    deal: Deal,
+    branch: Branch,
+    redeemer: User,
+    *,
+    bill_paise: int = 60000,
+    bill_number: str | None = None,
+    status: RedemptionStatus = RedemptionStatus.pending,
+    created_at: datetime | None = None,
+    double_fee_paise: int = 0,
+) -> Redemption:
+    """A redemption written straight to the DB (fees are settled later by the recompute)."""
+    created = created_at or clock.now()
+    code = make_code(
+        db, deal, issued_at=created - timedelta(minutes=10), status=CodeStatus.redeemed
+    )
+    redemption = Redemption(
+        code_id=code.id,
+        deal_id=deal.id,
+        campaign_id=deal.campaign_id,
+        branch_id=branch.id,
+        redeemed_by_user_id=redeemer.id,
+        bill_number=bill_number or f"B-{code.code[-6:]}",
+        bill_amount_paise=bill_paise,
+        commission_bps=deal.commission_bps,
+        commission_paise=commission_for(bill_paise, deal.commission_bps),
+        double_fee_paise=double_fee_paise,
+        pricing_plan=branch.pricing_plan,
+        status=status,
+        created_at=created,
+        verified_at=created if status == RedemptionStatus.verified else None,
+    )
+    db.add(redemption)
+    db.commit()
+    return redemption

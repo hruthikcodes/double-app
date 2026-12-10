@@ -9,8 +9,21 @@ from app.api.routes import (
     geo,
     influencers,
     notifications,
+    offers,
+    redeem,
 )
 
 api_router = APIRouter(prefix="/api/v1")
-for module in (auth, geo, businesses, influencers, campaigns, deals, notifications, admin):
+for module in (
+    auth,
+    geo,
+    businesses,
+    influencers,
+    campaigns,
+    deals,
+    offers,
+    redeem,
+    notifications,
+    admin,
+):
     api_router.include_router(module.router)

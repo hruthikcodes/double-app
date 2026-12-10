@@ -2,10 +2,12 @@ import type { ComponentType, SVGProps } from "react";
 
 import {
   ChartIcon,
+  FlagIcon,
   HandshakeIcon,
   HomeIcon,
   InboxIcon,
   MegaphoneIcon,
+  ScanIcon,
   ShieldIcon,
   StoreIcon,
   UserIcon,
@@ -26,16 +28,18 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: "/app/campaigns", label: "Campaigns", icon: MegaphoneIcon },
     { to: "/app/deals", label: "Deals", icon: HandshakeIcon },
     { to: "/app/business", label: "Business", icon: StoreIcon },
+    { to: "/redeem", label: "Redeem codes", icon: ScanIcon },
   ],
   influencer: [
     { to: "/app/dashboard", label: "Home", icon: HomeIcon },
     { to: "/app/deals", label: "Deals", icon: HandshakeIcon },
     { to: "/app/profile", label: "Profile", icon: UserIcon },
   ],
-  business_staff: [{ to: "/app/dashboard", label: "Home", icon: HomeIcon }],
+  business_staff: [{ to: "/redeem", label: "Redeem", icon: ScanIcon }],
   admin: [
     { to: "/admin", label: "Overview", icon: ChartIcon, end: true },
     { to: "/admin/verification", label: "Verification", icon: ShieldIcon },
+    { to: "/admin/flags", label: "Flags", icon: FlagIcon },
     { to: "/admin/businesses", label: "Businesses", icon: StoreIcon },
     { to: "/admin/campaigns", label: "Campaigns", icon: MegaphoneIcon },
   ],

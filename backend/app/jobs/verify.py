@@ -1,0 +1,91 @@
+"""Hourly verification job (BRIEF §7.7).
+
+- Marks issued codes past their expiry as `expired`.
+- Moves `pending` redemptions whose refund window has passed to `verified`. Flagged ones wait for an
+  admin; refunded and rejected ones never count.
+- Recomputes Double fees for every touched campaign, in verification order.
+
+Run it by hand with:  uv run python -m app.jobs.verify
+"""
+
+import argparse
+import json
+import logging
+import sys
+from datetime import datetime, timedelta
+
+from sqlalchemy import select, text, update
+from sqlalchemy.orm import Session
+
+from app.core import clock
+from app.core.db import session_factory
+from app.models import Campaign, OfferCode, Redemption
+from app.models.enums import CodeStatus, RedemptionStatus
+from app.schemas.redemption import VerifyResult
+from app.services import audit
+from app.services.redemptions import recompute_campaign_fees
+
+log = logging.getLogger("double.jobs.verify")
+LOCK_KEY = 4_242_017  # pg advisory lock: one verification run at a time
+
+
+def run_verification(db: Session, now: datetime | None = None) -> VerifyResult | None:
+    """Returns None when another run holds the lock. The caller commits."""
+    if not db.scalar(text("SELECT pg_try_advisory_xact_lock(:k)"), {"k": LOCK_KEY}):
+        return None
+    now = now or clock.now()
+    expired = db.execute(
+        update(OfferCode)
+        .where(OfferCode.status == CodeStatus.issued, OfferCode.expires_at <= now)
+        .values(status=CodeStatus.expired, updated_at=now)
+        .execution_options(synchronize_session=False)
+    ).rowcount
+
+    due: list[Redemption] = []
+    rows = db.execute(
+        select(Redemption, Campaign.refund_window_days)
+        .join(Campaign, Campaign.id == Redemption.campaign_id)
+        .where(Redemption.status == RedemptionStatus.pending)
+        .order_by(Redemption.created_at, Redemption.id)
+        .with_for_update(of=Redemption)
+    ).all()
+    for redemption, window_days in rows:
+        if redemption.created_at + timedelta(days=window_days) <= now:
+            redemption.status = RedemptionStatus.verified
+            redemption.verified_at = now
+            due.append(redemption)
+            audit.record(
+                db,
+                actor_id=None,
+                action="redemption.verified",
+                entity_type="redemption",
+                entity_id=redemption.id,
+                data={"by": "verification_job"},
+            )
+    campaign_ids = {r.campaign_id for r in due}
+    for campaign_id in sorted(campaign_ids, key=str):
+        campaign = db.get(Campaign, campaign_id)
+        assert campaign is not None
+        recompute_campaign_fees(db, campaign)
+    return VerifyResult(
+        verified=len(due), expired_codes=expired or 0, campaigns_recomputed=len(campaign_ids)
+    )
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Verify redemptions whose refund window passed.")
+    parser.parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    with session_factory()() as db:
+        result = run_verification(db)
+        if result is None:
+            log.warning("Another verification run is in progress; skipping.")
+            return 0
+        db.commit()
+    print(json.dumps(result.model_dump()))
+    log.info("verified=%s expired_codes=%s", result.verified, result.expired_codes)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,14 +1,16 @@
-"""Admin-only endpoints: influencer verification and business management."""
+"""Admin-only endpoints: verification, businesses, flagged redemptions and jobs."""
 
 import uuid
 
 from fastapi import APIRouter, Depends, Request, status
+from sqlalchemy import select
 
 from app.api.deps import AdminUser, DbSession, client_ip
 from app.api.routes.businesses import business_out
-from app.core.errors import not_found
-from app.models import Branch, Business, InfluencerProfile
-from app.models.enums import BusinessStatus, VerificationStatus
+from app.core.errors import AppError, not_found
+from app.jobs.verify import run_verification
+from app.models import Branch, Business, InfluencerProfile, Redemption
+from app.models.enums import BusinessStatus, RedemptionStatus, VerificationStatus
 from app.schemas.business import (
     AdminBusinessCreate,
     AdminBusinessCreated,
@@ -18,14 +20,17 @@ from app.schemas.business import (
     BusinessStatusUpdate,
     PricingPlanUpdate,
 )
-from app.schemas.common import Page, PageParams, page_params
+from app.schemas.common import Page, PageParams, page_params, paginate
 from app.schemas.influencer import (
     AdminInfluencerListItem,
     AdminInfluencerOut,
     VerificationDecision,
 )
+from app.schemas.redemption import RedemptionOut, ReviewIn, VerifyResult
+from app.services import audit
 from app.services import businesses as business_svc
 from app.services import influencers as influencer_svc
+from app.services import redemptions as redemption_svc
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -132,3 +137,58 @@ def set_pricing_plan(
     db.commit()
     db.refresh(branch)
     return branch
+
+
+@router.get("/redemptions", response_model=Page[RedemptionOut])
+def list_redemptions(
+    _: AdminUser,
+    db: DbSession,
+    params: PageParams = Depends(page_params),
+    status: RedemptionStatus | None = None,
+    campaign_id: uuid.UUID | None = None,
+) -> Page[RedemptionOut]:
+    stmt = select(Redemption).order_by(Redemption.created_at.desc())
+    if status is not None:
+        stmt = stmt.where(Redemption.status == status)
+    if campaign_id is not None:
+        stmt = stmt.where(Redemption.campaign_id == campaign_id)
+    rows, total = paginate(db, stmt, params)
+    return Page(
+        items=[redemption_svc.redemption_out(db, r) for r in rows],
+        total=total,
+        page=params.page,
+        page_size=params.page_size,
+    )
+
+
+@router.post("/redemptions/{redemption_id}/review", response_model=RedemptionOut)
+def review_redemption(
+    redemption_id: uuid.UUID,
+    body: ReviewIn,
+    request: Request,
+    admin: AdminUser,
+    db: DbSession,
+) -> RedemptionOut:
+    redemption = redemption_svc.review(
+        db, admin, redemption_id, body.decision, body.note, client_ip(request)
+    )
+    db.commit()
+    return redemption_svc.redemption_out(db, redemption)
+
+
+@router.post("/jobs/verify", response_model=VerifyResult)
+def run_verify_job(request: Request, admin: AdminUser, db: DbSession) -> VerifyResult:
+    result = run_verification(db)
+    if result is None:
+        raise AppError(409, "job_running", "A verification run is already in progress.")
+    audit.record(
+        db,
+        actor_id=admin.id,
+        action="verification_job.run",
+        entity_type="job",
+        entity_id=None,
+        data=result.model_dump(),
+        ip=client_ip(request),
+    )
+    db.commit()
+    return result
