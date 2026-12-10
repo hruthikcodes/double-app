@@ -1,0 +1,96 @@
+# Double — Build Plan
+
+Source of truth for scope: [`docs/BRIEF.md`](BRIEF.md). This checklist is kept up to date at the
+end of every phase. **Resuming after a restart:** read `CLAUDE.md`, then this file, and continue
+from the first unchecked item.
+
+## Pending manual steps (human)
+
+- [ ] **GitHub push access.** The server had no `origin` remote and no GitHub credentials. A key
+      was generated at `~/.ssh/id_ed25519` (comment `double-app-server`). Add its public key
+      (`cat ~/.ssh/id_ed25519.pub`) to the private repo as a **Deploy key with write access**
+      (GitHub → repo → Settings → Deploy keys → Add deploy key → tick "Allow write access"),
+      then give Claude the repo's SSH URL (`git@github.com:<owner>/<repo>.git`). Claude then
+      runs `git remote add origin … && git push -u origin main`.
+
+## Decisions and deviations from the brief
+
+- Repo lives at `/home/ubuntu/projects/double-app` (the brief assumed an existing repo; none existed).
+- Low-memory PostgreSQL tuning was applied in Phase 0 (not only Phase 7) because the box has 1 GB RAM:
+  `/etc/postgresql/16/main/conf.d/10-double-lowmem.conf`.
+- Single Postgres role `double` owns both `double` (app DB; becomes production data in Phase 7)
+  and `double_test` (pytest truncates it freely).
+
+---
+
+## Phase 0 — Scaffold
+- [x] System packages: postgresql 16, python3.12-venv, build-essential, nginx, Node.js 22 (NodeSource), uv, iptables-persistent
+- [x] Postgres role `double` + databases `double`, `double_test`; low-memory tuning
+- [x] `docs/BRIEF.md`, `docs/PLAN.md`, `CLAUDE.md`, `README.md` skeleton, `.gitignore`, `.editorconfig`
+- [x] Backend: uv project, FastAPI app factory, `/api/health` (`{status, db}`), settings, ruff, pytest
+- [x] Frontend: Vite + React 18 + TS + Tailwind v4 + React Router + TanStack Query, brand theme, `Logo` SVG, ESLint
+- [x] Lint + tests + build green; commit (push once remote exists)
+
+## Phase 1 — Data and auth
+- [ ] SQLAlchemy models for every table in BRIEF §6 (+ refresh tokens, password resets, leads, invoice counters)
+- [ ] First Alembic migration (autogenerate + review), partial unique index on (branch_id, bill_number)
+- [ ] Settings via pydantic-settings; consistent error envelope; pagination helper; injectable clock
+- [ ] Auth: signup / login / logout / refresh (rotation + reuse detection) / me / change-password / forgot + reset (link logged)
+- [ ] argon2 hashing, JWT in httpOnly cookies, slowapi limits on login + signup
+- [ ] Role + ownership guard dependencies
+- [ ] Seed script: cities, Hyderabad localities, platform settings; `create-admin` CLI
+- [ ] Tests (auth flows, guards, seed idempotency)
+
+## Phase 2 — Profiles and onboarding
+- [ ] Business + branches + staff API (owner-scoped), admin business management + branch pricing plan
+- [ ] Influencer profile + audience shares (≤10000 bps per group) + insights screenshot upload (private storage)
+- [ ] Admin verification endpoints (approve/reject + note, notifications, audit)
+- [ ] Notifications API (list, unread count, mark read)
+- [ ] Frontend: auth pages, app shell (sidebar desktop / bottom nav mobile), business + influencer onboarding, profile editing, staff management, admin verification queue
+- [ ] Tests (ownership, validation, upload rules)
+
+## Phase 3 — Campaigns, matching and deals
+- [ ] Campaign CRUD (owner + admin managed), fee settings copied at creation, status transitions
+- [ ] Matching service (weights in one config module) + explanations + filters + unit tests
+- [ ] Deals: propose / counter / accept / decline / withdraw / end with `deal_events`, notifications, audit
+- [ ] Offer slug generation on acceptance
+- [ ] Frontend: campaign list/create/detail, find influencers, deal pages with history, influencer deal inbox, copy link + caption
+- [ ] Tests
+
+## Phase 4 — Codes and redemption
+- [ ] `calculate_split` pure function + full §7.7 test list; campaign fee recompute in verification order
+- [ ] Public offer API + page `/o/:slug`, code issuing (Crockford alphabet, collision retry, phone HMAC, IP/UA hashes, rate limits, localStorage)
+- [ ] Auto-pause rules (budget, max redemptions, ends_at) + "offer has ended" page
+- [ ] Staff redeem flow `/redeem` (lookup, validate, confirm), duplicate checks, fraud flags, refunds, today's list
+- [ ] Verification job (`python -m app.jobs.verify`) + admin verify/reject flagged
+- [ ] Tests
+
+## Phase 5 — Dashboards, settlements and invoices
+- [ ] Business reports (per campaign / per influencer, cost per bill, conversion, worth-booking-again, daily chart, CSV)
+- [ ] Influencer dashboard (deals, links, earnings paid vs pending per business)
+- [ ] Admin dashboard (totals, queues, leads, businesses, campaigns, invoices, settings, audit log)
+- [ ] Monthly statements, payouts (record + confirm), balances
+- [ ] Invoices (generate per month / per campaign, sequential numbers, issue / paid / void, printable page)
+- [ ] Platform settings editor; public influencer profile `/i/:handle`
+- [ ] End-to-end acceptance test (BRIEF §12) passing
+- [ ] Tests
+
+## Phase 6 — Marketing site and polish
+- [ ] Home, Pricing, How it works, Contact (lead form)
+- [ ] Empty / loading / error states, 404
+- [ ] Mobile QA at 360px, accessibility pass
+
+## Phase 7 — Production deployment (HTTP)
+- [ ] `deploy/scripts/bootstrap_server.sh` (idempotent) + run
+- [ ] `double` system user, directories, production env file, migrations, build
+- [ ] Nginx config, systemd API service, verify + backup timers
+- [ ] iptables 80/443 before REJECT + `netfilter-persistent save`
+- [ ] `deploy/scripts/deploy.sh`, `backup.sh`; demo dataset seeding behind a flag; demo logins file (chmod 600)
+- [ ] `curl http://<PUBLIC_IP>/api/health` OK; `docs/DEPLOYMENT.md`
+
+## Phase 8 — Domain and HTTPS (waits for a domain from the human)
+- [ ] Nginx `server_name`, certbot, `COOKIE_SECURE=true`, CORS origin, HTTP→HTTPS, renew dry-run, docs
+
+## Phase 9 — CI/CD
+- [ ] `.github/workflows/ci.yml` (backend ruff + pytest with Postgres service; frontend typecheck, lint, build)
+- [ ] Manual `deploy` job via SSH with `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`; instructions for a deploy-only key

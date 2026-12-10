@@ -1,0 +1,70 @@
+"""Application settings, loaded from environment variables and `backend/.env`."""
+
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+BACKEND_DIR = Path(__file__).resolve().parents[2]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=BACKEND_DIR / ".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    environment: Literal["development", "test", "production"] = "development"
+    app_name: str = "Double"
+
+    # Database
+    database_url: str = "postgresql+psycopg://double:double@127.0.0.1:5432/double"
+    test_database_url: str = "postgresql+psycopg://double:double@127.0.0.1:5432/double_test"
+    db_pool_size: int = 4
+    db_max_overflow: int = 2
+
+    # Secrets (must be overridden outside tests; generated on the server into .env)
+    secret_key: str = Field(default="dev-insecure-secret-key-change-me-0000000000", min_length=32)
+    hash_secret: str = Field(default="dev-insecure-hash-secret-change-me-000000000", min_length=32)
+
+    # Auth cookies / tokens
+    access_token_minutes: int = 15
+    refresh_token_days: int = 30
+    password_reset_minutes: int = 60
+    cookie_secure: bool = False
+    cookie_domain: str | None = None
+
+    # Web
+    public_base_url: str = "http://localhost:5173"
+    cors_origins: str = "http://localhost:5173"
+    docs_mode: Literal["public", "admin", "off"] = "public"
+    rate_limit_enabled: bool = True
+    trust_proxy_headers: bool = False
+
+    # Files
+    upload_dir: Path = BACKEND_DIR.parent / "uploads"
+    max_upload_bytes: int = 5 * 1024 * 1024
+
+    # Fraud checks
+    staff_velocity_limit: int = 10  # flag when one staff user redeems more than N codes in 10 min
+    fast_redeem_seconds: int = 60
+    high_bill_multiplier: int = 5
+    high_bill_min_samples: int = 3
+    code_ip_limit_per_hour: int = 5
+    code_deal_limit_per_hour: int = 300
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip().rstrip("/") for o in self.cors_origins.split(",") if o.strip()]
+
+    @property
+    def is_production(self) -> bool:
+        return self.environment == "production"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
