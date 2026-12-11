@@ -7,11 +7,8 @@ domain that already points at the server, so skip it until then.
 
 ## Pending manual steps (human)
 
-- [ ] **Open http://140.245.203.219 from your computer or phone.** The server cannot reach its own
-      public IP, and in the first ~15 minutes after opening the firewall no outside traffic arrived
-      on ports 80/443 (SSH scanners kept arriving). If the page does not load, add **ingress rules
-      for TCP 80 and 443 from 0.0.0.0/0** to the subnet's security list (or the instance's network
-      security group) in the Oracle Cloud console. Nothing else is needed on the server.
+- [x] **Site reachable from outside** (2026-12-11): ingress rules for TCP 80/443 added in the
+      Oracle Cloud security list; first outside visit served the home page and live pricing.
 
 - [ ] **GitHub push access.** The server had no `origin` remote and no GitHub credentials. A key
       was generated at `~/.ssh/id_ed25519` (comment `double-app-server`). Add its public key
