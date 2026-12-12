@@ -6,6 +6,7 @@ from pydantic import AfterValidator, BaseModel, EmailStr, Field, StringConstrain
 
 from app.core.validators import normalize_indian_phone
 from app.models.enums import (
+    AccountType,
     BusinessCategory,
     BusinessStatus,
     Role,
@@ -82,6 +83,7 @@ class InfluencerBrief(ORMModel):
     id: uuid.UUID
     handle: str
     display_name: str
+    account_type: AccountType
     verification_status: VerificationStatus
     submitted_at: datetime | None
     has_audience: bool = False

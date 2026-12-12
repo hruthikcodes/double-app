@@ -42,6 +42,7 @@ from app.schemas.finance import InvoiceCreate, InvoiceListItem, InvoiceOut
 from app.schemas.influencer import (
     AdminInfluencerListItem,
     AdminInfluencerOut,
+    OwnershipDecision,
     VerificationDecision,
 )
 from app.schemas.redemption import RedemptionOut, ReviewIn, VerifyResult
@@ -90,6 +91,21 @@ def decide_verification(
 ) -> AdminInfluencerOut:
     profile = _profile(db, profile_id)
     influencer_svc.decide_verification(db, profile, body, admin, client_ip(request))
+    db.commit()
+    return influencer_svc.admin_profile_out(db, profile)
+
+
+@router.post("/influencers/{profile_id}/ownership", response_model=AdminInfluencerOut)
+def decide_ownership(
+    profile_id: uuid.UUID,
+    body: OwnershipDecision,
+    request: Request,
+    admin: AdminUser,
+    db: DbSession,
+) -> AdminInfluencerOut:
+    """Record whether the creator's DOUBLE-XXXXXX code was found in their bio."""
+    profile = _profile(db, profile_id)
+    influencer_svc.decide_ownership(db, profile, body.verified, admin, client_ip(request))
     db.commit()
     return influencer_svc.admin_profile_out(db, profile)
 

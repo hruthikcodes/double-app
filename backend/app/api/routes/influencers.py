@@ -55,7 +55,7 @@ def update_profile(
     body: InfluencerProfileUpdate, user: InfluencerUser, db: DbSession
 ) -> InfluencerProfileOut:
     profile = access.my_influencer_profile(db, user)
-    svc.update_profile(db, profile, body)
+    svc.update_profile(db, profile, body, user)
     db.commit()
     return svc.profile_out(db, profile)
 

@@ -451,6 +451,8 @@ def public_profile(db: Session, profile: InfluencerProfile) -> PublicInfluencer:
         display_name=profile.display_name,
         avatar_url=profile.avatar_url,
         platform=profile.platform.value,
+        account_type=profile.account_type.value,
+        languages=list(profile.languages),
         profile_url=profile.profile_url,
         niches=list(profile.niches),
         follower_count=profile.follower_count,

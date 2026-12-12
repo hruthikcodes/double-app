@@ -8,6 +8,19 @@ CITIES: list[tuple[str, str]] = [
     ("Mumbai", "Maharashtra"),
     ("Pune", "Maharashtra"),
     ("Delhi", "Delhi"),
+    # Telugu states, for Launch Campaigns that target Telangana and Andhra Pradesh.
+    ("Warangal", "Telangana"),
+    ("Karimnagar", "Telangana"),
+    ("Nizamabad", "Telangana"),
+    ("Khammam", "Telangana"),
+    ("Visakhapatnam", "Andhra Pradesh"),
+    ("Vijayawada", "Andhra Pradesh"),
+    ("Guntur", "Andhra Pradesh"),
+    ("Tirupati", "Andhra Pradesh"),
+    ("Nellore", "Andhra Pradesh"),
+    ("Kakinada", "Andhra Pradesh"),
+    ("Rajahmundry", "Andhra Pradesh"),
+    ("Kurnool", "Andhra Pradesh"),
 ]
 
 # Hyderabad areas with approximate centre coordinates (lat, lng).

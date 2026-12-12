@@ -11,13 +11,36 @@ class Role(StrEnum):
 
 
 class BusinessCategory(StrEnum):
+    # Local businesses (Local Promotions: branches, codes, commission per bill)
     cafe = "cafe"
     restaurant = "restaurant"
     bakery = "bakery"
     salon = "salon"
     gym = "gym"
     retail = "retail"
+    # Brands and agencies (Launch Campaigns: many pages at once, no branches needed)
+    film = "film"  # production house / film distributor
+    agency = "agency"  # PR or marketing agency running campaigns for clients
+    automobile = "automobile"
+    beauty = "beauty"  # cosmetics and beauty
+    fashion = "fashion"
+    events = "events"
+    app = "app"  # mobile apps and startups
     other = "other"
+
+
+# Categories that usually run Launch Campaigns only, so onboarding doesn't ask for a branch.
+BRAND_CATEGORIES = frozenset(
+    {
+        BusinessCategory.film,
+        BusinessCategory.agency,
+        BusinessCategory.automobile,
+        BusinessCategory.beauty,
+        BusinessCategory.fashion,
+        BusinessCategory.events,
+        BusinessCategory.app,
+    }
+)
 
 
 class BusinessStatus(StrEnum):
@@ -43,7 +66,51 @@ class Niche(StrEnum):
     fashion = "fashion"
     tech = "tech"
     family = "family"
+    movies = "movies"
+    comedy = "comedy"
+    auto = "auto"
+    beauty = "beauty"
+    news = "news"
+    education = "education"
     other = "other"
+
+
+class AccountType(StrEnum):
+    """What kind of account a creator runs. Launch Campaigns book pages by type."""
+
+    influencer = "influencer"  # personal creator: endorsements with their face
+    meme_page = "meme_page"  # humorous promotions; owners often stay anonymous
+    movie_page = "movie_page"  # movie fan and film updates pages
+    city_page = "city_page"  # city / local news and events pages
+    auto_page = "auto_page"  # cars and bikes
+    college_page = "college_page"  # campus and youth pages
+    fashion_page = "fashion_page"  # fashion and beauty
+    news_page = "news_page"  # news and entertainment
+
+
+class Language(StrEnum):
+    telugu = "telugu"
+    hindi = "hindi"
+    english = "english"
+    tamil = "tamil"
+    kannada = "kannada"
+    malayalam = "malayalam"
+    marathi = "marathi"
+    bengali = "bengali"
+    gujarati = "gujarati"
+    punjabi = "punjabi"
+    urdu = "urdu"
+
+
+class ContentRating(StrEnum):
+    """How edgy a page's humour is. Brands set the most they accept (family < general < mature)."""
+
+    family = "family"
+    general = "general"
+    mature = "mature"
+
+
+CONTENT_RATING_ORDER: dict[str, int] = {"family": 0, "general": 1, "mature": 2}
 
 
 class VerificationStatus(StrEnum):

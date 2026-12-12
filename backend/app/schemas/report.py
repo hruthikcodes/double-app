@@ -114,6 +114,8 @@ class PublicInfluencer(BaseModel):
     display_name: str
     avatar_url: str | None
     platform: str
+    account_type: str
+    languages: list[str]
     profile_url: str | None
     niches: list[str]
     follower_count: int

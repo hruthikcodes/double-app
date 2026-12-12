@@ -24,6 +24,19 @@ def slugify(value: str, max_length: int = 40) -> str:
     return text[:max_length].strip("-") or "x"
 
 
+_UPI_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{1,255}@[a-z][a-z0-9]{1,63}$")
+
+
+def normalize_upi(raw: str | None) -> str | None:
+    """'Raj.Memes@OKAXIS ' → 'raj.memes@okaxis'. Blank → None (UPI IDs are case-insensitive)."""
+    if raw is None or not raw.strip():
+        return None
+    upi = raw.strip().lower()
+    if not _UPI_RE.match(upi):
+        raise ValueError("Enter a UPI ID like name@okaxis.")
+    return upi
+
+
 HANDLE_RE = re.compile(r"^[a-z0-9](?:[a-z0-9._]{1,28}[a-z0-9])$")
 
 
