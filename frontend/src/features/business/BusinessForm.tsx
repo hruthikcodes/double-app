@@ -7,9 +7,11 @@ import { CATEGORIES, type Business, type BusinessCategory } from "@/lib/types";
 
 import type { BusinessInput } from "./api";
 
+const CATEGORY_VALUES = CATEGORIES.map((c) => c.value) as [BusinessCategory, ...BusinessCategory[]];
+
 const schema = z.object({
   name: z.string().trim().min(1, "Enter your business name.").max(120),
-  category: z.enum(["cafe", "restaurant", "bakery", "salon", "gym", "retail", "other"]),
+  category: z.enum(CATEGORY_VALUES),
   description: z.string().trim().max(2000).optional(),
   gstin: z
     .string()
@@ -40,7 +42,7 @@ export function BusinessForm({
     resolver: zodResolver(schema),
     defaultValues: {
       name: initial?.name ?? "",
-      category: (initial?.category ?? "cafe") as BusinessCategory,
+      category: initial?.category ?? "cafe",
       description: initial?.description ?? "",
       gstin: initial?.gstin ?? "",
       logo_url: initial?.logo_url ?? "",
@@ -62,12 +64,26 @@ export function BusinessForm({
       )}
     >
       <TextField label="Business name" placeholder="Café Mocha" error={e.name?.message} {...register("name")} />
-      <SelectField label="Type of business" error={e.category?.message} {...register("category")}>
-        {CATEGORIES.map((c) => (
-          <option key={c.value} value={c.value}>
-            {c.label}
-          </option>
-        ))}
+      <SelectField
+        label="Type of business"
+        hint="Brands and agencies run Launch Campaigns across many pages and don't need a branch."
+        error={e.category?.message}
+        {...register("category")}
+      >
+        <optgroup label="Local business">
+          {CATEGORIES.filter((c) => c.group === "local").map((c) => (
+            <option key={c.value} value={c.value}>
+              {c.label}
+            </option>
+          ))}
+        </optgroup>
+        <optgroup label="Brand or agency">
+          {CATEGORIES.filter((c) => c.group === "brand").map((c) => (
+            <option key={c.value} value={c.value}>
+              {c.label}
+            </option>
+          ))}
+        </optgroup>
       </SelectField>
       <TextAreaField
         label="Short description"

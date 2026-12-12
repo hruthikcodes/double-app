@@ -5,7 +5,7 @@ import { Link } from "react-router";
 import { Card, EmptyState, inputClasses, PageHeader, Pager, QueryState, StatusBadge } from "@/components/ui";
 import { useAdminInfluencers } from "@/features/admin/api";
 import { formatDateTime, formatNumber } from "@/lib/format";
-import type { VerificationStatus } from "@/lib/types";
+import { accountTypeLabel, type VerificationStatus } from "@/lib/types";
 
 const TABS: { value: VerificationStatus | ""; label: string }[] = [
   { value: "pending", label: "Waiting" },
@@ -22,7 +22,7 @@ export default function AdminVerificationPage() {
 
   return (
     <>
-      <PageHeader title="Influencer verification" description="Check each insights screenshot against the audience numbers." />
+      <PageHeader title="Creator verification" description="Check each insights screenshot against the audience numbers." />
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <div role="tablist" aria-label="Status" className="flex flex-wrap gap-1 rounded-full bg-paper p-1 ring-1 ring-line">
           {TABS.map((t) => (
@@ -71,7 +71,9 @@ export default function AdminVerificationPage() {
                             {i.display_name} <span className="font-normal text-muted">@{i.handle}</span>
                           </p>
                           <p className="text-sm text-muted">
-                            {formatNumber(i.follower_count)} followers · {i.niches.join(", ")} · {i.user_email}
+                            {accountTypeLabel(i.account_type)} · {formatNumber(i.follower_count)} followers · {i.niches.join(", ")} ·{" "}
+                            {i.user_email}
+                            {i.ownership_verified ? " · owner confirmed" : ""}
                           </p>
                         </div>
                         <div className="text-right text-sm">

@@ -4,6 +4,8 @@
 - Moves `pending` redemptions whose refund window has passed to `verified`. Flagged ones wait for an
   admin; refunded and rejected ones never count.
 - Recomputes Double fees for every touched campaign, in verification order.
+- Launch Campaigns: expires unanswered offers (their slots go to the next best pages), decides
+  bonuses whose results window has closed, and reminds approved pages when their window opens.
 
 Run it by hand with:  uv run python -m app.jobs.verify
 """
@@ -22,7 +24,7 @@ from app.core.db import session_factory
 from app.models import Campaign, OfferCode, Redemption
 from app.models.enums import CodeStatus, RedemptionStatus
 from app.schemas.redemption import VerifyResult
-from app.services import audit
+from app.services import audit, launch_bookings
 from app.services.redemptions import recompute_campaign_fees
 
 log = logging.getLogger("double.jobs.verify")
@@ -67,8 +69,16 @@ def run_verification(db: Session, now: datetime | None = None) -> VerifyResult |
         campaign = db.get(Campaign, campaign_id)
         assert campaign is not None
         recompute_campaign_fees(db, campaign)
+    offers_expired = launch_bookings.expire_offers(db, now)
+    bonuses_decided = launch_bookings.settle_due_bonuses(db, now)
+    reminders_sent = launch_bookings.send_window_reminders(db, now)
     return VerifyResult(
-        verified=len(due), expired_codes=expired or 0, campaigns_recomputed=len(campaign_ids)
+        verified=len(due),
+        expired_codes=expired or 0,
+        campaigns_recomputed=len(campaign_ids),
+        launch_offers_expired=offers_expired,
+        launch_bonuses_decided=bonuses_decided,
+        launch_reminders_sent=reminders_sent,
     )
 
 

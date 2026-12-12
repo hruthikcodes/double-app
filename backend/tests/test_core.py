@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.core import clock
 from app.core.security import hmac_hash
 from app.core.validators import normalize_handle, normalize_indian_phone, slugify
+from app.data.geo import CITIES
 from app.models import City, Locality, PlatformSetting
 from app.services.seed import seed_reference_data
 
@@ -14,7 +15,7 @@ from app.services.seed import seed_reference_data
 def test_seed_is_idempotent(db: Session) -> None:
     again = seed_reference_data(db)
     assert (again.cities, again.localities, again.settings) == (0, 0, 0)
-    assert db.scalar(select(func.count()).select_from(City)) == 7
+    assert db.scalar(select(func.count()).select_from(City)) == len(CITIES)
     hyd = db.scalar(select(City).where(City.name == "Hyderabad"))
     assert hyd is not None
     names = set(db.scalars(select(Locality.name).where(Locality.city_id == hyd.id)))

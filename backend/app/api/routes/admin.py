@@ -42,11 +42,13 @@ from app.schemas.finance import InvoiceCreate, InvoiceListItem, InvoiceOut
 from app.schemas.influencer import (
     AdminInfluencerListItem,
     AdminInfluencerOut,
+    OwnershipDecision,
     VerificationDecision,
 )
+from app.schemas.launch import LaunchQueue
 from app.schemas.redemption import RedemptionOut, ReviewIn, VerifyResult
 from app.schemas.report import AdminOverview
-from app.services import audit, platform_settings, reports
+from app.services import audit, launch_reports, platform_settings, reports
 from app.services import businesses as business_svc
 from app.services import influencers as influencer_svc
 from app.services import invoices as invoice_svc
@@ -90,6 +92,21 @@ def decide_verification(
 ) -> AdminInfluencerOut:
     profile = _profile(db, profile_id)
     influencer_svc.decide_verification(db, profile, body, admin, client_ip(request))
+    db.commit()
+    return influencer_svc.admin_profile_out(db, profile)
+
+
+@router.post("/influencers/{profile_id}/ownership", response_model=AdminInfluencerOut)
+def decide_ownership(
+    profile_id: uuid.UUID,
+    body: OwnershipDecision,
+    request: Request,
+    admin: AdminUser,
+    db: DbSession,
+) -> AdminInfluencerOut:
+    """Record whether the creator's DOUBLE-XXXXXX code was found in their bio."""
+    profile = _profile(db, profile_id)
+    influencer_svc.decide_ownership(db, profile, body.verified, admin, client_ip(request))
     db.commit()
     return influencer_svc.admin_profile_out(db, profile)
 
@@ -212,6 +229,13 @@ def run_verify_job(request: Request, admin: AdminUser, db: DbSession) -> VerifyR
     )
     db.commit()
     return result
+
+
+@router.get("/launch/queue", response_model=LaunchQueue)
+def launch_queue(_: AdminUser, db: DbSession) -> LaunchQueue:
+    """Launch Campaign work for the Double team: posts to verify, insights, held bonuses,
+    payouts due (48-hour promise), disputes and campaign money."""
+    return launch_reports.admin_queue(db)
 
 
 @router.get("/overview", response_model=AdminOverview)

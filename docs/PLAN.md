@@ -23,6 +23,9 @@ domain that already points at the server, so skip it until then.
       values: `docs/DEPLOYMENT.md` → CI/CD.
 - [ ] **Before real customers:** create your own admin (`double-manage create-admin`) and switch
       the demo accounts off (`docs/DEPLOYMENT.md` → Demo accounts).
+- [ ] **Before charging for Launch Campaigns:** agree GST on the full invoice and TDS on payouts to
+      pages with an accountant; decide how brands pay (advance vs. on delivery). See
+      `docs/LAUNCH_CAMPAIGNS.md` → Not built yet.
 
 ## Decisions and deviations from the brief
 
@@ -150,3 +153,30 @@ domain that already points at the server, so skip it until then.
       deploy-only key restricted to `deploy.sh` (forced command); secrets `DEPLOY_HOST`,
       `DEPLOY_USER`, `DEPLOY_SSH_KEY`, optional `DEPLOY_KNOWN_HOSTS` (host-key pin); a push never
       cancels a running deploy. Setup steps: `docs/DEPLOYMENT.md` → CI/CD
+
+## Phase 10 — Launch Campaigns (LocalPulse document)
+Spec, decisions and what's deferred: [`LAUNCH_CAMPAIGNS.md`](LAUNCH_CAMPAIGNS.md).
+- [x] Creator ecosystem: page types, languages, content rating, reach, shares, rate card, UPI ID;
+      brand and agency business categories; Telangana and Andhra Pradesh cities
+- [x] Ownership check: `DOUBLE-XXXXXX` bio code confirmed by an admin; handle change clears it,
+      account-type change sends a verified page back for review
+- [x] Planner: industry playbooks, wave templates (one drop, movie release, product launch),
+      targeting, page mix per wave, live money box, offer preview; "Recommend a mix" at real page
+      rates within budget; 20% fee (setting) on delivered work
+- [x] Matching: geography, age, reach (log), engagement, delivery record, price; confirmed reach
+      replaces self-reported after two posts; reasons for every score
+- [x] Offers: launch with declarations, fixed offers to the best pages, 24-hour expiry (setting),
+      automatic replacement on decline/expiry, hand-picked invites, saved groups for rebooking
+- [x] Content: drafts with images or a link, ad-label check near the start of the caption, brand
+      approval or changes, posting windows with reminders, post link, Double verifies
+- [x] Results: tracking links with UTM tags, valid-click rules, suspicious-click holds,
+      brand-confirmed conversions, insights with screenshot and outlier flag, brand dashboard
+- [x] Money: base fee due 48 hours after verification, bonuses after results, payouts recorded by
+      Double and confirmed by pages, campaign ledger (funding and refunds), disputes
+- [x] Admin Launch queue, launch tiles on the overview, hourly job also handles offers, bonuses and
+      reminders; Nginx routes `/r/*` and allows 4 × 5 MB draft uploads on that one endpoint
+- [x] Public `/launch` page with the brief's calculator and offer preview; home page shows the three
+      products; demo: `demo --launch [--with-activity]`
+- [x] Tests: fees against the brief's numbers, matching, planning, the whole booking lifecycle,
+      tracking, results, queue, earnings and demo (backend green); frontend typecheck, lint, build
+- [ ] Meme designer marketplace (§7③), Instagram API, payment gateway, Launch invoices — later

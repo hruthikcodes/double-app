@@ -15,6 +15,7 @@ import {
   StatusBadge,
   useToast,
 } from "@/components/ui";
+import { LaunchEarningsCard } from "@/features/launch/LaunchEarningsCard";
 import { useInfluencerReport } from "@/features/reports/api";
 import { conversion } from "@/features/reports/MetricTiles";
 import { useConfirmPayout, usePayouts } from "@/features/settlements/api";
@@ -112,7 +113,7 @@ export default function EarningsPage() {
           <PageHeader
             eyebrow="Earnings"
             title="Your earnings"
-            description="Businesses pay you directly. Double tracks commission on verified bills and the payments businesses record."
+            description="Launch Campaign fees are paid by Double. Local Promotion commission is paid by each business directly."
             action={
               <ButtonLink to={`/i/${r.handle}`} variant="secondary" size="sm">
                 View public profile
@@ -120,7 +121,9 @@ export default function EarningsPage() {
             }
           />
           <div className="flex flex-col gap-5">
+            <LaunchEarningsCard />
             <Card>
+              <CardHeader title="Local Promotions" description="Commission on verified bills, paid to you directly by each business." />
               <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
                 <Stat label="Commission earned" value={formatINR(r.earned_paise)} hint="On verified bills" />
                 <Stat label="Paid to you" value={formatINR(r.paid_paise)} />

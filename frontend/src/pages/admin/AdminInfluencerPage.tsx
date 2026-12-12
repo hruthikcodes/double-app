@@ -2,16 +2,18 @@ import { useState } from "react";
 import { Link, useParams } from "react-router";
 
 import { Alert, Button, Card, CardHeader, PageHeader, QueryState, StatusBadge, TextAreaField, useToast } from "@/components/ui";
-import { useAdminInfluencer, useDecideVerification } from "@/features/admin/api";
+import { useAdminInfluencer, useDecideOwnership, useDecideVerification } from "@/features/admin/api";
 import { insightsUrl } from "@/features/influencer/api";
 import { AudienceSummary } from "@/features/influencer/AudienceSummary";
 import { errorMessage } from "@/lib/api";
-import { formatDateTime, formatNumber } from "@/lib/format";
+import { formatDateTime, formatINR, formatNumber } from "@/lib/format";
+import { accountTypeLabel, CONTENT_RATINGS, LANGUAGES } from "@/lib/types";
 
 export default function AdminInfluencerPage() {
   const { id = "" } = useParams();
   const query = useAdminInfluencer(id);
   const decide = useDecideVerification(id);
+  const ownership = useDecideOwnership(id);
   const toast = useToast();
   const [note, setNote] = useState("");
 
@@ -67,6 +69,41 @@ export default function AdminInfluencerPage() {
                 </dl>
               </Card>
               <Card>
+                <CardHeader title="Page details for Launch Campaigns" description="Self-reported; compare reach and shares with the screenshot." />
+                <dl className="grid grid-cols-2 gap-3 text-sm">
+                  <div>
+                    <dt className="text-muted">Account type</dt>
+                    <dd className="font-bold">{accountTypeLabel(p.account_type)}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted">Languages</dt>
+                    <dd className="font-bold">
+                      {p.languages.map((l) => LANGUAGES.find((x) => x.value === l)?.label ?? l).join(", ") || "—"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted">Tone</dt>
+                    <dd className="font-bold">{CONTENT_RATINGS.find((r) => r.value === p.content_rating)?.label}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted">Median reach · shares</dt>
+                    <dd className="font-bold">
+                      {formatNumber(p.median_reach)} · {formatNumber(p.avg_shares)}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted">Rates (post · story · reel)</dt>
+                    <dd className="font-bold">
+                      {formatINR(p.rate_post_paise)} · {formatINR(p.rate_story_paise)} · {formatINR(p.rate_reel_paise)}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted">UPI for payouts</dt>
+                    <dd className="font-bold">{p.payout_upi ?? "—"}</dd>
+                  </div>
+                </dl>
+              </Card>
+              <Card>
                 <CardHeader title="Audience the influencer entered" />
                 <AudienceSummary audience={p.audience} />
               </Card>
@@ -82,6 +119,40 @@ export default function AdminInfluencerPage() {
                 ) : (
                   <Alert tone="warn">No screenshot uploaded yet.</Alert>
                 )}
+              </Card>
+              <Card>
+                <CardHeader
+                  title="Ownership check"
+                  description="Open the profile and look for the code in the bio."
+                />
+                <p className="mb-3 text-sm">
+                  Code:{" "}
+                  <code className="rounded-lg bg-cream px-2 py-1 font-mono font-bold">{p.ownership_code ?? "—"}</code>
+                  {p.ownership_verified_at && <span className="ml-2 text-muted">confirmed {formatDateTime(p.ownership_verified_at)}</span>}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant={p.ownership_verified_at ? "secondary" : "primary"}
+                    loading={ownership.isPending && ownership.variables === true}
+                    onClick={() =>
+                      ownership.mutate(true, {
+                        onSuccess: () => toast.success(`Confirmed: @${p.handle} runs this page.`),
+                        onError: (err) => toast.error(errorMessage(err)),
+                      })
+                    }
+                  >
+                    Found it in the bio
+                  </Button>
+                  {p.ownership_verified_at && (
+                    <Button
+                      variant="danger"
+                      loading={ownership.isPending && ownership.variables === false}
+                      onClick={() => ownership.mutate(false, { onSuccess: () => toast.success("Ownership check cleared.") })}
+                    >
+                      Clear
+                    </Button>
+                  )}
+                </div>
               </Card>
               <Card>
                 <CardHeader title="Decision" />

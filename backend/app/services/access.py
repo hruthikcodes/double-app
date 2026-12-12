@@ -17,6 +17,10 @@ from app.models import (
     Campaign,
     Deal,
     InfluencerProfile,
+    LaunchBooking,
+    LaunchCampaign,
+    LaunchPayout,
+    PageGroup,
     User,
 )
 from app.models.enums import Role
@@ -126,3 +130,44 @@ def deal_for(db: Session, user: User, deal_id: uuid.UUID) -> Deal:
     if user.role == Role.influencer and deal.influencer.user_id == user.id:
         return deal
     raise forbidden("This deal isn't yours.")
+
+
+def launch_campaign_for(db: Session, user: User, campaign_id: uuid.UUID) -> LaunchCampaign:
+    campaign = db.get(LaunchCampaign, campaign_id)
+    if campaign is None:
+        raise not_found("Launch campaign")
+    if is_admin(user) or (
+        user.role == Role.business_owner and campaign.business.owner_user_id == user.id
+    ):
+        return campaign
+    raise forbidden("This campaign isn't yours.")
+
+
+def booking_for(db: Session, user: User, booking_id: uuid.UUID) -> LaunchBooking:
+    """The brand that owns the campaign, the page that got the offer, and admins."""
+    booking = db.get(LaunchBooking, booking_id)
+    if booking is None:
+        raise not_found("Booking")
+    if is_admin(user):
+        return booking
+    if user.role == Role.business_owner and booking.campaign.business.owner_user_id == user.id:
+        return booking
+    if user.role == Role.influencer and booking.influencer.user_id == user.id:
+        return booking
+    raise forbidden("This booking isn't yours.")
+
+
+def launch_payout_for(db: Session, user: User, payout_id: uuid.UUID) -> LaunchPayout:
+    payout = db.get(LaunchPayout, payout_id)
+    if payout is None:
+        raise not_found("Payment")
+    booking_for(db, user, payout.booking_id)
+    return payout
+
+
+def page_group_for(db: Session, user: User, group_id: uuid.UUID) -> PageGroup:
+    group = db.get(PageGroup, group_id)
+    if group is None:
+        raise not_found("Saved group")
+    business_for(db, user, group.business_id)
+    return group

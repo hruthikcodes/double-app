@@ -161,14 +161,16 @@ curl http://127.0.0.1/api/health
 Hyderabad), a cashier at that branch and five verified Hyderabad food and lifestyle influencers.
 They have realistic audience data and no campaigns. Passwords are random. They are printed once
 and kept in `~/double-demo-logins.txt` (`cat` it to see them). To recreate them elsewhere, run
-`double-manage demo --logins-file /var/lib/double/demo-logins.txt`.
+`double-manage demo --logins-file /var/lib/double/demo-logins.txt`. Add `--launch` for the Launch
+Campaigns demo (a film studio and eight Telugu pages; with `--with-activity`, a running movie
+campaign); its logins go to the same folder with `-launch` in the file name.
 
 Before real customers use the site, create your own admin (`double-manage create-admin`), then
 switch the demo accounts off. Inactive users cannot log in, and their sessions stop working:
 
 ```bash
 cd / && sudo -u double psql double -c \
-  "update users set is_active = false where email like '%@demo.example.com' or email like '%@cafemocha.example.com'"
+  "update users set is_active = false where email like '%@demo.example.com' or email like '%@cafemocha.example.com' or email like '%@sunrisepictures.example.com'"
 ```
 
 ## Firewall

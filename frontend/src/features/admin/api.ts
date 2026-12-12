@@ -44,6 +44,18 @@ export function useDecideVerification(id: string) {
   });
 }
 
+export function useDecideOwnership(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (verified: boolean) =>
+      api<AdminInfluencer>(`/admin/influencers/${id}/ownership`, { method: "POST", body: { verified } }),
+    onSuccess: (data) => {
+      qc.setQueryData(["admin", "influencer", id], data);
+      void qc.invalidateQueries({ queryKey: ["admin", "influencers"] });
+    },
+  });
+}
+
 export function useAdminBusinesses(params: { q?: string; status?: BusinessStatus | ""; page: number }) {
   return useQuery({
     queryKey: ["admin", "businesses", params],

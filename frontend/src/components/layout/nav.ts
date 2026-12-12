@@ -8,15 +8,18 @@ import {
   InboxIcon,
   ListIcon,
   MegaphoneIcon,
+  QueueIcon,
   ReceiptIcon,
+  RocketIcon,
   ScanIcon,
   SettingsIcon,
   ShieldIcon,
   StoreIcon,
+  TagIcon,
   UserIcon,
   WalletIcon,
 } from "@/components/icons";
-import type { Role } from "@/lib/types";
+import { isBrandCategory, type Me, type Role } from "@/lib/types";
 
 export type NavItem = {
   to: string;
@@ -30,6 +33,7 @@ export const NAV: Record<Role, NavItem[]> = {
   business_owner: [
     { to: "/app/dashboard", label: "Home", icon: HomeIcon },
     { to: "/app/campaigns", label: "Campaigns", icon: MegaphoneIcon },
+    { to: "/app/launch", label: "Launch", icon: RocketIcon },
     { to: "/app/deals", label: "Deals", icon: HandshakeIcon },
     { to: "/app/payments", label: "Payments", icon: WalletIcon },
     { to: "/app/invoices", label: "Invoices", icon: ReceiptIcon },
@@ -38,6 +42,7 @@ export const NAV: Record<Role, NavItem[]> = {
   ],
   influencer: [
     { to: "/app/dashboard", label: "Home", icon: HomeIcon },
+    { to: "/app/offers", label: "Offers", icon: TagIcon },
     { to: "/app/deals", label: "Deals", icon: HandshakeIcon },
     { to: "/app/earnings", label: "Earnings", icon: WalletIcon },
     { to: "/app/profile", label: "Profile", icon: UserIcon },
@@ -45,8 +50,10 @@ export const NAV: Record<Role, NavItem[]> = {
   business_staff: [{ to: "/redeem", label: "Redeem", icon: ScanIcon }],
   admin: [
     { to: "/admin", label: "Overview", icon: ChartIcon, end: true },
+    { to: "/admin/launch-queue", label: "Launch queue", icon: QueueIcon },
     { to: "/admin/verification", label: "Verification", icon: ShieldIcon },
     { to: "/admin/flags", label: "Flags", icon: FlagIcon },
+    { to: "/admin/launch", label: "Launch campaigns", icon: RocketIcon },
     { to: "/admin/businesses", label: "Businesses", icon: StoreIcon },
     { to: "/admin/campaigns", label: "Campaigns", icon: MegaphoneIcon },
     { to: "/admin/invoices", label: "Invoices", icon: ReceiptIcon },
@@ -55,6 +62,18 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: "/admin/audit", label: "Audit log", icon: ListIcon },
   ],
 };
+
+/** Brands and agencies only run Launch Campaigns, so the local-business pages are hidden for them. */
+const BRAND_NAV: NavItem[] = [
+  { to: "/app/dashboard", label: "Home", icon: HomeIcon },
+  { to: "/app/launch", label: "Launch", icon: RocketIcon },
+  { to: "/app/business", label: "Business", icon: StoreIcon },
+];
+
+export function navFor(me: Me): NavItem[] {
+  if (me.user.role === "business_owner" && isBrandCategory(me.business?.category)) return BRAND_NAV;
+  return NAV[me.user.role];
+}
 
 export const SECONDARY_NAV: NavItem[] = [
   { to: "/app/notifications", label: "Notifications", icon: InboxIcon },

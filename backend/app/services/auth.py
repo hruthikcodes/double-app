@@ -262,6 +262,7 @@ def build_me(db: Session, user: User) -> MeOut:
                 id=profile.id,
                 handle=profile.handle,
                 display_name=profile.display_name,
+                account_type=profile.account_type,
                 verification_status=profile.verification_status,
                 submitted_at=profile.submitted_at,
                 has_audience=bool(

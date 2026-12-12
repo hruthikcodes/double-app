@@ -87,3 +87,6 @@ class VerifyResult(BaseModel):
     verified: int
     expired_codes: int
     campaigns_recomputed: int
+    launch_offers_expired: int = 0
+    launch_bonuses_decided: int = 0
+    launch_reminders_sent: int = 0

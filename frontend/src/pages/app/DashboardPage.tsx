@@ -1,15 +1,18 @@
-import { Alert, ButtonLink, Card, CardHeader, PageHeader, QueryState, Stat } from "@/components/ui";
+import { Link } from "react-router";
+
+import { Alert, ButtonLink, Card, CardHeader, PageHeader, QueryState, Stat, StatusBadge } from "@/components/ui";
 import { useMe } from "@/features/auth/api";
 import { useMyBusiness } from "@/features/business/api";
 import { useDeals } from "@/features/deals/api";
 import { DealRow } from "@/features/deals/DealRow";
 import { useMyProfile } from "@/features/influencer/api";
 import { AudienceSummary } from "@/features/influencer/AudienceSummary";
+import { LAUNCH_STATUS_TEXT, useLaunchCampaigns, useMyBookings } from "@/features/launch/api";
 import { VerificationBanner } from "@/features/influencer/VerificationBanner";
 import { useInfluencerReport } from "@/features/reports/api";
 import { BusinessResults } from "@/features/reports/BusinessResults";
 import { formatINR, formatNumber } from "@/lib/format";
-import type { DealStatus } from "@/lib/types";
+import { isBrandCategory, type DealStatus } from "@/lib/types";
 
 function DealList({
   title,
@@ -61,7 +64,64 @@ export default function DashboardPage() {
   return <StaffHome />;
 }
 
+function LaunchSummary({ brand }: { brand: boolean }) {
+  const campaigns = useLaunchCampaigns({ page: 1 });
+  const items = campaigns.data?.items ?? [];
+  if (!brand && items.length === 0) return null;
+  return (
+    <Card>
+      <CardHeader
+        title="Launch campaigns"
+        description="Promote a release through many pages at once."
+        action={
+          <ButtonLink to="/app/launch/new" size="sm" variant={brand ? "primary" : "secondary"}>
+            Plan one
+          </ButtonLink>
+        }
+      />
+      {items.length === 0 ? (
+        <p className="text-sm text-muted">No launch campaigns yet. Pick an industry and a budget; Double suggests the right pages.</p>
+      ) : (
+        <ul className="-my-2 divide-y divide-line">
+          {items.slice(0, 5).map((c) => (
+            <li key={c.id}>
+              <Link to={`/app/launch/${c.id}`} className="flex items-center justify-between gap-3 py-2.5 hover:bg-cream">
+                <span className="min-w-0 truncate font-semibold">{c.title}</span>
+                <span className="shrink-0 text-sm text-muted">
+                  {c.pages_committed}/{c.pages_needed} pages · <StatusBadge status={c.status} label={LAUNCH_STATUS_TEXT[c.status]} />
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
 function OwnerHome() {
+  const me = useMe();
+  const brand = isBrandCategory(me.data?.business?.category);
+  if (brand) return <BrandHome />;
+  return <LocalOwnerHome />;
+}
+
+function BrandHome() {
+  const me = useMe();
+  return (
+    <>
+      <PageHeader
+        eyebrow="Dashboard"
+        title={me.data?.business?.name ?? "Your brand"}
+        description="Launch campaigns: dozens of relevant pages, one brief, pay only for what's delivered."
+        action={<ButtonLink to="/app/launch/new">Plan a launch campaign</ButtonLink>}
+      />
+      <LaunchSummary brand />
+    </>
+  );
+}
+
+function LocalOwnerHome() {
   const business = useMyBusiness();
   return (
     <QueryState query={business}>
@@ -82,6 +142,7 @@ function OwnerHome() {
               hideWhenEmpty
             />
             {b && <BusinessResults scope={{}} campaignLink={(id) => `/app/campaigns/${id}`} />}
+            <LaunchSummary brand={false} />
             <div className="grid gap-5 lg:grid-cols-2">
               <DealList title="Live influencer deals" status="accepted" perspective="business" empty="No live deals yet." />
               <Card>
@@ -154,6 +215,7 @@ function InfluencerHome() {
             </div>
             <div className="grid gap-5 lg:grid-cols-2">
               {p.verification_status === "verified" && <InfluencerResults />}
+              <NewOffers />
               <DealList
                 title="New proposals"
                 status="proposed"
@@ -183,6 +245,45 @@ function InfluencerHome() {
         )
       }
     </QueryState>
+  );
+}
+
+function NewOffers() {
+  const offers = useMyBookings({ view: "offers", page: 1 });
+  const active = useMyBookings({ view: "active", page: 1 });
+  const todo = (active.data?.items ?? []).filter((b) => b.awaiting === "page");
+  const items = [...(offers.data?.items ?? []), ...todo];
+  return (
+    <Card className="lg:col-span-2">
+      <CardHeader
+        title="Brand offers"
+        description="Launch Campaigns: a fixed fee per verified post, plus a bonus for results."
+        action={
+          <ButtonLink to="/app/offers" variant="secondary" size="sm">
+            All offers
+          </ButtonLink>
+        }
+      />
+      {items.length === 0 ? (
+        <p className="text-sm text-muted">Nothing waiting on you. Offers arrive when brands launch campaigns that match your audience.</p>
+      ) : (
+        <ul className="-my-2 divide-y divide-line">
+          {items.slice(0, 5).map((b) => (
+            <li key={b.id}>
+              <Link to={`/app/offers/${b.id}`} className="flex flex-wrap items-center justify-between gap-3 py-2.5 hover:bg-cream">
+                <span className="min-w-0">
+                  <span className="block font-semibold">{b.campaign.title}</span>
+                  <span className="text-sm text-muted">
+                    {b.campaign.business_name} · {b.wave.name} · {b.status === "offered" ? "new offer" : b.next_step}
+                  </span>
+                </span>
+                <span className="font-bold text-forest">{formatINR(b.max_earnings_paise)}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
   );
 }
 

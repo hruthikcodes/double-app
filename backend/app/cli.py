@@ -12,6 +12,7 @@ import os
 import secrets
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from app.core.db import session_factory
 from app.models.enums import Role
@@ -57,6 +58,9 @@ def _cmd_create_admin(args: argparse.Namespace) -> int:
     return 0
 
 
+if TYPE_CHECKING:
+    from app.services.demo import DemoResult
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_LOGINS_FILE = Path.home() / "double-demo-logins.txt"
 
@@ -65,24 +69,14 @@ def _write_private(path: Path, text: str) -> None:
     """Create or replace `path` as owner-only (0600), never briefly world-readable."""
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as fh:
-        os.fchmod(fh.fileno(), 0o600)
+        if hasattr(os, "fchmod"):  # POSIX; Windows has no owner/group/other mode bits
+            os.fchmod(fh.fileno(), 0o600)
         fh.write(text)
 
 
-def _cmd_demo(args: argparse.Namespace) -> int:
-    from app.services.demo import seed_demo
-
-    target = Path(args.logins_file).expanduser().resolve()
-    if target == REPO_ROOT or REPO_ROOT in target.parents:
-        print("Save the demo logins outside the repository.", file=sys.stderr)
-        return 1
-    with session_factory()() as db:
-        result = seed_demo(db, with_activity=args.with_activity)
-    if not result.created:
-        print(f"Demo data already exists. Its logins were saved when it was created ({target}).")
-        return 0
+def _save_logins(target: Path, result: "DemoResult", title: str) -> None:
     width = max(len(login.email) for login in result.logins)
-    lines = ["Double demo logins (shown once; keep this file private)", ""]
+    lines = [f"{title} (shown once; keep this file private)", ""]
     lines += [
         f"{lg.email.ljust(width)}  {lg.password}  {lg.role:<15} {lg.who}" for lg in result.logins
     ]
@@ -92,6 +86,29 @@ def _cmd_demo(args: argparse.Namespace) -> int:
     _write_private(target, text)
     print(text)
     print(f"Saved to {target} (chmod 600).")
+
+
+def _cmd_demo(args: argparse.Namespace) -> int:
+    from app.services.demo import seed_demo
+    from app.services.demo_launch import seed_launch_demo
+
+    target = Path(args.logins_file).expanduser().resolve()
+    if target == REPO_ROOT or REPO_ROOT in target.parents:
+        print("Save the demo logins outside the repository.", file=sys.stderr)
+        return 1
+    with session_factory()() as db:
+        result = seed_demo(db, with_activity=args.with_activity)
+        launch = seed_launch_demo(db, with_activity=args.with_activity) if args.launch else None
+    if launch is not None:
+        launch_target = target.with_name(f"{target.stem}-launch{target.suffix}")
+        if launch.created:
+            _save_logins(launch_target, launch, "Double Launch Campaigns demo logins")
+        else:
+            print(f"Launch demo already exists. Its logins were saved to {launch_target}.")
+    if not result.created:
+        print(f"Demo data already exists. Its logins were saved when it was created ({target}).")
+        return 0
+    _save_logins(target, result, "Double demo logins")
     return 0
 
 
@@ -122,6 +139,14 @@ def main(argv: list[str] | None = None) -> int:
         "--with-activity",
         action="store_true",
         help="Also add a live campaign with deals, codes, bills and a payment",
+    )
+    demo.add_argument(
+        "--launch",
+        action="store_true",
+        help=(
+            "Also add a film studio and 8 Telugu pages for Launch Campaigns "
+            "(with --with-activity: a running movie campaign)"
+        ),
     )
     demo.add_argument(
         "--logins-file",

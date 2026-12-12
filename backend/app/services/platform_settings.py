@@ -50,6 +50,21 @@ SPECS: dict[str, SettingSpec] = {
     "default_code_expiry_hours": SettingSpec(
         72, 1, 720, "Default code expiry (hours)", "How long a customer's code stays valid."
     ),
+    "launch_fee_bps": SettingSpec(
+        2000,
+        0,
+        5000,
+        "Launch Campaign fee",
+        "Double's share of what the brand pays (creators + fee); 20% to start. Charged on work "
+        "actually delivered. Copied onto new launch campaigns.",
+    ),
+    "launch_offer_expiry_hours": SettingSpec(
+        24,
+        1,
+        168,
+        "Launch offer expiry (hours)",
+        "How long a page has to accept an offer before it goes to the next best page.",
+    ),
     "invoice_tax_bps": SettingSpec(
         0,
         0,

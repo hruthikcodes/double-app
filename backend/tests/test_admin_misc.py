@@ -82,6 +82,7 @@ def test_public_influencer_profile(db: Session, make_user: MakeUser, client_for:
         "verified_bills": 1,
         "areas_reached": ["Chandanagar"],
         "businesses_worked_with": 1,
+        "launch_posts_delivered": 0,
     }
     assert "paise" not in r.text and "commission" not in r.text  # no earnings in public
 

@@ -7,6 +7,7 @@ import { useMe } from "@/features/auth/api";
 import { useCreateProfile, useMyProfile, useSetAudience } from "@/features/influencer/api";
 import { AudienceEditor } from "@/features/influencer/AudienceEditor";
 import { InsightsUploader } from "@/features/influencer/InsightsUploader";
+import { OwnershipCard } from "@/features/influencer/OwnershipCard";
 import { ProfileForm } from "@/features/influencer/ProfileForm";
 import { errorMessage } from "@/lib/api";
 import type { InfluencerProfile } from "@/lib/types";
@@ -36,9 +37,10 @@ export default function InfluencerOnboardingPage() {
       <Steps steps={["Profile", "Audience", "Insights", "Done"]} current={step} />
       {step === 0 && (
         <Card>
-          <h1 className="text-2xl font-extrabold tracking-tight">Create your creator profile</h1>
+          <h1 className="text-2xl font-extrabold tracking-tight">Create your creator or page profile</h1>
           <p className="mb-5 mt-1 text-muted">
-            Even a small local following can earn commission. Businesses see your verified sales record, not just follower counts.
+            Influencers and pages of every kind are welcome: meme, movie, city, college, auto, fashion and news pages too. Even a
+            small local following can earn, and meme pages can earn steadily without ever showing their face.
           </p>
           {create.isError && (
             <div className="mb-4">
@@ -83,6 +85,9 @@ export default function InfluencerOnboardingPage() {
             The Double team will check your screenshot, usually within a day. You'll get a notification when you're verified and
             businesses can start sending you proposals.
           </p>
+          <div className="mt-6 text-left">
+            <OwnershipCard profile={p} />
+          </div>
           <div className="mt-6 flex justify-center">
             <ButtonLink to="/app/dashboard" size="lg">
               Go to your dashboard

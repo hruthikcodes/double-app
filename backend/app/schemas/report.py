@@ -100,6 +100,8 @@ class AdminOverview(BaseModel):
     flagged_redemptions: int
     new_leads: int
     draft_invoices: int
+    active_launch_campaigns: int = 0
+    launch_actions: int = 0
 
 
 class PublicRecord(BaseModel):
@@ -107,6 +109,7 @@ class PublicRecord(BaseModel):
     verified_bills: int
     areas_reached: list[str]
     businesses_worked_with: int
+    launch_posts_delivered: int = 0
 
 
 class PublicInfluencer(BaseModel):
@@ -114,6 +117,8 @@ class PublicInfluencer(BaseModel):
     display_name: str
     avatar_url: str | None
     platform: str
+    account_type: str
+    languages: list[str]
     profile_url: str | None
     niches: list[str]
     follower_count: int

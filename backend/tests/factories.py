@@ -1,5 +1,6 @@
 """Direct-to-database builders for tests (faster than going through the API)."""
 
+import uuid
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -263,3 +264,90 @@ def make_redemption(
     db.add(redemption)
     db.commit()
     return redemption
+
+
+# ---- Launch Campaigns ---------------------------------------------------------------------------
+
+
+def make_page(
+    db: Session,
+    user: User,
+    handle: str,
+    *,
+    account_type: str = "meme_page",
+    languages: tuple[str, ...] = ("telugu",),
+    content_rating: str = "general",
+    cities: dict[str, int] | None = None,
+    ages: dict[str, int] | None = None,
+    follower_count: int = 120_000,
+    median_reach: int | None = 40_000,
+    avg_shares: int | None = 600,
+    rate_post_paise: int | None = 300_000,
+    verified: bool = True,
+    ownership: bool = True,
+) -> InfluencerProfile:
+    """A creator page that can receive Launch Campaign offers (verified, ownership confirmed)."""
+    from app.models.enums import AccountType, ContentRating
+
+    profile = make_influencer(
+        db,
+        user,
+        handle,
+        niches=("comedy",),
+        follower_count=follower_count,
+        cities={"Hyderabad": 5000, "Warangal": 1000} if cities is None else cities,
+        localities={},
+        ages={"18-24": 5000, "25-34": 2500} if ages is None else ages,
+        verified=verified,
+    )
+    profile.account_type = AccountType(account_type)
+    profile.languages = list(languages)
+    profile.content_rating = ContentRating(content_rating)
+    profile.median_reach = median_reach
+    profile.avg_shares = avg_shares
+    profile.rate_post_paise = rate_post_paise
+    profile.ownership_code = "DOUBLE-" + uuid.uuid4().hex[:6].upper()
+    profile.ownership_verified_at = clock.now() if ownership else None
+    db.commit()
+    return profile
+
+
+def launch_payload(**overrides: Any) -> dict[str, Any]:
+    """JSON body for POST /launch/campaigns — the brief's meme-page demo by default:
+    10 meme pages × (₹3,500 + ₹500 bonus) = ₹40,000; 20% fee ₹10,000; cap ₹50,000."""
+    now = clock.now()
+    body: dict[str, Any] = {
+        "title": "Telugu film · Opening weekend",
+        "industry": "movie",
+        "objective": "traffic",
+        "brief": "The group chat that takes three days to pick a showtime.",
+        "deliverables": "One original meme and a 24-hour Story with your tracking link.",
+        "destination_url": "https://tickets.example.com/telugu-film",
+        "target_states": ["Telangana"],
+        "target_age_brackets": ["18-24", "25-34"],
+        "languages": ["telugu"],
+        "max_content_rating": "general",
+        "budget_paise": 5_000_000,
+        "bonus_metric": "link_clicks",
+        "bonus_threshold": 100,
+        "bonus_window_hours": 24,
+        "result_label": "valid ticket-link clicks",
+        "waves": [
+            {
+                "name": "Opening weekend",
+                "publish_from": (now + timedelta(days=2)).isoformat(),
+                "publish_until": (now + timedelta(days=3)).isoformat(),
+            }
+        ],
+        "lines": [
+            {
+                "wave": 0,
+                "account_type": "meme_page",
+                "pages_needed": 10,
+                "base_paise": 350_000,
+                "bonus_paise": 50_000,
+            }
+        ],
+    }
+    body.update(overrides)
+    return body

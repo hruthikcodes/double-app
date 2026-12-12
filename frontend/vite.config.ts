@@ -12,7 +12,11 @@ export default defineConfig({
   server: {
     host: "127.0.0.1",
     port: 5173,
-    proxy: { "/api": "http://127.0.0.1:8000" },
+    proxy: {
+      "/api": "http://127.0.0.1:8000",
+      // Launch Campaign tracking links: /r/<code> is counted by the API, then redirects.
+      "/r/": { target: "http://127.0.0.1:8000", rewrite: (path) => `/api/v1${path}` },
+    },
   },
   build: {
     sourcemap: false,

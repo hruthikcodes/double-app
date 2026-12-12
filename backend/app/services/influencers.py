@@ -1,5 +1,7 @@
-"""Influencer profiles, audience data, insights screenshots and admin verification."""
+"""Creator profiles (influencers and pages), audience data, insights screenshots, the bio-code
+ownership check and admin verification."""
 
+import secrets
 import uuid
 
 from sqlalchemy import func, or_, select
@@ -34,8 +36,22 @@ from app.schemas.influencer import (
     VerificationDecision,
 )
 from app.services import audit, notifications
+from app.services.codes import ALPHABET
 
 AGE_ORDER = ["13-17", "18-24", "25-34", "35-44", "45+"]
+OWNERSHIP_PREFIX = "DOUBLE-"
+OWNERSHIP_LENGTH = 6
+
+
+def new_ownership_code(db: Session) -> str:
+    """A code like DOUBLE-7KQ2MX that the creator adds to their bio to prove they run the page."""
+    while True:
+        code = OWNERSHIP_PREFIX + "".join(secrets.choice(ALPHABET) for _ in range(OWNERSHIP_LENGTH))
+        taken = db.scalar(
+            select(InfluencerProfile.id).where(InfluencerProfile.ownership_code == code)
+        )
+        if taken is None:
+            return code
 
 
 def audience_out(db: Session, profile: InfluencerProfile) -> AudienceOut:
@@ -87,6 +103,17 @@ def profile_out(db: Session, profile: InfluencerProfile) -> InfluencerProfileOut
         bio=profile.bio,
         avatar_url=profile.avatar_url,
         home_city=CityOut.model_validate(home_city) if home_city else None,
+        account_type=profile.account_type,
+        languages=list(profile.languages),
+        content_rating=profile.content_rating,
+        median_reach=profile.median_reach,
+        avg_shares=profile.avg_shares,
+        rate_post_paise=profile.rate_post_paise,
+        rate_story_paise=profile.rate_story_paise,
+        rate_reel_paise=profile.rate_reel_paise,
+        payout_upi=profile.payout_upi,
+        ownership_code=profile.ownership_code,
+        ownership_verified_at=profile.ownership_verified_at,
         verification_status=profile.verification_status,
         verification_note=profile.verification_note,
         has_insights=profile.insights_screenshot_path is not None,
@@ -127,7 +154,8 @@ def create_profile(db: Session, user: User, data: InfluencerProfileIn) -> Influe
     _check_city(db, data.home_city_id)
     values = data.model_dump()
     values["niches"] = [n.value for n in data.niches]
-    profile = InfluencerProfile(user_id=user.id, **values)
+    values["languages"] = list(dict.fromkeys(lang.value for lang in data.languages))
+    profile = InfluencerProfile(user_id=user.id, ownership_code=new_ownership_code(db), **values)
     db.add(profile)
     try:
         db.flush()
@@ -137,21 +165,106 @@ def create_profile(db: Session, user: User, data: InfluencerProfileIn) -> Influe
     return profile
 
 
+def _send_back_for_review(
+    db: Session, profile: InfluencerProfile, actor: User, note: str, reason: str
+) -> None:
+    profile.verification_status = VerificationStatus.pending
+    profile.verified_at = None
+    profile.verification_note = note
+    audit.record(
+        db,
+        actor_id=actor.id,
+        action="influencer.reverification_required",
+        entity_type="influencer_profile",
+        entity_id=profile.id,
+        data={"reason": reason},
+    )
+    notifications.notify_admins(
+        db,
+        "verification_requested",
+        f"@{profile.handle} changed their {reason.replace('_', ' ')}",
+        "Their profile is back in the verification queue.",
+        f"/admin/verification/{profile.id}",
+    )
+
+
 def update_profile(
-    db: Session, profile: InfluencerProfile, data: InfluencerProfileUpdate
+    db: Session, profile: InfluencerProfile, data: InfluencerProfileUpdate, actor: User
 ) -> InfluencerProfile:
     changes = data.model_dump(exclude_unset=True)
     if changes.get("handle") and not handle_available(db, changes["handle"], exclude=profile.id):
         raise conflict("That handle is already taken on Double.", code="handle_taken")
     if "home_city_id" in changes:
         _check_city(db, changes["home_city_id"])
-    required = {"display_name", "handle", "platform", "niches", "follower_count"}
+    old_handle, old_type = profile.handle, profile.account_type
+    required = {
+        "display_name",
+        "handle",
+        "platform",
+        "niches",
+        "follower_count",
+        "account_type",
+        "languages",
+        "content_rating",
+    }
     for field, value in changes.items():
         if value is None and field in required:
             continue
-        if field == "niches":
-            value = [n.value if hasattr(n, "value") else n for n in value]
+        if field in ("niches", "languages"):
+            value = list(dict.fromkeys(v.value if hasattr(v, "value") else v for v in value))
         setattr(profile, field, value)
+    if profile.handle != old_handle and profile.ownership_verified_at is not None:
+        # The bio code was checked on the old handle; check it again on the new one.
+        profile.ownership_verified_at = None
+        audit.record(
+            db,
+            actor_id=actor.id,
+            action="influencer.ownership_reset",
+            entity_type="influencer_profile",
+            entity_id=profile.id,
+            data={"old_handle": old_handle, "new_handle": profile.handle},
+        )
+    if (
+        profile.account_type != old_type
+        and profile.verification_status == VerificationStatus.verified
+    ):
+        # Account type decides which Launch Campaign offers a page gets, so the team re-checks it.
+        _send_back_for_review(
+            db,
+            profile,
+            actor,
+            "Account type changed; waiting for the Double team to re-check.",
+            "account_type",
+        )
+    return profile
+
+
+def decide_ownership(
+    db: Session, profile: InfluencerProfile, verified: bool, actor: User, ip: str | None
+) -> InfluencerProfile:
+    """An admin found (or didn't find) the creator's DOUBLE-XXXXXX code in their bio."""
+    if profile.ownership_code is None:
+        profile.ownership_code = new_ownership_code(db)
+    was = profile.ownership_verified_at is not None
+    profile.ownership_verified_at = clock.now() if verified else None
+    audit.record(
+        db,
+        actor_id=actor.id,
+        action="influencer.ownership_verified" if verified else "influencer.ownership_cleared",
+        entity_type="influencer_profile",
+        entity_id=profile.id,
+        data={"was_verified": was, "handle": profile.handle, "code": profile.ownership_code},
+        ip=ip,
+    )
+    if verified and not was:
+        notifications.notify(
+            db,
+            profile.user_id,
+            "ownership_verified",
+            f"We confirmed you run @{profile.handle}",
+            "You can remove the code from your bio now.",
+            "/app/profile",
+        )
     return profile
 
 
@@ -199,24 +312,12 @@ def set_audience(
     changed = before != _audience_signature(profile)
     if changed and profile.verification_status == VerificationStatus.verified:
         # Audience data drives matching, so a verified profile is checked again after edits.
-        profile.verification_status = VerificationStatus.pending
-        profile.verified_at = None
-        profile.verification_note = (
-            "Audience data changed; waiting for the Double team to re-check."
-        )
-        audit.record(
+        _send_back_for_review(
             db,
-            actor_id=actor.id,
-            action="influencer.reverification_required",
-            entity_type="influencer_profile",
-            entity_id=profile.id,
-        )
-        notifications.notify_admins(
-            db,
-            "verification_requested",
-            f"@{profile.handle} changed their audience data",
-            "Their profile is back in the verification queue.",
-            f"/admin/verification/{profile.id}",
+            profile,
+            actor,
+            "Audience data changed; waiting for the Double team to re-check.",
+            "audience_data",
         )
     return profile
 
@@ -332,6 +433,8 @@ def admin_list(
             display_name=p.display_name,
             handle=p.handle,
             platform=p.platform,
+            account_type=p.account_type,
+            ownership_verified=p.ownership_verified_at is not None,
             follower_count=p.follower_count,
             niches=list(p.niches),
             verification_status=p.verification_status,

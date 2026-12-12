@@ -1,6 +1,6 @@
 import { Link } from "react-router";
 
-import { FlagIcon, InboxIcon, MegaphoneIcon, ReceiptIcon, SettingsIcon, ShieldIcon, StoreIcon, ListIcon } from "@/components/icons";
+import { FlagIcon, InboxIcon, MegaphoneIcon, QueueIcon, ReceiptIcon, SettingsIcon, ShieldIcon, StoreIcon, ListIcon } from "@/components/icons";
 import { Button, Card, CardHeader, PageHeader, QueryState, Stat, useToast } from "@/components/ui";
 import { useAdminOverview } from "@/features/reports/api";
 import { useRunVerification } from "@/features/redeem/api";
@@ -46,6 +46,13 @@ export default function AdminOverviewPage() {
               </dl>
             </Card>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <Tile
+                to="/admin/launch-queue"
+                icon={<QueueIcon size={28} />}
+                title="Launch queue"
+                text={`${count(o.launch_actions, "thing", "things")} to do · ${count(o.active_launch_campaigns, "campaign", "campaigns")} live`}
+                urgent={o.launch_actions > 0}
+              />
               <Tile
                 to="/admin/verification"
                 icon={<ShieldIcon size={28} />}

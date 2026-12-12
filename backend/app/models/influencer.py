@@ -1,18 +1,43 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, ForeignKey, String, Text, UniqueConstraint, text
+from sqlalchemy import BigInteger, CheckConstraint, ForeignKey, String, Text, UniqueConstraint, text
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, IdMixin, TimestampMixin, str_enum
-from app.models.enums import AgeBracket, Platform, VerificationStatus
+from app.models.enums import (
+    AccountType,
+    AgeBracket,
+    ContentRating,
+    Platform,
+    VerificationStatus,
+)
 
 SHARE_CHECK = "share_bps >= 0 AND share_bps <= 10000"
 
 
 class InfluencerProfile(IdMixin, TimestampMixin, Base):
+    """A creator account: a personal influencer or a page (meme, movie, city, college…).
+
+    Rates and reach are self-reported; matching prefers reach confirmed on past Launch Campaign
+    bookings once there is enough of it.
+    """
+
     __tablename__ = "influencer_profiles"
+    __table_args__ = (
+        CheckConstraint(
+            "(median_reach IS NULL OR median_reach >= 0)"
+            " AND (avg_shares IS NULL OR avg_shares >= 0)",
+            name="stats_nonneg",
+        ),
+        CheckConstraint(
+            "(rate_post_paise IS NULL OR rate_post_paise >= 0)"
+            " AND (rate_story_paise IS NULL OR rate_story_paise >= 0)"
+            " AND (rate_reel_paise IS NULL OR rate_reel_paise >= 0)",
+            name="rates_nonneg",
+        ),
+    )
 
     user_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), unique=True
@@ -20,6 +45,29 @@ class InfluencerProfile(IdMixin, TimestampMixin, Base):
     display_name: Mapped[str] = mapped_column(String(80))
     handle: Mapped[str] = mapped_column(String(40), unique=True)
     platform: Mapped[Platform] = mapped_column(str_enum(Platform, "platform"))
+    account_type: Mapped[AccountType] = mapped_column(
+        str_enum(AccountType, "account_type"),
+        default=AccountType.influencer,
+        server_default=AccountType.influencer.value,
+        index=True,
+    )
+    languages: Mapped[list[str]] = mapped_column(
+        ARRAY(String(16)), default=list, server_default=text("'{}'")
+    )
+    content_rating: Mapped[ContentRating] = mapped_column(
+        str_enum(ContentRating, "content_rating"),
+        default=ContentRating.general,
+        server_default=ContentRating.general.value,
+    )
+    median_reach: Mapped[int | None]  # median reach of recent posts (self-reported)
+    avg_shares: Mapped[int | None]  # average shares per post (self-reported)
+    rate_post_paise: Mapped[int | None] = mapped_column(BigInteger)  # usual price: feed post/meme
+    rate_story_paise: Mapped[int | None] = mapped_column(BigInteger)
+    rate_reel_paise: Mapped[int | None] = mapped_column(BigInteger)
+    payout_upi: Mapped[str | None] = mapped_column(String(100))  # shown to admins only
+    # Ownership check: the creator puts this code in their bio; an admin confirms it's there.
+    ownership_code: Mapped[str | None] = mapped_column(String(16), unique=True)
+    ownership_verified_at: Mapped[datetime | None]
     profile_url: Mapped[str | None] = mapped_column(String(500))
     niches: Mapped[list[str]] = mapped_column(
         ARRAY(String(20)), default=list, server_default=text("'{}'")
