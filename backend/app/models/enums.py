@@ -179,3 +179,91 @@ class LeadStatus(StrEnum):
     new = "new"
     contacted = "contacted"
     closed = "closed"
+
+
+# ---- Launch Campaigns ---------------------------------------------------------------------------
+
+
+class LaunchIndustry(StrEnum):
+    movie = "movie"
+    automobile = "automobile"
+    cosmetics = "cosmetics"
+    restaurant = "restaurant"
+    fashion = "fashion"
+    event = "event"
+    app = "app"
+    other = "other"
+
+
+class LaunchObjective(StrEnum):
+    awareness = "awareness"
+    traffic = "traffic"  # clicks to a link (e.g. ticket booking)
+    conversions = "conversions"  # confirmed sales, test drives, installs…
+
+
+class BonusMetric(StrEnum):
+    none = "none"
+    link_clicks = "link_clicks"  # valid clicks on the page's tracking link, counted by Double
+    conversions = "conversions"  # results the brand confirms (purchases, test drives, installs)
+
+
+class LaunchStatus(StrEnum):
+    draft = "draft"
+    active = "active"
+    completed = "completed"
+    cancelled = "cancelled"
+
+
+class BookingStatus(StrEnum):
+    """One page's part in one wave: offer → accept → draft → approval → post → verified."""
+
+    offered = "offered"
+    declined = "declined"
+    expired = "expired"
+    withdrawn = "withdrawn"
+    accepted = "accepted"
+    submitted = "submitted"  # draft waiting for the brand
+    changes_requested = "changes_requested"
+    approved = "approved"
+    published = "published"  # page sent the post link; Double checks it
+    verified = "verified"  # delivery verified: base fee payable within 48 hours
+    completed = "completed"  # bonus decided too
+    cancelled = "cancelled"
+
+
+BOOKING_OPEN_OFFER = frozenset({BookingStatus.offered})
+BOOKING_IN_PROGRESS = frozenset(
+    {
+        BookingStatus.accepted,
+        BookingStatus.submitted,
+        BookingStatus.changes_requested,
+        BookingStatus.approved,
+        BookingStatus.published,
+    }
+)
+BOOKING_DELIVERED = frozenset({BookingStatus.verified, BookingStatus.completed})
+BOOKING_COMMITTED = BOOKING_IN_PROGRESS | BOOKING_DELIVERED  # page said yes and hasn't dropped out
+BOOKING_LIVE = BOOKING_OPEN_OFFER | BOOKING_COMMITTED  # holds a slot on its line
+
+
+class SubmissionStatus(StrEnum):
+    pending = "pending"
+    approved = "approved"
+    changes_requested = "changes_requested"
+
+
+class BonusStatus(StrEnum):
+    pending = "pending"  # results still coming in
+    earned = "earned"
+    missed = "missed"
+    held = "held"  # suspicious engagement: waiting for the Double team
+
+
+class PayoutKind(StrEnum):
+    base = "base"
+    bonus = "bonus"
+
+
+class LedgerKind(StrEnum):
+    funding = "funding"  # money the brand paid Double for the campaign
+    refund = "refund"  # unspent budget Double returned

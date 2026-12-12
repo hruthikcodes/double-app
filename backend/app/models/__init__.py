@@ -12,6 +12,17 @@ from app.models.influencer import (
     AudienceLocalityShare,
     InfluencerProfile,
 )
+from app.models.launch import (
+    LaunchBooking,
+    LaunchCampaign,
+    LaunchClick,
+    LaunchLedgerEntry,
+    LaunchLine,
+    LaunchPayout,
+    LaunchSubmission,
+    LaunchWave,
+    PageGroup,
+)
 from app.models.misc import AuditLog, Lead, Notification, PlatformSetting
 from app.models.user import PasswordResetToken, RefreshToken, User
 
@@ -32,10 +43,19 @@ __all__ = [
     "InfluencerProfile",
     "Invoice",
     "InvoiceCounter",
+    "LaunchBooking",
+    "LaunchCampaign",
+    "LaunchClick",
+    "LaunchLedgerEntry",
+    "LaunchLine",
+    "LaunchPayout",
+    "LaunchSubmission",
+    "LaunchWave",
     "Lead",
     "Locality",
     "Notification",
     "OfferCode",
+    "PageGroup",
     "PasswordResetToken",
     "PlatformSetting",
     "Redemption",
