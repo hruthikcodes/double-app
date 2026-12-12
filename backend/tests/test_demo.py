@@ -1,3 +1,4 @@
+import os
 import stat
 from pathlib import Path
 
@@ -79,7 +80,8 @@ def test_cli_saves_logins_privately(
 ) -> None:
     target = tmp_path / "logins.txt"
     assert cli.main(["demo", "--logins-file", str(target)]) == 0
-    assert stat.S_IMODE(target.stat().st_mode) == 0o600
+    if os.name == "posix":  # Windows has no POSIX permission bits
+        assert stat.S_IMODE(target.stat().st_mode) == 0o600
     assert "owner@cafemocha.example.com" in target.read_text()
     assert "Saved to" in capsys.readouterr().out
     # Inside the repository is refused.

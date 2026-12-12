@@ -65,7 +65,8 @@ def _write_private(path: Path, text: str) -> None:
     """Create or replace `path` as owner-only (0600), never briefly world-readable."""
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as fh:
-        os.fchmod(fh.fileno(), 0o600)
+        if hasattr(os, "fchmod"):  # POSIX; Windows has no owner/group/other mode bits
+            os.fchmod(fh.fileno(), 0o600)
         fh.write(text)
 
 
