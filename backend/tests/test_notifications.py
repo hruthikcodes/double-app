@@ -1,5 +1,8 @@
+from datetime import timedelta
+
 from sqlalchemy.orm import Session
 
+from app.core import clock
 from app.models.enums import Role
 from app.services import notifications
 from tests.conftest import ClientFor, MakeUser
@@ -11,6 +14,7 @@ def test_notifications_list_and_read(
     me, other = make_user(Role.influencer), make_user(Role.influencer)
     for i in range(3):
         notifications.notify(db, me.id, "test", f"Hello {i}")
+        clock.advance(timedelta(seconds=1))  # distinct timestamps on coarse (Windows) clocks
     foreign = notifications.notify(db, other.id, "test", "Not yours")
     db.commit()
 

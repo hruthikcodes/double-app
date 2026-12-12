@@ -719,3 +719,27 @@ class LaunchQueue(BaseModel):
     payouts_due: list[QueueItem]
     disputes: list[QueueItem]
     funding: list[FundingItem]
+
+
+class LaunchEarningsRow(BaseModel):
+    booking_id: uuid.UUID
+    campaign_title: str
+    business_name: str
+    wave_name: str
+    status: BookingStatus
+    base_paise: int
+    bonus_paise: int
+    bonus_status: BonusStatus | None
+    earned_paise: int
+    paid_paise: int
+    upcoming_paise: int  # still to be earned if the page delivers (and earns the bonus)
+    due_at: datetime | None
+
+
+class LaunchEarnings(BaseModel):
+    earned_paise: int
+    paid_paise: int
+    owed_paise: int
+    upcoming_paise: int
+    delivered_posts: int
+    rows: list[LaunchEarningsRow]

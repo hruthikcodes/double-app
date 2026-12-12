@@ -37,10 +37,12 @@ from app.schemas.launch import (
     LaunchCampaignListItem,
     LaunchCampaignOut,
     LaunchCampaignUpdate,
+    LaunchEarnings,
     LaunchIn,
     LaunchMatchOut,
     LaunchPayoutIn,
     LaunchPayoutOut,
+    LaunchReport,
     LaunchTemplatesOut,
     LedgerIn,
     LedgerOut,
@@ -55,7 +57,14 @@ from app.schemas.launch import (
     ResolveIn,
     ReviewIn,
 )
-from app.services import access, audit, launch_matching, launch_planning, platform_settings
+from app.services import (
+    access,
+    audit,
+    launch_matching,
+    launch_planning,
+    launch_reports,
+    platform_settings,
+)
 from app.services import launch_bookings as bookings
 from app.services import launch_campaigns as svc
 
@@ -256,6 +265,12 @@ def campaign_bookings(
     return bookings.bookings_out(db, rows, user)
 
 
+@router.get("/campaigns/{campaign_id}/report", response_model=LaunchReport)
+def campaign_report(campaign_id: uuid.UUID, user: OwnerOrAdmin, db: DbSession) -> LaunchReport:
+    """Published and pending posts, views, clicks, conversions, cost per result, best pages."""
+    return launch_reports.campaign_report(db, access.launch_campaign_for(db, user, campaign_id))
+
+
 @router.get("/campaigns/{campaign_id}/ledger", response_model=list[LedgerOut])
 def campaign_ledger(campaign_id: uuid.UUID, user: OwnerOrAdmin, db: DbSession) -> list[LedgerOut]:
     return svc.ledger_out(db, access.launch_campaign_for(db, user, campaign_id))
@@ -391,6 +406,12 @@ def my_bookings(
         page=params.page,
         page_size=params.page_size,
     )
+
+
+@router.get("/earnings", response_model=LaunchEarnings)
+def my_earnings(user: InfluencerUser, db: DbSession) -> LaunchEarnings:
+    """A page's Launch Campaign earnings: earned, paid, still owed and upcoming."""
+    return launch_reports.page_earnings(db, access.my_influencer_profile(db, user).id)
 
 
 @router.get("/bookings/{booking_id}", response_model=BookingDetail)

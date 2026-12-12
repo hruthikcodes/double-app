@@ -45,9 +45,10 @@ from app.schemas.influencer import (
     OwnershipDecision,
     VerificationDecision,
 )
+from app.schemas.launch import LaunchQueue
 from app.schemas.redemption import RedemptionOut, ReviewIn, VerifyResult
 from app.schemas.report import AdminOverview
-from app.services import audit, platform_settings, reports
+from app.services import audit, launch_reports, platform_settings, reports
 from app.services import businesses as business_svc
 from app.services import influencers as influencer_svc
 from app.services import invoices as invoice_svc
@@ -228,6 +229,13 @@ def run_verify_job(request: Request, admin: AdminUser, db: DbSession) -> VerifyR
     )
     db.commit()
     return result
+
+
+@router.get("/launch/queue", response_model=LaunchQueue)
+def launch_queue(_: AdminUser, db: DbSession) -> LaunchQueue:
+    """Launch Campaign work for the Double team: posts to verify, insights, held bonuses,
+    payouts due (48-hour promise), disputes and campaign money."""
+    return launch_reports.admin_queue(db)
 
 
 @router.get("/overview", response_model=AdminOverview)

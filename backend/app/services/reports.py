@@ -19,6 +19,7 @@ from app.models import (
     InfluencerPayout,
     InfluencerProfile,
     Invoice,
+    LaunchCampaign,
     Lead,
     Locality,
     OfferCode,
@@ -29,6 +30,7 @@ from app.models.enums import (
     CampaignStatus,
     DealStatus,
     InvoiceStatus,
+    LaunchStatus,
     LeadStatus,
     RedemptionStatus,
     VerificationStatus,
@@ -47,6 +49,8 @@ from app.schemas.report import (
     PublicRecord,
 )
 from app.services.deals import offer_url
+from app.services.launch_bookings import public_record as launch_public_record
+from app.services.launch_reports import queue_size as launch_queue_size
 
 V = RedemptionStatus.verified
 LIVE = (RedemptionStatus.pending, RedemptionStatus.flagged, RedemptionStatus.verified)
@@ -410,6 +414,12 @@ def admin_overview(db: Session) -> AdminOverview:
         draft_invoices=count(
             select(func.count()).select_from(Invoice).where(Invoice.status == InvoiceStatus.draft)
         ),
+        active_launch_campaigns=count(
+            select(func.count())
+            .select_from(LaunchCampaign)
+            .where(LaunchCampaign.status == LaunchStatus.active)
+        ),
+        launch_actions=launch_queue_size(db),
     )
 
 
@@ -464,5 +474,6 @@ def public_profile(db: Session, profile: InfluencerProfile) -> PublicInfluencer:
             verified_bills=bills or 0,
             areas_reached=list(areas),
             businesses_worked_with=len({bid for _, bid, _, _ in worked}),
+            launch_posts_delivered=launch_public_record(db, profile.id),
         ),
     )
