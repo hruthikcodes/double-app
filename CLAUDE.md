@@ -25,6 +25,12 @@ offer codes, and tracks every verified sale. Full scope: `docs/BRIEF.md`. Progre
 - Ship a change: commit, then `deploy/scripts/deploy.sh` (pulls, migrates, restarts, builds, checks
   health). Production admin tasks: `double-manage <cli command>` (runs as `double` with the prod env).
 
+## Local development on Windows
+The checkout also runs on Windows (PowerShell or Git Bash). Keep heavy folders out of OneDrive:
+`UV_PROJECT_ENVIRONMENT` can point uv's virtualenv elsewhere, and a local Postgres cluster can run on
+its own port. Windows clocks tick about once a millisecond, so tests that need ordered timestamps
+move the test clock between rows.
+
 ## Layout
 ```
 backend/   FastAPI app (app/api, core, models, schemas, services, jobs), alembic/, tests/
@@ -72,6 +78,10 @@ so tests must not rely on `backend/.env`), frontend typecheck + lint + build, an
 - Lists are paginated: `?page=&page_size=` → `{items, total, page, page_size}`.
 - Every state change on deals, redemptions, payouts, invoices, verification and settings writes an
   `audit_log` row via `app/services/audit.py`.
+- **Launch Campaigns** (`docs/LAUNCH_CAMPAIGNS.md`): all fee maths lives in
+  `app/services/launch_fees.py` and is mirrored exactly in `frontend/src/lib/launchFees.ts`; change
+  both together. Booking state changes go through `app/services/launch_bookings.py` (audit rows
+  there are the booking timeline). Matching weights: `app/core/launch_matching_config.py`.
 - Python: typed, ruff-clean, small modules; services hold business logic, routes stay thin.
 - Frontend: TanStack Query for server state, React Hook Form + Zod for forms, `formatINR` /
   `formatDateTime` from `src/lib/format.ts`, brand tokens from `src/styles/index.css` (`ink`,

@@ -4,6 +4,7 @@ import { Card, CardHeader, PageHeader, QueryState, StatusBadge, useToast } from 
 import { useMyProfile, useSetAudience, useUpdateProfile } from "@/features/influencer/api";
 import { AudienceEditor } from "@/features/influencer/AudienceEditor";
 import { InsightsUploader } from "@/features/influencer/InsightsUploader";
+import { OwnershipCard } from "@/features/influencer/OwnershipCard";
 import { ProfileForm } from "@/features/influencer/ProfileForm";
 import { VerificationBanner } from "@/features/influencer/VerificationBanner";
 import { errorMessage } from "@/lib/api";
@@ -21,8 +22,9 @@ export default function InfluencerProfilePage() {
         ) : (
           <>
             <PageHeader title="Your profile" description={`@${p.handle}`} action={<StatusBadge status={p.verification_status} />} />
-            <div className="mb-5">
+            <div className="mb-5 flex flex-col gap-5">
               <VerificationBanner profile={p} />
+              <OwnershipCard profile={p} />
             </div>
             <div className="grid gap-5 lg:grid-cols-2">
               <Card>

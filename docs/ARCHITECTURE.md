@@ -153,6 +153,38 @@ serialise the result. Services own transactions and write audit-log rows for sta
   refunded, flagged), recomputed fees and a confirmed payment, all dated in the past. It is for
   screenshots and QA, not production.
 
+## Launch Campaigns
+
+A brand, agency or production house books many pages through one campaign
+(`docs/LAUNCH_CAMPAIGNS.md` has the product side). Code: `models/launch.py`,
+`services/launch_*.py`, `api/routes/launch.py`, `api/routes/tracking.py`.
+
+- **Model.** `launch_campaigns` → `launch_waves` (posting windows) → `launch_lines` (page type ×
+  pages × base × bonus per wave) → `launch_bookings` (one page in one wave; unique per wave, so a
+  page is never asked twice for the same wave) → `launch_submissions` (drafts), `launch_clicks`
+  (tracking-link visits, hashed), `launch_payouts` (base and bonus, one each). Brand money is in
+  `launch_ledger` (funding, refunds); saved pages in `page_groups`.
+- **Money** (`services/launch_fees.py`, mirrored in `frontend/src/lib/launchFees.ts`): Double's fee
+  is `fee_bps` of what the brand pays, so `fee = creator × bps / (10000 − bps)`, half up. The plan's
+  cap is quoted; the brand owes only earned work (verified base + earned bonuses) plus the fee on
+  it. `fee_bps` and `offer_expiry_hours` are copied from settings at creation.
+- **Booking states** (`services/launch_bookings.py`): offered → accepted → submitted ⇄
+  changes_requested → approved → published → verified → completed; declined, expired and withdrawn
+  free the slot (decline/expiry refill it automatically); cancelled (admin, or campaign cancelled
+  before posting) frees it too. Every step notifies the other side and writes an audit row; the
+  booking's timeline is read back from the audit log.
+- **Who acts.** Pages accept, send drafts, post and send insights. The brand (or the admin running a
+  managed campaign) approves drafts, confirms conversions and plans. Only admins verify posts,
+  confirm insights, decide held bonuses, record payouts and ledger entries, cancel bookings and
+  resolve disputes. Access: `access.launch_campaign_for`, `access.booking_for`.
+- **Clicks** (`services/launch_tracking.py`): `/r/<code>` (Nginx/Vite forward to
+  `/api/v1/r/<code>`) records the visit and redirects with UTM tags. Valid = post live, not a bot,
+  first visit from that visitor in 24 h, not a burst from one IP. `click_flags` holds bonuses with
+  suspicious patterns.
+- **Jobs.** The hourly verification job also runs `expire_offers`, `settle_due_bonuses` and
+  `send_window_reminders`.
+- **Reports** (`services/launch_reports.py`): campaign dashboard, admin queue, page earnings.
+
 ## Auth and sessions
 
 - Passwords: argon2id (m=19 MiB, t=2, p=1 — OWASP baseline, sized for a 1 GB server). Unknown

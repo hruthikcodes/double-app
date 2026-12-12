@@ -45,7 +45,7 @@ const schema = z
     target_city_id: z.string().min(1, "Choose a city."),
     target_locality_ids: z.array(z.string()).max(20, "Pick up to 20 areas."),
     target_age_brackets: z.array(z.enum(["13-17", "18-24", "25-34", "35-44", "45+"])),
-    niches: z.array(z.enum(["food", "lifestyle", "fitness", "fashion", "tech", "family", "other"])),
+    niches: z.array(z.enum(NICHES.map((n) => n.value) as [Niche, ...Niche[]])),
     commission: z.string().refine((v) => {
       const bps = percentToBps(v);
       return bps != null && bps >= 1 && bps <= 5000;

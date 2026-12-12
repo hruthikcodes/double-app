@@ -1,0 +1,38 @@
+import { Alert, Badge, Card, CardHeader, CopyButton } from "@/components/ui";
+import { formatDate } from "@/lib/format";
+import type { InfluencerProfile } from "@/lib/types";
+
+/** The bio-code ownership check: proves the person on Double really runs the page. */
+export function OwnershipCard({ profile }: { profile: InfluencerProfile }) {
+  const confirmed = profile.ownership_verified_at != null;
+  return (
+    <Card>
+      <CardHeader
+        title="Prove you run this page"
+        description="Launch Campaign offers only go to pages whose owner is confirmed."
+        action={confirmed ? <Badge tone="green">Confirmed {formatDate(profile.ownership_verified_at)}</Badge> : <Badge tone="warn">Not checked yet</Badge>}
+      />
+      {confirmed ? (
+        <p className="text-sm text-muted">You can remove the code from your bio now. If you change your handle we'll check again.</p>
+      ) : (
+        <>
+          <ol className="mb-4 list-decimal space-y-1 pl-5 text-sm">
+            <li>
+              Add this code anywhere in your {profile.platform === "youtube" ? "channel description" : "Instagram bio"} for @{profile.handle}.
+            </li>
+            <li>The Double team checks it, usually within a day, and you get a notification.</li>
+            <li>Then remove it. It's only needed once.</li>
+          </ol>
+          {profile.ownership_code ? (
+            <div className="flex flex-wrap items-center gap-3">
+              <code className="rounded-xl bg-cream px-4 py-2 font-mono text-lg font-bold tracking-wider">{profile.ownership_code}</code>
+              <CopyButton text={profile.ownership_code} label="Copy code" />
+            </div>
+          ) : (
+            <Alert tone="info">Your code appears here once your profile is saved.</Alert>
+          )}
+        </>
+      )}
+    </Card>
+  );
+}

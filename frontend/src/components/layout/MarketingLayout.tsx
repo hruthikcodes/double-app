@@ -9,6 +9,7 @@ import { useMe } from "@/features/auth/api";
 
 const LINKS = [
   { to: "/how-it-works", label: "How it works" },
+  { to: "/launch", label: "Launch campaigns" },
   { to: "/pricing", label: "Pricing" },
   { to: "/contact", label: "Run it for me" },
 ];

@@ -1,13 +1,37 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 
 import { Button, ChipGroup, SelectField, TextAreaField, TextField } from "@/components/ui";
 import { useCities } from "@/features/geo/api";
-import { NICHES, PLATFORMS, type InfluencerProfile, type Niche, type Platform } from "@/lib/types";
+import { paiseToRupeesInput, rupeesToPaise } from "@/lib/format";
+import {
+  ACCOUNT_TYPES,
+  CONTENT_RATINGS,
+  LANGUAGES,
+  NICHES,
+  PLATFORMS,
+  type AccountType,
+  type ContentRating,
+  type InfluencerProfile,
+  type Language,
+  type Niche,
+  type Platform,
+} from "@/lib/types";
 
 import { checkHandle, type ProfileInput } from "./api";
+
+const wholeOrBlank = z
+  .string()
+  .trim()
+  .refine((v) => v === "" || /^\d[\d,]*$/.test(v), "Enter a whole number, e.g. 40000.");
+const rupeesOrBlank = z
+  .string()
+  .trim()
+  .refine((v) => v === "" || rupeesToPaise(v) != null, "Enter an amount in rupees, e.g. 3500.");
+const toNumber = (v: string) => (v.trim() === "" ? null : Number(v.replace(/,/g, "")));
+const toPaise = (v: string) => (v.trim() === "" ? null : rupeesToPaise(v));
 
 const schema = z.object({
   display_name: z.string().trim().min(1, "Enter the name your followers know you by.").max(80),
@@ -32,6 +56,18 @@ const schema = z.object({
     .refine((v) => /^\d[\d,]*$/.test(v), "Enter a whole number, e.g. 24000."),
   bio: z.string().trim().max(1000),
   home_city_id: z.string(),
+  account_type: z.enum(ACCOUNT_TYPES.map((a) => a.value) as [AccountType, ...AccountType[]]),
+  languages: z.array(z.string()).max(5, "Pick up to 5 languages."),
+  content_rating: z.enum(["family", "general", "mature"]),
+  median_reach: wholeOrBlank,
+  avg_shares: wholeOrBlank,
+  rate_post: rupeesOrBlank,
+  rate_story: rupeesOrBlank,
+  rate_reel: rupeesOrBlank,
+  payout_upi: z
+    .string()
+    .trim()
+    .refine((v) => v === "" || /^[a-z0-9][a-z0-9._-]{1,255}@[a-z][a-z0-9]{1,63}$/i.test(v), "Enter a UPI ID like name@okaxis."),
 });
 type FormIn = z.input<typeof schema>;
 type FormOut = z.output<typeof schema>;
@@ -60,8 +96,19 @@ export function ProfileForm({
       follower_count: initial ? String(initial.follower_count) : "",
       bio: initial?.bio ?? "",
       home_city_id: initial?.home_city?.id ?? "",
+      account_type: initial?.account_type ?? "influencer",
+      languages: initial?.languages ?? [],
+      content_rating: initial?.content_rating ?? "general",
+      median_reach: initial?.median_reach != null ? String(initial.median_reach) : "",
+      avg_shares: initial?.avg_shares != null ? String(initial.avg_shares) : "",
+      rate_post: paiseToRupeesInput(initial?.rate_post_paise),
+      rate_story: paiseToRupeesInput(initial?.rate_story_paise),
+      rate_reel: paiseToRupeesInput(initial?.rate_reel_paise),
+      payout_upi: initial?.payout_upi ?? "",
     },
   });
+  const accountType = useWatch({ control, name: "account_type" });
+  const promotes = ACCOUNT_TYPES.find((a) => a.value === accountType)?.promotes;
   const e = formState.errors;
 
   async function onHandleBlur(value: string) {
@@ -91,9 +138,30 @@ export function ProfileForm({
           follower_count: Number(v.follower_count.replace(/,/g, "")),
           bio: v.bio || null,
           home_city_id: v.home_city_id || null,
+          account_type: v.account_type,
+          languages: v.languages as Language[],
+          content_rating: v.content_rating as ContentRating,
+          median_reach: toNumber(v.median_reach),
+          avg_shares: toNumber(v.avg_shares),
+          rate_post_paise: toPaise(v.rate_post),
+          rate_story_paise: toPaise(v.rate_story),
+          rate_reel_paise: toPaise(v.rate_reel),
+          payout_upi: v.payout_upi.trim() ? v.payout_upi.trim().toLowerCase() : null,
         }),
       )}
     >
+      <SelectField
+        label="What kind of account is this?"
+        hint={promotes ? `Brands book ${ACCOUNT_TYPES.find((a) => a.value === accountType)?.label.toLowerCase()}s for: ${promotes.toLowerCase()}.` : undefined}
+        error={e.account_type?.message}
+        {...register("account_type")}
+      >
+        {ACCOUNT_TYPES.map((a) => (
+          <option key={a.value} value={a.value}>
+            {a.label}
+          </option>
+        ))}
+      </SelectField>
       <div className="grid gap-4 sm:grid-cols-2">
         <TextField label="Display name" error={e.display_name?.message} {...register("display_name")} />
         <TextField
@@ -146,6 +214,70 @@ export function ProfileForm({
         ))}
       </SelectField>
       <TextAreaField label="Short bio" optional error={e.bio?.message} {...register("bio")} />
+
+      <fieldset className="mt-2 flex flex-col gap-4 rounded-2xl bg-cream p-4">
+        <legend className="sr-only">Launch Campaigns</legend>
+        <div>
+          <p className="font-bold">For Launch Campaigns</p>
+          <p className="text-sm text-muted">
+            Brands booking many pages at once use these to pick and price pages. Reach and shares are checked against your post
+            insights after each campaign.
+          </p>
+        </div>
+        <Controller
+          control={control}
+          name="languages"
+          render={({ field, fieldState }) => (
+            <ChipGroup
+              legend="Languages you post in"
+              options={LANGUAGES}
+              value={field.value as Language[]}
+              onChange={field.onChange}
+              error={fieldState.error?.message}
+            />
+          )}
+        />
+        <SelectField label="Your humour and tone" error={e.content_rating?.message} {...register("content_rating")}>
+          {CONTENT_RATINGS.map((r) => (
+            <option key={r.value} value={r.value}>
+              {r.label}: {r.hint.toLowerCase()}
+            </option>
+          ))}
+        </SelectField>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <TextField
+            label="Median reach of recent posts"
+            optional
+            inputMode="numeric"
+            placeholder="40000"
+            hint="From Instagram insights: the middle of your last 10 posts."
+            error={e.median_reach?.message}
+            {...register("median_reach")}
+          />
+          <TextField
+            label="Average shares per post"
+            optional
+            inputMode="numeric"
+            placeholder="600"
+            error={e.avg_shares?.message}
+            {...register("avg_shares")}
+          />
+        </div>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <TextField label="Your rate: post or meme" optional prefix="₹" inputMode="decimal" placeholder="3000" error={e.rate_post?.message} {...register("rate_post")} />
+          <TextField label="Story" optional prefix="₹" inputMode="decimal" placeholder="1200" error={e.rate_story?.message} {...register("rate_story")} />
+          <TextField label="Reel" optional prefix="₹" inputMode="decimal" placeholder="5000" error={e.rate_reel?.message} {...register("rate_reel")} />
+        </div>
+        <TextField
+          label="UPI ID for payments"
+          optional
+          autoCapitalize="none"
+          placeholder="yourname@okaxis"
+          hint="Double pays your base fee within 48 hours of verifying your post. Only the Double team sees this."
+          error={e.payout_upi?.message}
+          {...register("payout_upi")}
+        />
+      </fieldset>
       <Button type="submit" loading={loading} className="self-start">
         {submitLabel}
       </Button>

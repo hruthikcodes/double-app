@@ -9,7 +9,7 @@ import { useLogout, useMe } from "@/features/auth/api";
 import { useUnreadCount } from "@/features/notifications/api";
 import { useDocumentTitle } from "@/lib/useDocumentTitle";
 
-import { NAV, SECONDARY_NAV, type NavItem } from "./nav";
+import { navFor, SECONDARY_NAV, type NavItem } from "./nav";
 
 /** "Meera Rao" → "MR"; words that don't start with a letter or digit ("·", "(demo)") are skipped. */
 function initials(name: string) {
@@ -77,7 +77,7 @@ export function AppShell() {
   const [menuOpen, setMenuOpen] = useState(false);
   if (!me.data) return null;
   const { user } = me.data;
-  const items = NAV[user.role];
+  const items = navFor(me.data);
   const bottom = items.slice(0, 4);
 
   function doLogout() {

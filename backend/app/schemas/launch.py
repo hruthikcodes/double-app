@@ -695,7 +695,7 @@ class QueueItem(BaseModel):
     handle: str
     wave_name: str
     status: BookingStatus
-    due_at: datetime | None
+    due_at: datetime | None = None
     amount_paise: int | None = None
     kind: str | None = None
     note: str | None = None

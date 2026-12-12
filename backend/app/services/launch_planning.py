@@ -204,14 +204,15 @@ def recommend(db: Session, data: RecommendIn, fee_bps: int) -> RecommendationOut
         have = stock[t].count
         if needed > have:
             label = ACCOUNT_TYPE_LABELS[t].lower()
+            if have == 0:
+                found = f"No verified {label} match yet"
+            elif have == 1:
+                found = f"1 verified {label.removesuffix('s')} matches today"
+            else:
+                found = f"{have} verified {label} match today"
             notes.append(
-                (
-                    f"{have} verified {label} match today"
-                    if have
-                    else f"No verified {label} match yet"
-                )
-                + f"; a wave here needs {needed}. The Double team can onboard more before launch, "
-                "and you can send more offers as pages join."
+                f"{found}; a wave here needs {needed}. The Double team can onboard more before "
+                "launch, and you can send more offers as pages join."
             )
     from_rates = [ACCOUNT_TYPE_LABELS[t].lower() for t in types if stock[t].median_rate_paise]
     from_defaults = [

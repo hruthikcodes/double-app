@@ -312,7 +312,11 @@ def admin_queue(db: Session) -> LaunchQueue:
 
     return LaunchQueue(
         drafts_to_review=[
-            _item(b, note="Double reviews (managed)" if b.campaign.is_managed else "Brand reviews")
+            _item(
+                b,
+                due_at=b.updated_at,
+                note="Double reviews (managed)" if b.campaign.is_managed else "Brand reviews",
+            )
             for b in drafts
         ],
         posts_to_verify=[_item(b, due_at=b.published_at, note=b.post_url) for b in posts],

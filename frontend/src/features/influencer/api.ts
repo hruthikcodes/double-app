@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { meKey } from "@/features/auth/api";
 import { api, ApiError } from "@/lib/api";
-import type { AgeBracket, InfluencerProfile, Niche, Platform } from "@/lib/types";
+import type { AccountType, AgeBracket, ContentRating, InfluencerProfile, Language, Niche, Platform } from "@/lib/types";
 
 export const profileKey = ["influencer", "me"] as const;
 
@@ -30,6 +30,15 @@ export type ProfileInput = {
   bio?: string | null;
   avatar_url?: string | null;
   home_city_id?: string | null;
+  account_type: AccountType;
+  languages: Language[];
+  content_rating: ContentRating;
+  median_reach: number | null;
+  avg_shares: number | null;
+  rate_post_paise: number | null;
+  rate_story_paise: number | null;
+  rate_reel_paise: number | null;
+  payout_upi: string | null;
 };
 
 export type AudienceInput = {

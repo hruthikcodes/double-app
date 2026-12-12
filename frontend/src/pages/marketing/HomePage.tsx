@@ -48,6 +48,49 @@ export default function HomePage() {
         </Section>
       </div>
 
+      {/* Three ways to promote */}
+      <Section
+        id="products"
+        eyebrow="One platform"
+        title="Promote anything, from a neighbourhood café to a movie release"
+        intro="The same creator database, audience data, payments and reporting, three ways."
+      >
+        <div className="grid gap-5 md:grid-cols-3">
+          {[
+            {
+              title: "Local Promotions",
+              who: "Restaurants, cafés, gyms and salons",
+              text: "Influencers with followers nearby share a one-time code. You pay commission only on verified bills.",
+              to: "/how-it-works",
+              cta: "How it works",
+            },
+            {
+              title: "Creator Promotions",
+              who: "Brands booking specific creators",
+              text: "Hand-pick creators and send fixed offers: base fee plus a bonus for results, terms shown up front.",
+              to: "/launch",
+              cta: "See Launch Campaigns",
+            },
+            {
+              title: "Launch Campaigns",
+              who: "Movies, car launches, cosmetics, apps, PR agencies",
+              text: "Dozens of meme, movie, college and city pages promote your release at once. One brief, one payment.",
+              to: "/launch",
+              cta: "Plan a launch",
+            },
+          ].map((p) => (
+            <article key={p.title} className="flex flex-col rounded-[var(--radius-card)] bg-paper p-6 ring-1 ring-line">
+              <h3 className="text-xl font-extrabold">{p.title}</h3>
+              <p className="mt-1 text-sm font-semibold text-forest">{p.who}</p>
+              <p className="mt-3 flex-1 text-muted">{p.text}</p>
+              <ButtonLink to={p.to} variant="secondary" size="sm" className="mt-5 self-start">
+                {p.cta}
+              </ButtonLink>
+            </article>
+          ))}
+        </div>
+      </Section>
+
       {/* Who earns what */}
       <Section
         id="earnings"

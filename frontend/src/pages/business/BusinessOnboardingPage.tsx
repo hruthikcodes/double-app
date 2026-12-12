@@ -7,6 +7,7 @@ import { useAddBranch, useCreateBusiness, useMyBusiness } from "@/features/busin
 import { BranchForm } from "@/features/business/BranchForm";
 import { BusinessForm } from "@/features/business/BusinessForm";
 import { errorMessage } from "@/lib/api";
+import { isBrandCategory } from "@/lib/types";
 
 export default function BusinessOnboardingPage() {
   const me = useMe();
@@ -17,15 +18,19 @@ export default function BusinessOnboardingPage() {
 
   if (me.data?.user.role !== "business_owner") return <Navigate to="/app" replace />;
   if (business.isPending) return <PageSpinner />;
-  const step = !business.data ? 0 : business.data.branches.length === 0 ? 1 : 2;
+  // Brands and agencies run Launch Campaigns across many pages; they don't need a branch.
+  const brand = isBrandCategory(business.data?.category);
+  const step = !business.data ? 0 : business.data.branches.length === 0 && !brand ? 1 : 2;
 
   return (
     <FocusLayout>
-      <Steps steps={["Your business", "First branch", "Done"]} current={step} />
+      <Steps steps={brand ? ["Your brand", "Done"] : ["Your business", "First branch", "Done"]} current={brand && step === 2 ? 1 : step} />
       {step === 0 && (
         <Card>
           <h1 className="text-2xl font-extrabold tracking-tight">Tell us about your business</h1>
-          <p className="mb-5 mt-1 text-muted">This is what influencers and customers will see on offers.</p>
+          <p className="mb-5 mt-1 text-muted">
+            This is what creators and customers see on offers. Studios, agencies and brands: pick your type under “Brand or agency”.
+          </p>
           {create.isError && (
             <div className="mb-4">
               <Alert tone="error">{errorMessage(create.error)}</Alert>
@@ -52,14 +57,16 @@ export default function BusinessOnboardingPage() {
           <p className="mx-auto mb-4 inline-block rounded-full bg-lime px-3 py-1 text-sm font-bold">You're set up</p>
           <h1 className="text-2xl font-extrabold tracking-tight">{business.data.name} is ready on Double</h1>
           <p className="mx-auto mt-2 max-w-md text-muted">
-            Next, create a campaign: pick the areas and ages you want to reach, and we'll suggest influencers with followers there.
+            {brand
+              ? "Next, plan a launch campaign: pick an industry and a budget, and Double suggests the right mix of pages."
+              : "Next, create a campaign: pick the areas and ages you want to reach, and we'll suggest influencers with followers there."}
           </p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
-            <ButtonLink to="/app/dashboard" size="lg">
-              Go to your dashboard
+            <ButtonLink to={brand ? "/app/launch/new" : "/app/dashboard"} size="lg">
+              {brand ? "Plan a launch campaign" : "Go to your dashboard"}
             </ButtonLink>
-            <ButtonLink to="/app/business" variant="secondary" size="lg">
-              Add staff or branches
+            <ButtonLink to={brand ? "/app/dashboard" : "/app/business"} variant="secondary" size="lg">
+              {brand ? "Go to your dashboard" : "Add staff or branches"}
             </ButtonLink>
           </div>
         </Card>

@@ -1,11 +1,60 @@
 /** API types mirroring backend/app/schemas. Money is integer paise; percentages are basis points. */
 
 export type Role = "admin" | "business_owner" | "business_staff" | "influencer";
-export type BusinessCategory = "cafe" | "restaurant" | "bakery" | "salon" | "gym" | "retail" | "other";
+export type BusinessCategory =
+  | "cafe"
+  | "restaurant"
+  | "bakery"
+  | "salon"
+  | "gym"
+  | "retail"
+  | "film"
+  | "agency"
+  | "automobile"
+  | "beauty"
+  | "fashion"
+  | "events"
+  | "app"
+  | "other";
 export type BusinessStatus = "active" | "suspended";
 export type PricingPlan = "per_bill" | "subscription";
 export type Platform = "instagram" | "youtube" | "other";
-export type Niche = "food" | "lifestyle" | "fitness" | "fashion" | "tech" | "family" | "other";
+export type Niche =
+  | "food"
+  | "lifestyle"
+  | "fitness"
+  | "fashion"
+  | "tech"
+  | "family"
+  | "movies"
+  | "comedy"
+  | "auto"
+  | "beauty"
+  | "news"
+  | "education"
+  | "other";
+export type AccountType =
+  | "influencer"
+  | "meme_page"
+  | "movie_page"
+  | "city_page"
+  | "auto_page"
+  | "college_page"
+  | "fashion_page"
+  | "news_page";
+export type Language =
+  | "telugu"
+  | "hindi"
+  | "english"
+  | "tamil"
+  | "kannada"
+  | "malayalam"
+  | "marathi"
+  | "bengali"
+  | "gujarati"
+  | "punjabi"
+  | "urdu";
+export type ContentRating = "family" | "general" | "mature";
 export type VerificationStatus = "pending" | "verified" | "rejected";
 export type AgeBracket = "13-17" | "18-24" | "25-34" | "35-44" | "45+";
 
@@ -17,16 +66,62 @@ export const NICHES: { value: Niche; label: string }[] = [
   { value: "fashion", label: "Fashion" },
   { value: "tech", label: "Tech" },
   { value: "family", label: "Family" },
+  { value: "movies", label: "Movies" },
+  { value: "comedy", label: "Comedy" },
+  { value: "auto", label: "Cars & bikes" },
+  { value: "beauty", label: "Beauty" },
+  { value: "news", label: "News" },
+  { value: "education", label: "Campus life" },
   { value: "other", label: "Other" },
 ];
-export const CATEGORIES: { value: BusinessCategory; label: string }[] = [
-  { value: "cafe", label: "Café" },
-  { value: "restaurant", label: "Restaurant" },
-  { value: "bakery", label: "Bakery" },
-  { value: "salon", label: "Salon" },
-  { value: "gym", label: "Gym" },
-  { value: "retail", label: "Retail shop" },
-  { value: "other", label: "Other" },
+/** Local businesses use branches and one-time codes; brands and agencies run Launch Campaigns. */
+export const CATEGORIES: { value: BusinessCategory; label: string; group: "local" | "brand" }[] = [
+  { value: "cafe", label: "Café", group: "local" },
+  { value: "restaurant", label: "Restaurant", group: "local" },
+  { value: "bakery", label: "Bakery", group: "local" },
+  { value: "salon", label: "Salon", group: "local" },
+  { value: "gym", label: "Gym", group: "local" },
+  { value: "retail", label: "Retail shop", group: "local" },
+  { value: "film", label: "Film production or distribution", group: "brand" },
+  { value: "agency", label: "PR or marketing agency", group: "brand" },
+  { value: "automobile", label: "Automobile brand or dealer", group: "brand" },
+  { value: "beauty", label: "Cosmetics and beauty brand", group: "brand" },
+  { value: "fashion", label: "Fashion brand", group: "brand" },
+  { value: "events", label: "Events and ticketing", group: "brand" },
+  { value: "app", label: "Mobile app or startup", group: "brand" },
+  { value: "other", label: "Other", group: "local" },
+];
+export const BRAND_CATEGORIES: BusinessCategory[] = CATEGORIES.filter((c) => c.group === "brand").map((c) => c.value);
+export const isBrandCategory = (c: BusinessCategory | null | undefined): boolean => !!c && BRAND_CATEGORIES.includes(c);
+
+export const ACCOUNT_TYPES: { value: AccountType; label: string; promotes: string }[] = [
+  { value: "influencer", label: "Influencer", promotes: "Personal endorsements" },
+  { value: "meme_page", label: "Meme page", promotes: "Humorous product promotions" },
+  { value: "movie_page", label: "Movie or fan page", promotes: "Trailers and movie releases" },
+  { value: "city_page", label: "City page", promotes: "Local businesses and events" },
+  { value: "auto_page", label: "Automobile page", promotes: "New vehicle launches" },
+  { value: "college_page", label: "College page", promotes: "Youth-focused campaigns" },
+  { value: "fashion_page", label: "Fashion and beauty page", promotes: "Cosmetics and clothing" },
+  { value: "news_page", label: "News and entertainment page", promotes: "Sponsored announcements" },
+];
+export const accountTypeLabel = (t: AccountType): string => ACCOUNT_TYPES.find((a) => a.value === t)?.label ?? t;
+export const LANGUAGES: { value: Language; label: string }[] = [
+  { value: "telugu", label: "Telugu" },
+  { value: "hindi", label: "Hindi" },
+  { value: "english", label: "English" },
+  { value: "tamil", label: "Tamil" },
+  { value: "kannada", label: "Kannada" },
+  { value: "malayalam", label: "Malayalam" },
+  { value: "marathi", label: "Marathi" },
+  { value: "bengali", label: "Bengali" },
+  { value: "gujarati", label: "Gujarati" },
+  { value: "punjabi", label: "Punjabi" },
+  { value: "urdu", label: "Urdu" },
+];
+export const CONTENT_RATINGS: { value: ContentRating; label: string; hint: string }[] = [
+  { value: "family", label: "Family-friendly", hint: "Safe for all ages" },
+  { value: "general", label: "General", hint: "Everyday humour, mild language" },
+  { value: "mature", label: "Mature", hint: "Adult humour or strong language" },
 ];
 export const PLATFORMS: { value: Platform; label: string }[] = [
   { value: "instagram", label: "Instagram" },
@@ -54,6 +149,7 @@ export type Me = {
     id: string;
     handle: string;
     display_name: string;
+    account_type: AccountType;
     verification_status: VerificationStatus;
     submitted_at: string | null;
     has_audience: boolean;
@@ -116,6 +212,17 @@ export type InfluencerProfile = {
   bio: string | null;
   avatar_url: string | null;
   home_city: City | null;
+  account_type: AccountType;
+  languages: Language[];
+  content_rating: ContentRating;
+  median_reach: number | null;
+  avg_shares: number | null;
+  rate_post_paise: number | null;
+  rate_story_paise: number | null;
+  rate_reel_paise: number | null;
+  payout_upi: string | null;
+  ownership_code: string | null;
+  ownership_verified_at: string | null;
   verification_status: VerificationStatus;
   verification_note: string | null;
   has_insights: boolean;
@@ -131,6 +238,8 @@ export type AdminInfluencerListItem = {
   display_name: string;
   handle: string;
   platform: Platform;
+  account_type: AccountType;
+  ownership_verified: boolean;
   follower_count: number;
   niches: Niche[];
   verification_status: VerificationStatus;
@@ -452,6 +561,8 @@ export type AdminOverview = {
   flagged_redemptions: number;
   new_leads: number;
   draft_invoices: number;
+  active_launch_campaigns: number;
+  launch_actions: number;
 };
 
 export type PublicInfluencer = {
@@ -459,6 +570,8 @@ export type PublicInfluencer = {
   display_name: string;
   avatar_url: string | null;
   platform: Platform;
+  account_type: AccountType;
+  languages: Language[];
   profile_url: string | null;
   niches: Niche[];
   follower_count: number;
@@ -470,6 +583,7 @@ export type PublicInfluencer = {
     verified_bills: number;
     areas_reached: string[];
     businesses_worked_with: number;
+    launch_posts_delivered: number;
   };
 };
 
@@ -596,4 +710,421 @@ export type Lead = {
   status: LeadStatus;
   notes: string | null;
   created_at: string;
+};
+
+// ---- Launch Campaigns (backend/app/schemas/launch.py) ------------------------------------------
+
+export type LaunchIndustry = "movie" | "automobile" | "cosmetics" | "restaurant" | "fashion" | "event" | "app" | "other";
+export type LaunchObjective = "awareness" | "traffic" | "conversions";
+export type BonusMetric = "none" | "link_clicks" | "conversions";
+export type LaunchStatus = "draft" | "active" | "completed" | "cancelled";
+export type BookingStatus =
+  | "offered"
+  | "declined"
+  | "expired"
+  | "withdrawn"
+  | "accepted"
+  | "submitted"
+  | "changes_requested"
+  | "approved"
+  | "published"
+  | "verified"
+  | "completed"
+  | "cancelled";
+export type BonusStatus = "pending" | "earned" | "missed" | "held";
+export type PayoutKind = "base" | "bonus";
+export type LedgerKind = "funding" | "refund";
+export type SubmissionStatus = "pending" | "approved" | "changes_requested";
+export type Side = "page" | "brand" | "double";
+
+export type IndustryTemplate = {
+  industry: LaunchIndustry;
+  label: string;
+  creative_idea: string;
+  measurement: string;
+  result_label: string;
+  objective: LaunchObjective;
+  bonus_metric: BonusMetric;
+  bonus_threshold: number;
+  bonus_window_hours: number;
+  example_title: string;
+  example_brief: string;
+  deliverables: string;
+  guidelines: string[];
+  note: string | null;
+  mix: { account_type: AccountType; label: string; share_bps: number; base_paise: number; bonus_paise: number }[];
+};
+export type WaveTemplate = {
+  key: string;
+  label: string;
+  steps: { day_offset: number; name: string; brief: string; weight: number }[];
+};
+export type LaunchTemplates = {
+  fee_bps: number;
+  offer_expiry_hours: number;
+  disclosure_rule: string;
+  payment_terms: string;
+  industries: IndustryTemplate[];
+  wave_templates: WaveTemplate[];
+  account_types: { value: AccountType; label: string; promotes: string; default_base_paise: number }[];
+};
+
+export type Plan = {
+  pages: number;
+  base_paise: number;
+  bonus_paise: number;
+  creator_paise: number;
+  fee_paise: number;
+  total_paise: number;
+};
+export type Spend = {
+  committed_creator_paise: number;
+  earned_creator_paise: number;
+  earned_fee_paise: number;
+  earned_total_paise: number;
+  paid_out_paise: number;
+  funded_paise: number;
+  refunded_paise: number;
+  balance_paise: number;
+};
+export type LaunchWave = {
+  id: string;
+  position: number;
+  name: string;
+  brief: string | null;
+  publish_from: string;
+  publish_until: string;
+};
+export type LaunchLine = {
+  id: string;
+  wave_id: string;
+  account_type: AccountType;
+  label: string;
+  pages_needed: number;
+  base_paise: number;
+  bonus_paise: number;
+  offered: number;
+  committed: number;
+  delivered: number;
+  open_slots: number;
+};
+export type BookingCounts = {
+  offered: number;
+  in_progress: number;
+  delivered: number;
+  declined: number;
+  expired: number;
+  withdrawn: number;
+  cancelled: number;
+};
+export type LaunchCampaign = {
+  id: string;
+  business_id: string;
+  business_name: string;
+  is_managed: boolean;
+  title: string;
+  industry: LaunchIndustry;
+  objective: LaunchObjective;
+  brief: string;
+  deliverables: string;
+  dos_and_donts: string | null;
+  destination_url: string | null;
+  target_cities: City[];
+  target_states: string[];
+  target_age_brackets: AgeBracket[];
+  languages: Language[];
+  max_content_rating: ContentRating;
+  launch_date: string | null;
+  budget_paise: number;
+  fee_bps: number;
+  offer_expiry_hours: number;
+  bonus_metric: BonusMetric;
+  bonus_threshold: number | null;
+  bonus_window_hours: number;
+  result_label: string | null;
+  bonus_condition: string | null;
+  guidelines: string[];
+  status: LaunchStatus;
+  declarations_accepted_at: string | null;
+  launched_at: string | null;
+  completed_at: string | null;
+  cancelled_at: string | null;
+  starts_at: string;
+  ends_at: string;
+  created_at: string;
+  updated_at: string;
+  waves: LaunchWave[];
+  lines: LaunchLine[];
+  plan: Plan;
+  spend: Spend;
+  counts: BookingCounts;
+};
+export type LaunchCampaignListItem = {
+  id: string;
+  title: string;
+  business_id: string;
+  business_name: string;
+  industry: LaunchIndustry;
+  status: LaunchStatus;
+  is_managed: boolean;
+  budget_paise: number;
+  plan_total_paise: number;
+  pages_needed: number;
+  pages_committed: number;
+  starts_at: string;
+  ends_at: string;
+  created_at: string;
+};
+export type RecommendedLine = {
+  wave: number;
+  account_type: AccountType;
+  label: string;
+  pages_needed: number;
+  base_paise: number;
+  bonus_paise: number;
+  available_pages: number;
+  price_source: "rates" | "default";
+};
+export type Recommendation = { fee_bps: number; lines: RecommendedLine[]; plan: Plan; notes: string[] };
+
+export type LaunchMatch = {
+  influencer_id: string;
+  handle: string;
+  display_name: string;
+  account_type: AccountType;
+  follower_count: number;
+  avatar_url: string | null;
+  languages: Language[];
+  content_rating: ContentRating;
+  median_reach: number | null;
+  reach_verified: boolean;
+  rate_post_paise: number | null;
+  launches_delivered: number;
+  score: number;
+  breakdown: { geo: number; age: number; reach: number; engagement: number; track_record: number; price: number };
+  reasons: string[];
+  explanation: string;
+  booking_id: string | null;
+  booking_status: BookingStatus | null;
+};
+export type InviteResult = {
+  invited: number;
+  skipped: { influencer_id: string; handle: string | null; reason: string }[];
+  open_slots: number;
+};
+
+export type PageBrief = {
+  id: string;
+  handle: string;
+  display_name: string;
+  account_type: AccountType;
+  follower_count: number;
+  avatar_url: string | null;
+  profile_url: string | null;
+};
+export type Booking = {
+  id: string;
+  status: BookingStatus;
+  source: string;
+  match_score: number | null;
+  base_paise: number;
+  bonus_paise: number;
+  max_earnings_paise: number;
+  campaign: {
+    id: string;
+    title: string;
+    business_name: string;
+    industry: LaunchIndustry;
+    brief: string;
+    deliverables: string;
+    dos_and_donts: string | null;
+    guidelines: string[];
+    bonus_metric: BonusMetric;
+    bonus_condition: string | null;
+    bonus_window_hours: number;
+    launch_date: string | null;
+    status: LaunchStatus;
+    is_managed: boolean;
+  };
+  wave: { id: string; name: string; brief: string | null; publish_from: string; publish_until: string };
+  line_id: string;
+  account_type: AccountType;
+  page: PageBrief;
+  offered_at: string;
+  offer_expires_at: string;
+  responded_at: string | null;
+  decline_reason: string | null;
+  tracking_url: string | null;
+  post_url: string | null;
+  published_at: string | null;
+  delivery_verified_at: string | null;
+  payout_due_at: string | null;
+  bonus_due_at: string | null;
+  metrics: {
+    views: number | null;
+    reach: number | null;
+    shares: number | null;
+    likes: number | null;
+    submitted_at: string | null;
+    confirmed_at: string | null;
+    has_screenshot: boolean;
+  };
+  conversions: number | null;
+  valid_clicks: number;
+  bonus_status: BonusStatus | null;
+  bonus_decided_at: string | null;
+  flag_reasons: string[];
+  cancel_reason: string | null;
+  completed_at: string | null;
+  dispute: { raised_at: string; reason: string; raised_by: Side; resolved_at: string | null; resolution: string | null } | null;
+  base_paid_paise: number;
+  bonus_paid_paise: number;
+  payment_terms: string;
+  awaiting: Side | null;
+  next_step: string | null;
+  updated_at: string;
+};
+export type Submission = {
+  id: string;
+  version: number;
+  caption: string;
+  media_count: number;
+  media_link: string | null;
+  status: SubmissionStatus;
+  feedback: string | null;
+  reviewed_at: string | null;
+  created_at: string;
+};
+export type LaunchPayout = {
+  id: string;
+  booking_id: string;
+  kind: PayoutKind;
+  amount_paise: number;
+  reference: string;
+  paid_at: string;
+  confirmed_at: string | null;
+  note: string | null;
+};
+export type BookingDetail = Booking & {
+  submissions: Submission[];
+  payouts: LaunchPayout[];
+  timeline: { at: string; action: string; actor: string | null; note: string | null }[];
+};
+export type LedgerEntry = {
+  id: string;
+  kind: LedgerKind;
+  amount_paise: number;
+  reference: string;
+  received_at: string;
+  note: string | null;
+  created_at: string;
+};
+export type PageGroup = { id: string; business_id: string; name: string; pages: PageBrief[]; created_at: string };
+
+export type PageResult = {
+  booking_id: string;
+  page: PageBrief;
+  wave_name: string;
+  status: BookingStatus;
+  published_at: string | null;
+  post_url: string | null;
+  base_paise: number;
+  bonus_paise: number;
+  earned_paise: number;
+  cost_paise: number;
+  views: number | null;
+  reach: number | null;
+  shares: number | null;
+  valid_clicks: number;
+  conversions: number | null;
+  results: number;
+  cost_per_result_paise: number | null;
+  bonus_status: BonusStatus | null;
+};
+export type LaunchReport = {
+  campaign_id: string;
+  title: string;
+  status: LaunchStatus;
+  result_label: string;
+  pages_booked: number;
+  posts_published: number;
+  posts_pending: number;
+  pages_reporting: number;
+  views: number;
+  reach: number;
+  shares: number;
+  valid_clicks: number;
+  conversions: number;
+  results: number;
+  plan: Plan;
+  spend: Spend;
+  remaining_budget_paise: number;
+  cost_per_result_paise: number | null;
+  cost_per_thousand_views_paise: number | null;
+  best_pages: PageResult[];
+  pages: PageResult[];
+  waves: {
+    wave_id: string;
+    name: string;
+    publish_from: string;
+    publish_until: string;
+    pages_booked: number;
+    posts_published: number;
+    views: number;
+    valid_clicks: number;
+    conversions: number;
+  }[];
+  daily: { date: string; valid_clicks: number }[];
+  overlap_note: string;
+};
+export type QueueItem = {
+  booking_id: string;
+  campaign_id: string;
+  campaign_title: string;
+  business_name: string;
+  handle: string;
+  wave_name: string;
+  status: BookingStatus;
+  due_at: string | null;
+  amount_paise: number | null;
+  kind: string | null;
+  note: string | null;
+};
+export type LaunchQueue = {
+  drafts_to_review: QueueItem[];
+  posts_to_verify: QueueItem[];
+  metrics_to_confirm: QueueItem[];
+  bonuses_to_decide: QueueItem[];
+  payouts_due: QueueItem[];
+  disputes: QueueItem[];
+  funding: {
+    campaign_id: string;
+    title: string;
+    business_name: string;
+    status: LaunchStatus;
+    plan_total_paise: number;
+    owed_paise: number;
+    funded_paise: number;
+  }[];
+};
+export type LaunchEarnings = {
+  earned_paise: number;
+  paid_paise: number;
+  owed_paise: number;
+  upcoming_paise: number;
+  delivered_posts: number;
+  rows: {
+    booking_id: string;
+    campaign_title: string;
+    business_name: string;
+    wave_name: string;
+    status: BookingStatus;
+    base_paise: number;
+    bonus_paise: number;
+    bonus_status: BonusStatus | null;
+    earned_paise: number;
+    paid_paise: number;
+    upcoming_paise: number;
+    due_at: string | null;
+  }[];
 };

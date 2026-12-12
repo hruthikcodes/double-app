@@ -46,6 +46,15 @@ const InvoiceDetailPage = lazy(() => import("@/pages/invoices/InvoiceDetailPage"
 const InvoicePrintPage = lazy(() => import("@/pages/invoices/InvoicePrintPage"));
 const EarningsPage = lazy(() => import("@/pages/influencer/EarningsPage"));
 const PublicProfilePage = lazy(() => import("@/pages/public/PublicProfilePage"));
+const LaunchMarketingPage = lazy(() => import("@/pages/marketing/LaunchPage"));
+const LaunchCampaignsPage = lazy(() => import("@/pages/launch/LaunchCampaignsPage"));
+const LaunchPlannerPage = lazy(() => import("@/pages/launch/LaunchPlannerPage"));
+const LaunchCampaignDetailPage = lazy(() => import("@/pages/launch/LaunchCampaignDetailPage"));
+const LaunchFindPagesPage = lazy(() => import("@/pages/launch/LaunchFindPagesPage"));
+const LaunchBookingPage = lazy(() => import("@/pages/launch/LaunchBookingPage"));
+const OffersPage = lazy(() => import("@/pages/offers/OffersPage"));
+const OfferDetailPage = lazy(() => import("@/pages/offers/OfferDetailPage"));
+const AdminLaunchQueuePage = lazy(() => import("@/pages/admin/AdminLaunchQueuePage"));
 
 /** Campaign screens, mounted under /app/campaigns (owners) and /admin/campaigns (Double team). */
 function campaignRoutes(base: string) {
@@ -58,6 +67,18 @@ function campaignRoutes(base: string) {
   ];
 }
 
+/** Launch Campaign screens, under /app/launch (brands) and /admin/launch (Double team). */
+function launchRoutes(base: string) {
+  return [
+    <Route key="l-list" path={base} element={<LaunchCampaignsPage />} />,
+    <Route key="l-new" path={`${base}/new`} element={<LaunchPlannerPage />} />,
+    <Route key="l-booking" path={`${base}/bookings/:id`} element={<LaunchBookingPage />} />,
+    <Route key="l-detail" path={`${base}/:id`} element={<LaunchCampaignDetailPage />} />,
+    <Route key="l-edit" path={`${base}/:id/edit`} element={<LaunchPlannerPage />} />,
+    <Route key="l-find" path={`${base}/:id/lines/:lineId/find`} element={<LaunchFindPagesPage />} />,
+  ];
+}
+
 export default function App() {
   return (
     <ErrorBoundary>
@@ -67,6 +88,7 @@ export default function App() {
         <Route path="/pricing" element={<PricingPage />} />
         <Route path="/how-it-works" element={<HowItWorksPage />} />
         <Route path="/contact" element={<ContactPage />} />
+        <Route path="/launch" element={<LaunchMarketingPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignupPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
@@ -96,6 +118,7 @@ export default function App() {
               <Route path="/app/invoices" element={<InvoicesPage />} />
               <Route path="/app/invoices/:id" element={<InvoiceDetailPage />} />
               {campaignRoutes("/app/campaigns")}
+              {launchRoutes("/app/launch")}
             </Route>
             <Route element={<RequireRole roles={["business_staff", "business_owner", "admin"]} />}>
               <Route path="/redeem" element={<RedeemPage />} />
@@ -107,6 +130,8 @@ export default function App() {
             <Route element={<RequireRole roles={["influencer"]} />}>
               <Route path="/app/profile" element={<InfluencerProfilePage />} />
               <Route path="/app/earnings" element={<EarningsPage />} />
+              <Route path="/app/offers" element={<OffersPage />} />
+              <Route path="/app/offers/:id" element={<OfferDetailPage />} />
             </Route>
             <Route element={<RequireRole roles={["admin"]} />}>
               <Route path="/admin" element={<AdminOverviewPage />} />
@@ -120,6 +145,8 @@ export default function App() {
               <Route path="/admin/settings" element={<AdminSettingsPage />} />
               <Route path="/admin/audit" element={<AdminAuditPage />} />
               {campaignRoutes("/admin/campaigns")}
+              {launchRoutes("/admin/launch")}
+              <Route path="/admin/launch-queue" element={<AdminLaunchQueuePage />} />
             </Route>
           </Route>
         </Route>

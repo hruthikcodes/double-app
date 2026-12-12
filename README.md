@@ -15,6 +15,20 @@ duplicates and refunds, then works out who earns what.
 | Double fee (flat per verified bill, capped at ₹1,500 per campaign) | ₹30 |
 | Café keeps, before other costs | ₹510 |
 
+## Three ways to promote
+
+| | For | How |
+|---|---|---|
+| **Local Promotions** | Cafés, restaurants, gyms, salons | One-time codes; commission on verified bills (above) |
+| **Creator Promotions** | Brands booking specific creators | Hand-pick pages, send fixed offers |
+| **Launch Campaigns** | Movies, car launches, cosmetics, apps, PR agencies | One brief, dozens of meme, movie, college and city pages |
+
+Launch Campaigns: a brand sets a budget, audience and posting waves; Double recommends a page mix at
+real page rates, sends fixed offers (base fee + bonus), replaces pages that decline, checks every
+draft for an ad label, verifies posts, counts valid clicks and pays pages within 48 hours. Double's
+fee is 20% of what the brand pays, charged only on delivered work. Details:
+[`docs/LAUNCH_CAMPAIGNS.md`](docs/LAUNCH_CAMPAIGNS.md).
+
 ## Screenshots
 
 Phone width (360 px), from the demo data (`uv run python -m app.cli demo --with-activity`).
@@ -51,7 +65,8 @@ cp .env.example .env        # fill in DATABASE_URL, TEST_DATABASE_URL, secrets
 uv sync
 uv run alembic upgrade head
 uv run python -m app.cli seed               # cities, Hyderabad areas, platform settings
-uv run python -m app.cli demo               # optional demo logins (--with-activity adds sample sales)
+uv run python -m app.cli demo               # optional demo logins (--with-activity adds sample sales,
+                                            # --launch adds a film studio and Telugu pages)
 uv run uvicorn app.main:app --port 8000
 
 # frontend (another terminal)
@@ -78,4 +93,5 @@ Tests and checks: `uv run pytest`, `uv run ruff check .` (backend); `npm run typ
 
 - [`docs/BRIEF.md`](docs/BRIEF.md) — product and technical brief
 - [`docs/PLAN.md`](docs/PLAN.md) — build checklist
+- [`docs/LAUNCH_CAMPAIGNS.md`](docs/LAUNCH_CAMPAIGNS.md) — Launch Campaigns: spec, decisions, what's next
 - [`CLAUDE.md`](CLAUDE.md) — conventions and commands

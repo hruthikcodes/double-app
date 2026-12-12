@@ -41,8 +41,8 @@ export default function SignupPage() {
   );
 
   const options: { value: Kind; title: string; text: string }[] = [
-    { value: "business_owner", title: "I'm a business", text: "Café, restaurant, salon or shop" },
-    { value: "influencer", title: "I'm an influencer", text: "Creator with a local audience" },
+    { value: "business_owner", title: "I'm a business or brand", text: "Café, shop, studio, brand or agency" },
+    { value: "influencer", title: "I'm a creator or page", text: "Influencer, meme, movie, city or college page" },
   ];
 
   return (

@@ -98,6 +98,13 @@ Side = Literal["page", "brand", "double"]
 # ---- helpers ---------------------------------------------------------------------------------
 
 
+def when(dt: datetime) -> str:
+    """13 Dec, 9:30 am (India time), matching how the app shows times."""
+    local = clock.to_ist(dt)
+    hour = local.hour % 12 or 12
+    return f"{local.day} {local:%b}, {hour}:{local:%M} {'am' if local.hour < 12 else 'pm'}"
+
+
 def side_of(user: User, booking: LaunchBooking) -> Side:
     if user.role == Role.admin:
         return "double"
@@ -142,11 +149,18 @@ def _audit(
     )
 
 
+def brand_link(db: Session, user_id: uuid.UUID, path: str) -> str:
+    """Admins running a managed campaign open it under /admin; brand owners under /app."""
+    user = db.get(User, user_id)
+    prefix = "/admin/launch" if user is not None and user.role == Role.admin else "/app/launch"
+    return f"{prefix}{path}"
+
+
 def _notify_brand(
     db: Session, booking: LaunchBooking, type_: str, title: str, body: str = ""
 ) -> None:
-    link = f"/app/launch/bookings/{booking.id}"
     for uid in brand_recipients(booking.campaign):
+        link = brand_link(db, uid, f"/bookings/{booking.id}")
         notifications.notify(db, uid, type_, title, body, link)
 
 
@@ -242,7 +256,7 @@ def _make_offer(
         f"New offer from {campaign.business.name}: {_terms(booking)}",
         f"{campaign.title} · {line.wave.name}"
         + (f". Bonus for {condition}." if condition and booking.bonus_paise else "")
-        + f" Reply by {clock.to_ist(deadline):%d %b, %I:%M %p}.",
+        + f" Reply by {when(deadline)}.",
     )
     _audit(db, booking, actor, "offered", source=source, base_paise=booking.base_paise)
     return booking
@@ -539,8 +553,8 @@ def review_draft(
             booking,
             "launch_approved",
             f"Draft approved: {booking.campaign.title}",
-            f"Post between {clock.to_ist(wave.publish_from):%d %b, %I:%M %p} and "
-            f"{clock.to_ist(wave.publish_until):%d %b, %I:%M %p}, with your tracking link, "
+            f"Post between {when(wave.publish_from)} and "
+            f"{when(wave.publish_until)}, with your tracking link, "
             "then add the post link on Double.",
         )
     else:
@@ -581,7 +595,7 @@ def publish(
         raise AppError(
             409,
             "window_not_open",
-            f"Your posting window opens {clock.to_ist(wave.publish_from):%d %b at %I:%M %p}. "
+            f"Your posting window opens {when(wave.publish_from)}. "
             "Posting early can break the brand's launch plan.",
         )
     booking.post_url = url
@@ -636,7 +650,7 @@ def verify_delivery(
         "launch_verified",
         f"Post verified: {booking.campaign.title}",
         f"Your base fee of {rupees(booking.base_paise)} will be paid by "
-        f"{clock.to_ist(booking.payout_due_at):%d %b, %I:%M %p}.",
+        f"{when(booking.payout_due_at)}.",
     )
     _notify_brand(
         db, booking, "launch_verified", f"@{booking.influencer.handle}'s post is verified"
@@ -781,8 +795,7 @@ def _settle_bonus(db: Session, booking: LaunchBooking, status: BonusStatus, now:
             booking,
             "launch_bonus",
             f"Bonus earned: {rupees(booking.bonus_paise)}",
-            f"{booking.campaign.title}. Double pays it by "
-            f"{clock.to_ist(booking.bonus_due_at):%d %b, %I:%M %p}.",
+            f"{booking.campaign.title}. Double pays it by {when(booking.bonus_due_at)}.",
         )
     elif status == BonusStatus.missed:
         _notify_page(
@@ -894,7 +907,7 @@ def send_window_reminders(db: Session, now: datetime | None = None) -> int:
             booking,
             "launch_window_open",
             f"Time to post: {booking.campaign.title}",
-            f"Your window closes {clock.to_ist(booking.wave.publish_until):%d %b, %I:%M %p}. "
+            f"Your window closes {when(booking.wave.publish_until)}. "
             "Use your tracking link and label the post as an ad.",
         )
     db.flush()
@@ -1065,34 +1078,52 @@ def close_for_campaign(
 # ---- serialisation ---------------------------------------------------------------------------
 
 
-def awaiting(booking: LaunchBooking, paid: set[PayoutKind]) -> tuple[Side | None, str | None]:
+def awaiting(
+    booking: LaunchBooking, paid: set[PayoutKind], viewer: Side = "brand"
+) -> tuple[Side | None, str | None]:
+    """Whose move it is, and the next step phrased for the person looking (page, brand, Double)."""
     s = booking.status
-    tz = clock.to_ist
+    page = f"@{booking.influencer.handle}"
+    window = f"{when(booking.wave.publish_from)} and {when(booking.wave.publish_until)}"
     if s == BookingStatus.offered:
-        return "page", f"Accept or decline by {tz(booking.offer_expires_at):%d %b, %I:%M %p}."
+        deadline = when(booking.offer_expires_at)
+        if viewer == "page":
+            return "page", f"Accept or decline by {deadline}."
+        return "page", f"Waiting for {page} to reply (by {deadline})."
     if s in (BookingStatus.accepted, BookingStatus.changes_requested):
-        return "page", "Send your draft for approval."
+        if viewer == "page":
+            return "page", "Send your draft for approval."
+        return "page", f"Waiting for {page}'s draft."
     if s == BookingStatus.submitted:
-        return ("double" if booking.campaign.is_managed else "brand"), "Review the draft."
+        reviewer: Side = "double" if booking.campaign.is_managed else "brand"
+        if viewer == "page":
+            return reviewer, "Waiting for the brand to review your draft."
+        return reviewer, "Review the draft."
     if s == BookingStatus.approved:
-        return "page", (
-            f"Post between {tz(booking.wave.publish_from):%d %b, %I:%M %p} and "
-            f"{tz(booking.wave.publish_until):%d %b, %I:%M %p}, then add the post link."
-        )
+        if viewer == "page":
+            return "page", f"Post between {window}, then add the post link."
+        return "page", f"{page} posts between {window}."
     if s == BookingStatus.published:
-        return "double", "Double checks the post is live and labelled as an ad."
+        if viewer == "double":
+            return "double", "Check the post is live, matches the draft and is labelled as an ad."
+        return "double", "Double is checking the post is live and labelled as an ad."
     if s in BOOKING_DELIVERED:
         if PayoutKind.base not in paid:
-            due = tz(booking.payout_due_at) if booking.payout_due_at else None
-            return "double", "Double pays the base fee" + (
-                f" by {due:%d %b, %I:%M %p}." if due else "."
-            )
+            due = f" by {when(booking.payout_due_at)}" if booking.payout_due_at else ""
+            text = {
+                "page": f"Double pays your base fee{due}.",
+                "brand": f"Double pays {page}'s base fee{due}.",
+                "double": f"Pay the base fee{due}.",
+            }[viewer]
+            return "double", text
         if booking.bonus_status == BonusStatus.earned and PayoutKind.bonus not in paid:
-            return "double", "Double pays the bonus."
+            return "double", "Pay the bonus." if viewer == "double" else "Double pays the bonus."
         if booking.bonus_status == BonusStatus.held:
             return "double", "Double is checking the clicks before deciding the bonus."
         if booking.bonus_status == BonusStatus.pending:
             if booking.campaign.bonus_metric == BonusMetric.conversions:
+                if viewer == "page":
+                    return "brand", "Waiting for the brand to confirm the results from your post."
                 return "brand", "Confirm how many results this post brought."
             return None, "Counting link clicks until the bonus window closes."
     return None, None
@@ -1156,7 +1187,14 @@ def booking_out(
     dispute_side: Side | None = None,
 ) -> BookingOut:
     paid = {p.kind for p in payouts}
-    who, step = awaiting(booking, paid)
+    viewer_side: Side = (
+        "double"
+        if viewer.role == Role.admin
+        else "page"
+        if viewer.role == Role.influencer
+        else "brand"
+    )
+    who, step = awaiting(booking, paid, viewer_side)
     dispute = None
     if booking.disputed_at is not None:
         dispute = DisputeOut(
