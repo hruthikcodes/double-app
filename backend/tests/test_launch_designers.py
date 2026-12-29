@@ -19,6 +19,7 @@ from tests.factories import (
     launch_payload,
     make_business,
     make_page,
+    seen,
 )
 from tests.test_launch_bookings import _booking, _types
 
@@ -95,7 +96,8 @@ def test_portfolio_and_verification(
 
     # Three pieces are needed before the team is asked to look.
     assert _upload(me, 2).json()["submitted_at"] is None
-    res = ops.post(verify, json={"status": "verified"})
+    approve = {"status": "verified", "review_key": seen(ops, pid)}
+    res = ops.post(verify, json=approve)
     assert (res.status_code, res.json()["error"]["code"]) == (409, "missing_portfolio")
     profile = _upload(me).json()
     assert profile["submitted_at"] and len(profile["portfolio"]) == 3
@@ -105,7 +107,9 @@ def test_portfolio_and_verification(
     image = f"/api/v1/influencers/{pid}/portfolio/{profile['portfolio'][0]['id']}"
     assert stranger.get(image).status_code == 404
     assert me.get(image).status_code == ops.get(image).status_code == 200
-    assert ops.post(verify, json={"status": "verified"}).status_code == 200
+    assert ops.post(verify, json=approve).json()["error"]["code"] == "profile_changed"
+    approve["review_key"] = seen(ops, pid)
+    assert ops.post(verify, json=approve).status_code == 200
     assert stranger.get(image).headers["content-type"] == "image/png"
     public = stranger.get("/api/v1/public/influencers/meme.shilpi").json()
     assert public["account_type"] == "designer" and len(public["portfolio"]) == 3

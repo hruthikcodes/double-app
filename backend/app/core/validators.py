@@ -37,14 +37,14 @@ def normalize_upi(raw: str | None) -> str | None:
     return upi
 
 
-HANDLE_RE = re.compile(r"^[a-z0-9](?:[a-z0-9._]{1,28}[a-z0-9])$")
+HANDLE_RE = re.compile(r"^[a-z0-9_][a-z0-9._]{1,28}[a-z0-9_]$")  # as on Instagram
 
 
 def normalize_handle(raw: str) -> str:
     handle = raw.strip().lstrip("@").lower()
     if not HANDLE_RE.match(handle):
         raise ValueError(
-            "Handle must be 3–30 characters: letters, numbers, dots or underscores "
-            "(not at the start or end)."
+            "Handle must be 3–30 characters: letters, numbers, underscores or dots "
+            "(no dot at the start or end)."
         )
     return handle

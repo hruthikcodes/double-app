@@ -7,7 +7,8 @@
 - Deletes sessions and reset links that expired over a week ago.
 - Launch Campaigns: expires unanswered offers (their slots go to the next best pages), decides
   bonuses whose results window has closed, and reminds approved pages when their window opens.
-- Then asks Razorpay about payment pages still open, in case a payment's message got lost.
+- Then asks Razorpay about payment pages still open, in case a payment's message got lost, and
+  reads the connected Instagram accounts that are due (once a day each).
 
 Run it by hand with:  uv run python -m app.jobs.verify
 """
@@ -26,7 +27,7 @@ from app.core.db import session_factory
 from app.models import Campaign, OfferCode, Redemption
 from app.models.enums import CodeStatus, RedemptionStatus
 from app.schemas.redemption import VerifyResult
-from app.services import audit, auth, launch_bookings, payments
+from app.services import audit, auth, instagram_accounts, launch_bookings, payments
 from app.services.redemptions import recompute_campaign_fees
 
 log = logging.getLogger("double.jobs.verify")
@@ -97,6 +98,8 @@ def main(argv: list[str] | None = None) -> int:
         db.commit()
         if paid := payments.check_open(db, clock.now()):
             log.info("booked %s online payments nobody had told us about", paid)
+        if read := instagram_accounts.sync_due(db, clock.now()):
+            log.info("read %s Instagram accounts", read)
     print(json.dumps(result.model_dump()))
     log.info("verified=%s expired_codes=%s", result.verified, result.expired_codes)
     return 0

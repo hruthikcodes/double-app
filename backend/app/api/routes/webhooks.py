@@ -5,13 +5,20 @@ import logging
 from secrets import compare_digest
 from typing import Annotated
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Form, Query, Request
 from fastapi.responses import PlainTextResponse
 
 from app.api.deps import DbSession
 from app.core.config import get_settings
 from app.core.errors import AppError, forbidden, not_found
-from app.services import payments, razorpay, updates, whatsapp
+from app.services import (
+    instagram,
+    instagram_accounts,
+    payments,
+    razorpay,
+    updates,
+    whatsapp,
+)
 
 log = logging.getLogger("double.webhooks")
 router = APIRouter(prefix="/webhooks", tags=["webhooks"])
@@ -84,3 +91,31 @@ def receive_razorpay(
     if link_id := razorpay.link_in(_json(body)):
         background.add_task(payments.sync_link, link_id)  # they want an answer within 5 seconds
     return {"ok": True}
+
+
+def _meta_user(signed_request: str) -> str:
+    if not instagram.enabled():
+        raise not_found("Page")
+    data = instagram.read_signed_request(signed_request)
+    if data is None or not data.get("user_id"):
+        raise forbidden("Wrong signature.")
+    return str(data["user_id"])
+
+
+SignedRequest = Annotated[str, Form(max_length=10_000)]
+
+
+@router.post("/instagram/removed", include_in_schema=False)
+def instagram_removed(signed_request: SignedRequest, db: DbSession) -> dict[str, bool]:
+    """Someone removed NextBanyan in their Instagram settings."""
+    instagram_accounts.forget(db, _meta_user(signed_request), erase=False)
+    db.commit()
+    return {"ok": True}
+
+
+@router.post("/instagram/delete-data", include_in_schema=False)
+def instagram_delete_data(signed_request: SignedRequest, db: DbSession) -> dict[str, str]:
+    """Someone asked Meta to have their data deleted. Meta shows them this address and code."""
+    code = instagram_accounts.forget(db, _meta_user(signed_request), erase=True)
+    db.commit()
+    return {"url": updates.site_url(f"/data-deletion?code={code}"), "confirmation_code": code}

@@ -212,6 +212,9 @@ class LaunchBooking(IdMixin, TimestampMixin, Base):
     insights_path: Mapped[str | None] = mapped_column(String(300))
     metrics_submitted_at: Mapped[datetime | None]
     metrics_confirmed_at: Mapped[datetime | None]
+    # Read from the page's connected Instagram account, daily for two weeks.
+    metrics_from_instagram: Mapped[bool] = mapped_column(default=False, server_default="false")
+    instagram_media_id: Mapped[str | None] = mapped_column(String(32))
     conversions: Mapped[int | None]  # confirmed by the brand
     bonus_status: Mapped[BonusStatus | None] = mapped_column(str_enum(BonusStatus, "bonus_status"))
     bonus_decided_at: Mapped[datetime | None]

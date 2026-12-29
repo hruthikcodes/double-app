@@ -70,6 +70,11 @@ class Settings(BaseSettings):
     razorpay_key_secret: str = ""
     razorpay_webhook_secret: str = ""
 
+    # Instagram: proves who runs a page and reads its numbers (app/services/instagram.py)
+    instagram_app_id: str = ""
+    instagram_app_secret: str = ""
+    meta_app_secret: str = ""  # optional: the Meta app's own secret, for its "app removed" calls
+
     # Fraud checks
     staff_velocity_limit: int = 10  # flag when one staff user redeems more than N codes in 10 min
     fast_redeem_seconds: int = 60

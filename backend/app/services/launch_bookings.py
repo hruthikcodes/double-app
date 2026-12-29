@@ -73,7 +73,7 @@ from app.schemas.launch import (
     SubmissionOut,
     TimelineEntry,
 )
-from app.services import audit, launch_matching, launch_tracking, notifications
+from app.services import access, audit, launch_matching, launch_tracking, notifications
 from app.services.launch_fees import rupees
 from app.services.launch_planning import DESIGN_PAYMENT_TERMS, PAYMENT_TERMS
 from app.services.launch_templates import (
@@ -874,6 +874,7 @@ def confirm_metrics(
         if value is not None:
             setattr(booking, field, value)
     booking.metrics_confirmed_at = clock.now()
+    booking.metrics_from_instagram = False  # tomorrow's reading leaves what they confirmed alone
     _audit(
         db,
         booking,
@@ -886,6 +887,38 @@ def confirm_metrics(
         likes=booking.likes,
     )
     return booking
+
+
+def record_instagram_numbers(
+    db: Session, booking: LaunchBooking, media_id: str, numbers: dict[str, int], now: datetime
+) -> None:
+    """Straight from Instagram, so nobody has to send or confirm them."""
+    access.lock_row(db, booking)
+    if booking.metrics_confirmed_at is not None and not booking.metrics_from_instagram:
+        return  # our team confirmed them by hand
+    first = not booking.metrics_from_instagram
+    booking.instagram_media_id = media_id
+    booking.metrics_from_instagram = True
+    for field in ("views", "reach", "shares", "likes"):
+        if field in numbers:
+            setattr(booking, field, numbers[field])
+    booking.metrics_submitted_at = booking.metrics_submitted_at or now
+    booking.metrics_confirmed_at = now
+    if first:  # without the numbers: they can ask us to delete those, and this log stays
+        _audit(db, booking, None, "metrics_from_instagram")
+
+
+def erase_instagram_numbers(db: Session, influencer_id: uuid.UUID) -> None:
+    """The person asked for the data we read from Instagram to be deleted."""
+    for booking in db.scalars(
+        select(LaunchBooking).where(
+            LaunchBooking.influencer_id == influencer_id,
+            LaunchBooking.metrics_from_instagram.is_(True),
+        )
+    ):
+        booking.views = booking.reach = booking.shares = booking.likes = None
+        booking.metrics_submitted_at = booking.metrics_confirmed_at = None
+        booking.metrics_from_instagram, booking.instagram_media_id = False, None
 
 
 def record_conversions(
@@ -1388,6 +1421,7 @@ def booking_out(
             likes=booking.likes,
             submitted_at=booking.metrics_submitted_at,
             confirmed_at=booking.metrics_confirmed_at,
+            from_instagram=booking.metrics_from_instagram,
             has_screenshot=booking.insights_path is not None,
         ),
         conversions=booking.conversions,
@@ -1461,6 +1495,7 @@ TIMELINE_TEXT = {
     "delivery_verified": "Post verified",
     "metrics_submitted": "Insights sent",
     "metrics_confirmed": "Insights confirmed",
+    "metrics_from_instagram": "Results read from Instagram",
     "conversions_recorded": "Results recorded",
     "bonus_earned": "Bonus earned",
     "bonus_missed": "Bonus not reached",

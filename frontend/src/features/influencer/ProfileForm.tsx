@@ -33,17 +33,15 @@ const rupeesOrBlank = z
 const toNumber = (v: string) => (v.trim() === "" ? null : Number(v.replace(/,/g, "")));
 const toPaise = (v: string) => (v.trim() === "" ? null : rupeesToPaise(v));
 
+const HANDLE = /^[a-z0-9_][a-z0-9._]{1,28}[a-z0-9_]$/; // as on Instagram
+
 const schema = z.object({
   display_name: z.string().trim().min(1, "Enter the name people know you by.").max(80),
   handle: z
     .string()
     .trim()
     .transform((v) => v.replace(/^@/, "").toLowerCase())
-    .pipe(
-      z
-        .string()
-        .regex(/^[a-z0-9](?:[a-z0-9._]{1,28}[a-z0-9])$/, "3–30 letters, numbers, dots or underscores."),
-    ),
+    .pipe(z.string().regex(HANDLE, "3–30 letters, numbers, dots or underscores.")),
   platform: z.enum(["instagram", "youtube", "other"]),
   profile_url: z
     .string()
@@ -117,7 +115,7 @@ export function ProfileForm({
   async function onHandleBlur(value: string) {
     const v = value.trim().replace(/^@/, "").toLowerCase();
     setHandleNote(null);
-    if (!/^[a-z0-9](?:[a-z0-9._]{1,28}[a-z0-9])$/.test(v)) return;
+    if (!HANDLE.test(v)) return;
     try {
       const res = await checkHandle(v);
       if (!res.available) setError("handle", { message: "That handle is already on NextBanyan." });
@@ -191,6 +189,8 @@ export function ProfileForm({
           optional={isDesigner}
           inputMode="numeric"
           placeholder={isDesigner ? "0" : "24000"}
+          readOnly={!!initial?.instagram.username}
+          hint={initial?.instagram.username ? "Comes from Instagram once a day." : undefined}
           error={e.follower_count?.message}
           {...register("follower_count")}
         />

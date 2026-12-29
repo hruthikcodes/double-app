@@ -11,7 +11,7 @@ import {
 export const inputClasses = clsx(
   "w-full rounded-xl border border-line bg-paper px-3.5 py-2.5 text-base text-ink",
   "placeholder:text-muted/70 focus:border-forest focus:outline-none focus:ring-2 focus:ring-lime/70",
-  "aria-[invalid=true]:border-danger disabled:bg-cream disabled:text-muted",
+  "aria-[invalid=true]:border-danger disabled:bg-cream disabled:text-muted [&[readonly]]:bg-cream [&[readonly]]:text-muted",
 );
 
 type FieldChrome = { label: ReactNode; hint?: ReactNode; error?: string; className?: string; optional?: boolean };

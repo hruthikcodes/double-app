@@ -1,5 +1,6 @@
-"""Password hashing (argon2), JWT access tokens, opaque tokens and HMAC hashing."""
+"""Password hashing (argon2), JWT access tokens, opaque tokens, HMAC hashing and encryption."""
 
+import base64
 import hashlib
 import hmac
 import math
@@ -15,6 +16,7 @@ from typing import Any
 import jwt
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
+from cryptography.fernet import Fernet, InvalidToken
 
 from app.core import clock
 from app.core.config import get_settings
@@ -146,3 +148,22 @@ def hmac_hash(value: str, purpose: str) -> str:
     """Keyed hash for personal data we only need to compare (phones, IPs, user agents)."""
     key = get_settings().hash_secret.encode()
     return hmac.new(key, f"{purpose}:{value}".encode(), hashlib.sha256).hexdigest()
+
+
+@lru_cache
+def _vault(secret: str) -> Fernet:
+    key = hmac.new(secret.encode(), b"stored-tokens", hashlib.sha256).digest()
+    return Fernet(base64.urlsafe_b64encode(key))
+
+
+def seal(value: str) -> str:
+    """Encrypts a secret we have to keep, so a copy of the database alone doesn't give it away."""
+    return _vault(get_settings().secret_key).encrypt(value.encode()).decode()
+
+
+def unseal(sealed: str) -> str | None:
+    """None when it was sealed with another SECRET_KEY."""
+    try:
+        return _vault(get_settings().secret_key).decrypt(sealed.encode()).decode()
+    except InvalidToken:
+        return None

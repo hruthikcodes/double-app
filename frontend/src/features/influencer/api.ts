@@ -64,6 +64,33 @@ export const useUpdateProfile = () =>
   useProfileMutation((body: Partial<ProfileInput>) =>
     api<InfluencerProfile>("/influencers/me", { method: "PATCH", body }),
   );
+/** They log in on instagram.com, which sends them back to /app/instagram with a code. */
+export const useConnectInstagram = () =>
+  useMutation({
+    mutationFn: () => api<{ url: string }>("/influencers/me/instagram/start", { method: "POST" }),
+    onSuccess: ({ url }) => window.location.assign(url),
+  });
+export const useDisconnectInstagram = () =>
+  useProfileMutation(() => api<InfluencerProfile>("/influencers/me/instagram", { method: "DELETE" }));
+
+/** Hands that code to our server. A code works once, so nothing here may send it again. */
+export function useInstagramLogin(code: string | null, state: string | null) {
+  const qc = useQueryClient();
+  return useQuery({
+    queryKey: ["instagram-login", code],
+    queryFn: async () => {
+      const profile = await api<InfluencerProfile>("/influencers/me/instagram", { method: "POST", body: { code, state } });
+      qc.setQueryData(profileKey, profile);
+      return profile;
+    },
+    enabled: !!code && !!state,
+    staleTime: Infinity,
+    retry: false,
+    retryOnMount: false,
+    refetchOnReconnect: false,
+  });
+}
+
 export const useSetAudience = () =>
   useProfileMutation((body: AudienceInput) =>
     api<InfluencerProfile>("/influencers/me/audience", { method: "PUT", body }),

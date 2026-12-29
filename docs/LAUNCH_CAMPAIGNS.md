@@ -112,7 +112,8 @@ safeguards and pricing. The home page introduces the three products.
    admins. Pages accept or decline; prices come from real rates so most accept.
 3. **Creator Promotions = a Launch Campaign with hand-picked pages**, instead of a third flow.
 4. **Manual where the brief says manual.** Ownership, delivery and insights are checked by the
-   NextBanyan team ("initially, handle approvals and verification manually"). No Instagram API calls.
+   NextBanyan team ("initially, handle approvals and verification manually"). Pages that connect
+   Instagram skip the ownership check and the screenshots, once that's set up (`CONNECTIONS.md`).
 5. **Money flows through NextBanyan.** The brand pays NextBanyan (recorded in the campaign ledger), NextBanyan
    pays the pages (recorded per booking) and refunds what is unused. Brands can pay online with
    Razorpay once it's set up (`CONNECTIONS.md`); paying pages and refunds are done by hand.
@@ -123,7 +124,8 @@ safeguards and pricing. The home page introduces the three products.
 
 ## Not built yet (and why)
 
-- **Instagram Graph API** for publishing and insights: needs a Meta app and review.
+- **Posting for pages through Instagram:** pages post themselves, inside the agreed window. Reading
+  results is built; posting would need another permission and Meta review.
 - **Automated payouts to pages** (e.g. RazorpayX): talk to a CA first about GST on the full invoice
   and TDS on page payouts; collect PAN when payouts cross the TDS threshold.
 

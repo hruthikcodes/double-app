@@ -21,9 +21,14 @@ from the first unchecked item.
       pages with an accountant; decide how brands pay (advance vs. on delivery). See
       `docs/LAUNCH_CAMPAIGNS.md` → Not built yet.
 
-- [ ] **Optional: switch on email, WhatsApp and online payments** (accounts and keys only you can
-      create):
-      `docs/CONNECTIONS.md`, step by step.
+- [ ] **Contact, terms, privacy and refund pages.** They don't exist yet, and Razorpay and Meta both
+      check for them before approving live use. The wording is yours (or a lawyer's) to approve.
+- [ ] **Optional: switch on email, WhatsApp, online payments and Instagram** (accounts and keys only
+      you can create): `docs/CONNECTIONS.md`, step by step.
+- [ ] **Restart the server once** (`sudo reboot`; the site is away for a minute or two): security
+      updates are installed but some only take effect after a restart.
+- [ ] **Backups outside this server.** The nightly ones are kept on the same machine, so losing the
+      machine loses them too (`docs/DEPLOYMENT.md` → Backups).
 
 ## Decisions and deviations from the brief
 
@@ -197,5 +202,10 @@ Spec, decisions and what's deferred: [`LAUNCH_CAMPAIGNS.md`](LAUNCH_CAMPAIGNS.md
       linked by a code, grouped messages, one-tap unsubscribe and STOP, reset links by email
 - [x] Online payments with Razorpay, off until the keys are set (`CONNECTIONS.md`): invoices and
       campaign advances on Razorpay's own page, booked once, with test mode and refund notices
-- [ ] Instagram connection (off until the Meta app is approved)
-- [ ] Security review from top to bottom, with fixes
+- [x] Instagram connection, off until the Meta app is set up (`CONNECTIONS.md`): logging in proves who
+      runs a page; followers and post results are read daily; disconnect and data deletion
+- [x] Security review from top to bottom, with fixes: password guessing and login floods, easy
+      passwords, old sessions and reset links; row locks wherever money or limits are involved;
+      verified pages that swap their handle or numbers; click floods; formulas in CSV exports; login
+      redirects; browser security headers; pinned API-docs scripts. Dependency scans are clean; ports,
+      file rights, secrets and Git history checked. What only the owner can do is listed above

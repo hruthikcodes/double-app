@@ -12,12 +12,19 @@ from app.api.deps import ACCESS_COOKIE, REFRESH_COOKIE
 from app.core import clock, passwords, security
 from app.core.errors import AppError
 from app.jobs.verify import run_verification
-from app.models import InfluencerProfile, LaunchClick, PasswordResetToken, RefreshToken, User
+from app.models import (
+    City,
+    InfluencerProfile,
+    LaunchClick,
+    PasswordResetToken,
+    RefreshToken,
+    User,
+)
 from app.models.enums import Role, VerificationStatus
 from app.services import auth as auth_service
 from app.services import launch_tracking
 from tests.conftest import DEFAULT_PASSWORD, ClientFor, MakeUser
-from tests.factories import make_influencer
+from tests.factories import make_influencer, seen
 from tests.scenario import offer_world
 from tests.test_launch_bookings import _booking, _setup
 
@@ -196,9 +203,8 @@ def test_a_verified_badge_belongs_to_the_account_and_numbers_the_team_saw(
         return res.json()
 
     def approve() -> None:
-        res = admin.post(
-            f"/api/v1/admin/influencers/{profile.id}/verification", json={"status": "verified"}
-        )
+        body = {"status": "verified", "review_key": seen(admin, profile.id)}
+        res = admin.post(f"/api/v1/admin/influencers/{profile.id}/verification", json=body)
         assert res.status_code == 200, res.text
 
     # Ordinary edits and normal growth keep the badge, but small steps can't add up to a big one.
@@ -278,3 +284,43 @@ def test_a_wrong_phone_number_is_explained(make_user: MakeUser, client_for: Clie
     )
     assert res.status_code == 422
     assert ["body", "owner_phone"] in [d["loc"] for d in res.json()["error"]["details"]]
+
+
+def test_a_page_cannot_swap_what_an_admin_is_looking_at(
+    db: Session, make_user: MakeUser, client_for: ClientFor
+) -> None:
+    """It shows its own handle and numbers, then changes them just before "Approve" is pressed."""
+    user, admin = make_user(Role.influencer), client_for(make_user(Role.admin))
+    page = make_influencer(db, user, "smallpage", follower_count=2_000)
+    page.verification_status = VerificationStatus.pending
+    db.commit()
+    me, url = client_for(user), f"/api/v1/admin/influencers/{page.id}"
+
+    def decide(what: str, key: str | None) -> tuple[int, str | None]:
+        yes = {"status": "verified"} if what == "verification" else {"verified": True}
+        res = admin.post(f"{url}/{what}", json=yes | {"review_key": key})
+        return res.status_code, res.json().get("error", {}).get("code")
+
+    key = seen(admin, page.id)
+    assert me.patch("/api/v1/influencers/me", json={"bio": "Hello"}).status_code == 200
+    assert seen(admin, page.id) == key  # nothing the team checks
+
+    city = str(db.scalars(select(City.id)).first())
+    for change in (
+        lambda: me.patch("/api/v1/influencers/me", json={"handle": "famouspage"}),
+        lambda: me.patch("/api/v1/influencers/me", json={"follower_count": 900_000}),
+        lambda: me.put(
+            "/api/v1/influencers/me/audience",
+            json={"cities": [{"city_id": city, "share_bps": 9_900}], "localities": [], "ages": []},
+        ),
+    ):
+        key = seen(admin, page.id)
+        res = change()
+        assert res.status_code == 200, res.text
+        for what in ("ownership", "verification"):
+            assert decide(what, key) == (409, "profile_changed")
+            assert decide(what, None) == (409, "profile_changed")
+    db.refresh(page)
+    assert page.ownership_verified_at is None
+    assert page.verification_status == VerificationStatus.pending
+    assert decide("ownership", seen(admin, page.id)) == (200, None)

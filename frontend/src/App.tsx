@@ -10,6 +10,7 @@ const HomePage = lazy(() => import("@/pages/marketing/HomePage"));
 const PricingPage = lazy(() => import("@/pages/marketing/PricingPage"));
 const HowItWorksPage = lazy(() => import("@/pages/marketing/HowItWorksPage"));
 const ContactPage = lazy(() => import("@/pages/marketing/ContactPage"));
+const DataDeletionPage = lazy(() => import("@/pages/marketing/DataDeletionPage"));
 const NotFoundPage = lazy(() => import("@/pages/NotFoundPage"));
 const LoginPage = lazy(() => import("@/pages/auth/LoginPage"));
 const SignupPage = lazy(() => import("@/pages/auth/SignupPage"));
@@ -25,6 +26,7 @@ const BusinessOnboardingPage = lazy(() => import("@/pages/business/BusinessOnboa
 const BusinessSettingsPage = lazy(() => import("@/pages/business/BusinessSettingsPage"));
 const InfluencerOnboardingPage = lazy(() => import("@/pages/influencer/InfluencerOnboardingPage"));
 const InfluencerProfilePage = lazy(() => import("@/pages/influencer/InfluencerProfilePage"));
+const InstagramPage = lazy(() => import("@/pages/influencer/InstagramPage"));
 const AdminOverviewPage = lazy(() => import("@/pages/admin/AdminOverviewPage"));
 const AdminVerificationPage = lazy(() => import("@/pages/admin/AdminVerificationPage"));
 const AdminInfluencerPage = lazy(() => import("@/pages/admin/AdminInfluencerPage"));
@@ -92,6 +94,7 @@ export default function App() {
         <Route path="/how-it-works" element={<HowItWorksPage />} />
         <Route path="/contact" element={<ContactPage />} />
         <Route path="/launch" element={<LaunchMarketingPage />} />
+        <Route path="/data-deletion" element={<DataDeletionPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignupPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
@@ -135,6 +138,7 @@ export default function App() {
             </Route>
             <Route element={<RequireRole roles={["influencer"]} />}>
               <Route path="/app/profile" element={<InfluencerProfilePage />} />
+              <Route path="/app/instagram" element={<InstagramPage />} />
               <Route path="/app/earnings" element={<EarningsPage />} />
               <Route path="/app/offers" element={<OffersPage />} />
               <Route path="/app/offers/:id" element={<OfferDetailPage />} />

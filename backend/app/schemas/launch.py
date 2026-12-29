@@ -463,6 +463,7 @@ class MetricsOut(BaseModel):
     likes: int | None
     submitted_at: datetime | None
     confirmed_at: datetime | None
+    from_instagram: bool  # read from the page's Instagram account, not sent in
     has_screenshot: bool
 
 

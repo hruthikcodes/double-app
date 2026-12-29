@@ -142,6 +142,22 @@ class PortfolioImageOut(ORMModel):
     created_at: datetime
 
 
+class InstagramOut(BaseModel):
+    available: bool  # can be connected
+    username: str | None  # connected as
+    synced_at: datetime | None
+    needs_login: bool  # access ended; they have to connect again
+
+
+class InstagramLoginIn(BaseModel):
+    code: Annotated[str, Field(min_length=1, max_length=1000)]
+    state: Annotated[str, Field(min_length=1, max_length=1000)]
+
+
+class LoginPage(BaseModel):
+    url: str  # on instagram.com
+
+
 class InfluencerProfileOut(BaseModel):
     id: uuid.UUID
     user_id: uuid.UUID
@@ -173,11 +189,16 @@ class InfluencerProfileOut(BaseModel):
     created_at: datetime
     audience: AudienceOut
     portfolio: list[PortfolioImageOut]  # designers only
+    instagram: InstagramOut
 
 
 class AdminInfluencerOut(InfluencerProfileOut):
     user_email: str
     user_full_name: str
+    review_key: str  # goes back with an approval, to show what was on screen
+
+
+ReviewKey = Annotated[str | None, Field(max_length=32)]
 
 
 class AdminInfluencerListItem(ORMModel):
@@ -198,6 +219,7 @@ class AdminInfluencerListItem(ORMModel):
 class VerificationDecision(BaseModel):
     status: Literal["verified", "rejected"]
     note: Annotated[str | None, StringConstraints(strip_whitespace=True, max_length=1000)] = None
+    review_key: ReviewKey = None  # needed to approve
 
     @model_validator(mode="after")
     def _note_when_rejecting(self) -> "VerificationDecision":
@@ -208,6 +230,7 @@ class VerificationDecision(BaseModel):
 
 class OwnershipDecision(BaseModel):
     verified: bool
+    review_key: ReviewKey = None  # needed to confirm
 
 
 class HandleAvailability(BaseModel):

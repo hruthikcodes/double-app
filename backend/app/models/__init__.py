@@ -13,6 +13,7 @@ from app.models.influencer import (
     InfluencerProfile,
     PortfolioImage,
 )
+from app.models.instagram import InstagramAccount
 from app.models.launch import (
     LaunchBooking,
     LaunchCampaign,
@@ -44,6 +45,7 @@ __all__ = [
     "DealEvent",
     "InfluencerPayout",
     "InfluencerProfile",
+    "InstagramAccount",
     "Invoice",
     "InvoiceCounter",
     "LaunchBooking",

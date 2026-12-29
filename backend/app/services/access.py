@@ -107,7 +107,7 @@ def assert_can_redeem_at(db: Session, user: User, branch_id: uuid.UUID) -> Branc
     return branch
 
 
-def _lock[T](db: Session, row: T) -> T:
+def lock_row[T](db: Session, row: T) -> T:
     """Lock a row for this request and reload it, in case it changed while we waited.
 
     `key_share` still lets others add rows that point at it, such as a visitor's click on a
@@ -125,7 +125,7 @@ def campaign_for(
     if is_admin(user) or (
         user.role == Role.business_owner and campaign.business.owner_user_id == user.id
     ):
-        return _lock(db, campaign) if lock else campaign
+        return lock_row(db, campaign) if lock else campaign
     raise forbidden("This campaign isn't yours.")
 
 
@@ -133,7 +133,7 @@ def my_influencer_profile(db: Session, user: User, *, lock: bool = False) -> Inf
     profile = db.scalar(select(InfluencerProfile).where(InfluencerProfile.user_id == user.id))
     if profile is None:
         raise AppError(404, "no_profile", "Create your influencer profile first.")
-    return _lock(db, profile) if lock else profile
+    return lock_row(db, profile) if lock else profile
 
 
 def deal_for(db: Session, user: User, deal_id: uuid.UUID, *, lock: bool = False) -> Deal:
@@ -145,7 +145,7 @@ def deal_for(db: Session, user: User, deal_id: uuid.UUID, *, lock: bool = False)
         or (user.role == Role.business_owner and deal.campaign.business.owner_user_id == user.id)
         or (user.role == Role.influencer and deal.influencer.user_id == user.id)
     ):
-        return _lock(db, deal) if lock else deal
+        return lock_row(db, deal) if lock else deal
     raise forbidden("This deal isn't yours.")
 
 
@@ -158,7 +158,7 @@ def launch_campaign_for(
     if is_admin(user) or (
         user.role == Role.business_owner and campaign.business.owner_user_id == user.id
     ):
-        return _lock(db, campaign) if lock else campaign
+        return lock_row(db, campaign) if lock else campaign
     raise forbidden("This campaign isn't yours.")
 
 
@@ -175,8 +175,8 @@ def booking_for(
         or (user.role == Role.influencer and booking.influencer.user_id == user.id)
     ):
         if lock:
-            _lock(db, booking.campaign)
-            _lock(db, booking)
+            lock_row(db, booking.campaign)
+            lock_row(db, booking)
         return booking
     raise forbidden("This booking isn't yours.")
 

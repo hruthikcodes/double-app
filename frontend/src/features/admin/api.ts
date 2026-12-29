@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import type {
   AdminBusinessListItem,
   AdminInfluencer,
@@ -33,29 +33,28 @@ export function useAdminInfluencer(id: string) {
   return useQuery({ queryKey: ["admin", "influencer", id], queryFn: () => api<AdminInfluencer>(`/admin/influencers/${id}`) });
 }
 
-export function useDecideVerification(id: string) {
+function useDecision<Body extends object>(id: string, what: "verification" | "ownership") {
   const qc = useQueryClient();
+  const key = ["admin", "influencer", id];
   return useMutation({
-    mutationFn: (body: { status: "verified" | "rejected"; note?: string }) =>
-      api<AdminInfluencer>(`/admin/influencers/${id}/verification`, { method: "POST", body }),
+    mutationFn: (body: Body) =>
+      api<AdminInfluencer>(`/admin/influencers/${id}/${what}`, {
+        method: "POST",
+        body: { ...body, review_key: qc.getQueryData<AdminInfluencer>(key)?.review_key },
+      }),
     onSuccess: (data) => {
-      qc.setQueryData(["admin", "influencer", id], data);
+      qc.setQueryData(key, data);
       void qc.invalidateQueries({ queryKey: ["admin", "influencers"] });
+    },
+    onError: (e) => {
+      if (e instanceof ApiError && e.code === "profile_changed") void qc.invalidateQueries({ queryKey: key });
     },
   });
 }
 
-export function useDecideOwnership(id: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (verified: boolean) =>
-      api<AdminInfluencer>(`/admin/influencers/${id}/ownership`, { method: "POST", body: { verified } }),
-    onSuccess: (data) => {
-      qc.setQueryData(["admin", "influencer", id], data);
-      void qc.invalidateQueries({ queryKey: ["admin", "influencers"] });
-    },
-  });
-}
+export const useDecideVerification = (id: string) =>
+  useDecision<{ status: "verified" | "rejected"; note?: string }>(id, "verification");
+export const useDecideOwnership = (id: string) => useDecision<{ verified: boolean }>(id, "ownership");
 
 export function useAdminBusinesses(params: { q?: string; status?: BusinessStatus | ""; page: number }) {
   return useQuery({

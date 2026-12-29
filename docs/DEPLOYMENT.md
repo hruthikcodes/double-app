@@ -205,8 +205,8 @@ own public IP, so test from another machine.
 ## Security notes
 
 - Secrets live only in `/opt/double/backend/.env` (600, owned by `double`), never in Git.
-- Rotating `SECRET_KEY` signs everyone out. Rotating `HASH_SECRET` resets duplicate-phone
-  detection for existing codes.
+- Rotating `SECRET_KEY` signs everyone out, and creators have to connect Instagram again. Rotating
+  `HASH_SECRET` resets duplicate-phone detection for existing codes.
 - Nginx sends a strict Content-Security-Policy, `X-Frame-Options: DENY`, `nosniff`, a referrer
   policy, a permissions policy (camera only for this site, used by the QR scanner) and COOP. It
   limits `/api` to 20 requests/s per IP (burst 40) and request bodies to 6 MB; the app allows

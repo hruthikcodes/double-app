@@ -220,6 +220,27 @@ Campaign money goes on `launch_ledger`, which settles that campaign's invoices. 
 fits (the invoice was paid another way) isn't booked; admins are asked to refund it. Test keys move
 no real money, so only admins can use them and nothing is booked.
 
+## Instagram
+
+A creator logs in on instagram.com and comes back to `/app/instagram` with a code; `state` is a
+signed token for that user, so nobody can slip their own login into someone else's session.
+`services/instagram_accounts.py` accepts it only when the username is the profile's handle: that
+proves ownership without a bio code. One Instagram account can stand behind one page.
+
+- **What we keep** (`instagram_accounts`): the account's ids and username, and an access token that
+  only allows reading, encrypted with a key derived from `SECRET_KEY` (`security.seal`). After
+  changing `SECRET_KEY`, people simply connect again.
+- **Once a day** the hourly job reads each account: the follower count, and the numbers of the page's
+  Launch Campaign posts for two weeks after posting. Those count as confirmed; numbers the NextBanyan
+  team confirmed by hand are never replaced. Tokens last 60 days and are renewed after 30. When access
+  has ended, the page is told once to connect again.
+- **While connected** a page can't type its follower count, and a jump in it needs no new check.
+  Following a rename on Instagram is fine; any other handle disconnects and starts the checks over.
+- **Leaving:** Disconnect in the profile, or remove the app at Instagram, which calls a signed
+  webhook. The token goes at once; the ids stay, because people usually ask Meta to have their data
+  deleted after removing the app, and Meta only sends an id. That request also erases the post
+  numbers we read. `/data-deletion` explains it to them.
+
 ## Auth and sessions
 
 - Passwords: argon2id (m=19 MiB, t=2, p=1 — OWASP baseline, sized for a 1 GB server). Unknown
@@ -237,9 +258,9 @@ no real money, so only admins can use them and nothing is booked.
   tabs refreshing at once.
 - Every password change goes through `set_password`: it revokes all refresh tokens and reset links,
   and `sessions_valid_from` ends access tokens at once. Logging in, refreshing and changing a
-  password lock the user's row, so no session slips through in between. Reset links are emailed (three an hour at
-  most); until email is set up, admins create them with `double-manage reset-link`. Links carry
-  their token after a `#`, so it never reaches a server log.
+  password lock the user's row, so no session slips through in between. Reset links are emailed
+  (three an hour at most); until email is set up, admins create them with `double-manage reset-link`.
+  Links carry their token after a `#`, so it never reaches a server log.
 - Rate limits (slowapi, per process): signup, login, refresh, forgot/reset password; code issuing
   and redeeming get DB-backed limits too.
 
@@ -248,7 +269,9 @@ no real money, so only admins can use them and nothing is booked.
 Brands choose and pay by a creator's handle and numbers, so the badge covers exactly what the team
 saw. A new handle, platform or profile link needs a new check (ownership too). So do audience
 changes, and follower, reach or share numbers more than 25% above the last approved ones
-(`approved_numbers`), however small the steps.
+(`approved_numbers`), however small the steps. An approval carries a fingerprint of what was on the
+admin's screen (`review_key`) and is refused if the page changed since, so nobody can swap in a
+famous handle just before the button is pressed.
 
 ## Authorisation
 

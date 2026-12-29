@@ -27,6 +27,7 @@ import {
   useSubmitDraft,
   useSubmitMetrics,
 } from "@/features/launch/api";
+import { useMyProfile } from "@/features/influencer/api";
 import { DraftView, MetricsLine, PaymentsList, Timeline } from "@/features/launch/BookingParts";
 import { OfferPreview } from "@/features/launch/OfferPreview";
 import { errorMessage } from "@/lib/api";
@@ -251,6 +252,8 @@ function InsightsForm({ booking }: { booking: BookingDetail }) {
   const toast = useToast();
   const [values, setValues] = useState({ views: "", reach: "", shares: "", likes: "" });
   const [file, setFile] = useState<File | null>(null);
+  const instagram = useMyProfile().data?.instagram;
+  const automatic = !!instagram?.username && !instagram.needs_login;
   return (
     <form
       className="flex flex-col gap-3"
@@ -260,7 +263,11 @@ function InsightsForm({ booking }: { booking: BookingDetail }) {
         submit.mutate({ file, ...values }, { onSuccess: () => toast.success("Insights sent."), onError: (err) => toast.error(errorMessage(err)) });
       }}
     >
-      <p className="text-sm text-muted">A day after posting, send the numbers from Instagram insights with a screenshot. Brands see them; NextBanyan checks them.</p>
+      <p className="text-sm text-muted">
+        {automatic
+          ? "You connected Instagram, so a post's or reel's numbers arrive by themselves within about two days. Only send them if they don't, or for a story."
+          : "A day after posting, send the numbers from Instagram insights with a screenshot. Brands see them; NextBanyan checks them."}
+      </p>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {(["views", "reach", "shares", "likes"] as const).map((k) => (
           <TextField key={k} label={k[0].toUpperCase() + k.slice(1)} inputMode="numeric" value={values[k]} onChange={(e) => setValues({ ...values, [k]: e.target.value })} />

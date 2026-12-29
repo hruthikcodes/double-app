@@ -132,8 +132,8 @@ export default function AdminInfluencerPage() {
                 <Card>
                   <CardHeader title="Insights screenshot" description="Compare it with the numbers on the left." />
                   {p.has_insights ? (
-                    <a href={insightsUrl(p.id)} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-2xl border border-line bg-cream">
-                      <img src={insightsUrl(p.id)} alt={`Insights screenshot from @${p.handle}`} className="max-h-[32rem] w-full object-contain" />
+                    <a href={`${insightsUrl(p.id)}?v=${p.review_key}`} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-2xl border border-line bg-cream">
+                      <img src={`${insightsUrl(p.id)}?v=${p.review_key}`} alt={`Insights screenshot from @${p.handle}`} className="max-h-[32rem] w-full object-contain" />
                       <span className="block px-3 py-2 text-xs text-muted">Open full size</span>
                     </a>
                   ) : (
@@ -146,6 +146,12 @@ export default function AdminInfluencerPage() {
                   title="Ownership check"
                   description="Open the profile and look for the code in the bio."
                 />
+                {p.instagram.username && (
+                  <p className="mb-3 rounded-2xl bg-mint px-4 py-3 text-sm">
+                    They logged in to Instagram as <span className="font-bold">@{p.instagram.username}</span>, so there's no code to
+                    look for. Followers come from there, last read {formatDateTime(p.instagram.synced_at)}.
+                  </p>
+                )}
                 <p className="mb-3 text-sm">
                   Code:{" "}
                   <code className="rounded-lg bg-cream px-2 py-1 font-mono font-bold">{p.ownership_code ?? "—"}</code>
@@ -154,9 +160,9 @@ export default function AdminInfluencerPage() {
                 <div className="flex flex-wrap gap-2">
                   <Button
                     variant={p.ownership_verified_at ? "secondary" : "primary"}
-                    loading={ownership.isPending && ownership.variables === true}
+                    loading={ownership.isPending && ownership.variables.verified}
                     onClick={() =>
-                      ownership.mutate(true, {
+                      ownership.mutate({ verified: true }, {
                         onSuccess: () => toast.success(`Confirmed: @${p.handle} is theirs.`),
                         onError: (err) => toast.error(errorMessage(err)),
                       })
@@ -167,8 +173,8 @@ export default function AdminInfluencerPage() {
                   {p.ownership_verified_at && (
                     <Button
                       variant="danger"
-                      loading={ownership.isPending && ownership.variables === false}
-                      onClick={() => ownership.mutate(false, { onSuccess: () => toast.success("Ownership check cleared.") })}
+                      loading={ownership.isPending && !ownership.variables.verified}
+                      onClick={() => ownership.mutate({ verified: false }, { onSuccess: () => toast.success("Ownership check cleared.") })}
                     >
                       Clear
                     </Button>

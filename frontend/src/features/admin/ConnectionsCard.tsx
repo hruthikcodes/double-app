@@ -20,6 +20,11 @@ const TEXT: Record<Connection["key"], { name: string; on: string; off: string }>
     on: "Brands can pay invoices and campaigns by UPI, card or net banking.",
     off: "Brands pay by bank transfer or UPI, and you record it yourself.",
   },
+  instagram: {
+    name: "Instagram",
+    on: "Creators can log in to Instagram to prove a page is theirs. Its followers and campaign results then come from there.",
+    off: "You check bio codes and insights screenshots yourself.",
+  },
 };
 
 function State({ connection: c }: { connection: Connection }) {

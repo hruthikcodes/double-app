@@ -1,6 +1,6 @@
 import uuid
 
-from fastapi import APIRouter, File, Query, UploadFile, status
+from fastapi import APIRouter, File, Query, Request, UploadFile, status
 from fastapi.responses import FileResponse
 
 from app.api.deps import (
@@ -9,10 +9,12 @@ from app.api.deps import (
     InfluencerOrAdmin,
     InfluencerUser,
     OptionalUser,
+    client_ip,
 )
 from app.core import storage
 from app.core.config import get_settings
 from app.core.errors import AppError, forbidden, not_found
+from app.core.rate_limit import limiter
 from app.core.validators import normalize_handle
 from app.models import InfluencerProfile, PortfolioImage
 from app.models.enums import VerificationStatus
@@ -22,8 +24,10 @@ from app.schemas.influencer import (
     InfluencerProfileIn,
     InfluencerProfileOut,
     InfluencerProfileUpdate,
+    InstagramLoginIn,
+    LoginPage,
 )
-from app.services import access
+from app.services import access, instagram_accounts
 from app.services import influencers as svc
 
 router = APIRouter(prefix="/influencers", tags=["influencers"])
@@ -61,15 +65,42 @@ def get_profile(user: InfluencerUser, db: DbSession) -> InfluencerProfileOut:
 def update_profile(
     body: InfluencerProfileUpdate, user: InfluencerUser, db: DbSession
 ) -> InfluencerProfileOut:
-    profile = access.my_influencer_profile(db, user)
+    profile = access.my_influencer_profile(db, user, lock=True)
     svc.update_profile(db, profile, body, user)
+    db.commit()
+    return svc.profile_out(db, profile)
+
+
+@router.post("/me/instagram/start", response_model=LoginPage)
+@limiter.limit("10/minute")
+def start_instagram(request: Request, user: InfluencerUser, db: DbSession) -> LoginPage:
+    return LoginPage(url=instagram_accounts.start(db, user))
+
+
+@router.post("/me/instagram", response_model=InfluencerProfileOut)
+@limiter.limit("10/minute")
+def connect_instagram(
+    request: Request, body: InstagramLoginIn, user: InfluencerUser, db: DbSession
+) -> InfluencerProfileOut:
+    """They're back from logging in on instagram.com."""
+    profile = instagram_accounts.finish(db, user, body.code, body.state, client_ip(request))
+    db.commit()
+    return svc.profile_out(db, profile)
+
+
+@router.delete("/me/instagram", response_model=InfluencerProfileOut)
+def disconnect_instagram(
+    request: Request, user: InfluencerUser, db: DbSession
+) -> InfluencerProfileOut:
+    profile = access.my_influencer_profile(db, user, lock=True)
+    instagram_accounts.disconnect(db, profile, user, client_ip(request))
     db.commit()
     return svc.profile_out(db, profile)
 
 
 @router.put("/me/audience", response_model=InfluencerProfileOut)
 def set_audience(body: AudienceIn, user: InfluencerUser, db: DbSession) -> InfluencerProfileOut:
-    profile = access.my_influencer_profile(db, user)
+    profile = access.my_influencer_profile(db, user, lock=True)
     svc.set_audience(db, profile, body, user)
     db.commit()
     db.refresh(profile)
@@ -80,7 +111,7 @@ def set_audience(body: AudienceIn, user: InfluencerUser, db: DbSession) -> Influ
 def upload_insights(
     user: InfluencerUser, db: DbSession, file: UploadFile = File(...)
 ) -> InfluencerProfileOut:
-    profile = access.my_influencer_profile(db, user)
+    profile = access.my_influencer_profile(db, user, lock=True)
     data = file.file.read(get_settings().max_upload_bytes + 1)
     svc.upload_insights(db, profile, data, user)
     db.commit()

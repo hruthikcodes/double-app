@@ -1,8 +1,11 @@
 """Creator profiles (influencers, pages and meme designers), audience data, insights screenshots,
 portfolios, the bio-code ownership check and admin verification."""
 
+import hashlib
+import json
 import secrets
 import uuid
+from urllib.parse import urlsplit
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
@@ -21,7 +24,7 @@ from app.models import (
     PortfolioImage,
     User,
 )
-from app.models.enums import AccountType, DealStatus, VerificationStatus
+from app.models.enums import AccountType, DealStatus, Platform, VerificationStatus
 from app.schemas.common import PageParams
 from app.schemas.geo import CityOut
 from app.schemas.influencer import (
@@ -35,10 +38,11 @@ from app.schemas.influencer import (
     InfluencerProfileOut,
     InfluencerProfileUpdate,
     LocalityShareOut,
+    OwnershipDecision,
     PortfolioImageOut,
     VerificationDecision,
 )
-from app.services import audit, notifications
+from app.services import audit, instagram_accounts, notifications
 from app.services.codes import ALPHABET
 
 AGE_ORDER = ["13-17", "18-24", "25-34", "35-44", "45+"]
@@ -129,6 +133,7 @@ def profile_out(db: Session, profile: InfluencerProfile) -> InfluencerProfileOut
         portfolio=[PortfolioImageOut.model_validate(i) for i in profile.portfolio]
         if profile.is_designer
         else [],
+        instagram=instagram_accounts.overview(db, profile),
     )
 
 
@@ -139,7 +144,32 @@ def admin_profile_out(db: Session, profile: InfluencerProfile) -> AdminInfluence
         **profile_out(db, profile).model_dump(),
         user_email=user.email,
         user_full_name=user.full_name,
+        review_key=review_key(profile),
     )
+
+
+def review_key(profile: InfluencerProfile) -> str:
+    """Stands for everything the team checks. Approvals carry the key of what was on screen, so a
+    page can't show its own handle and swap in a famous one just before the button is pressed."""
+    seen = [
+        profile.handle,
+        profile.platform,
+        profile.profile_url,
+        profile.account_type,
+        _numbers(profile),
+        profile.insights_screenshot_path,
+        *(sorted(shares) for shares in _audience_signature(profile)),
+        sorted(str(image.id) for image in profile.portfolio),
+    ]
+    return hashlib.sha256(json.dumps(seen).encode()).hexdigest()[:16]
+
+
+def _require_unchanged(profile: InfluencerProfile, key: str | None) -> None:
+    if key != review_key(profile):
+        raise conflict(
+            f"@{profile.handle} changed while you were looking. Check it again before approving.",
+            code="profile_changed",
+        )
 
 
 def handle_available(db: Session, handle: str, exclude: uuid.UUID | None = None) -> bool:
@@ -200,12 +230,15 @@ def update_profile(
     db: Session, profile: InfluencerProfile, data: InfluencerProfileUpdate, actor: User
 ) -> InfluencerProfile:
     changes = data.model_dump(exclude_unset=True)
+    login = instagram_accounts.connected(db, profile)
+    if login is not None:
+        changes.pop("follower_count", None)  # Instagram tells us
     if changes.get("handle") and not handle_available(db, changes["handle"], exclude=profile.id):
         raise conflict("That handle is already taken on NextBanyan.", code="handle_taken")
     if "home_city_id" in changes:
         _check_city(db, changes["home_city_id"])
     old_handle, old_type = profile.handle, profile.account_type
-    old_account = (profile.handle, profile.platform, profile.profile_url)
+    old_platform, old_link = profile.platform, profile.profile_url
     approved = profile.approved_numbers or _numbers(profile)
     required = {
         "display_name",
@@ -223,7 +256,11 @@ def update_profile(
         if field in ("niches", "languages"):
             value = list(dict.fromkeys(v.value if hasattr(v, "value") else v for v in value))
         setattr(profile, field, value)
-    moved = (profile.handle, profile.platform, profile.profile_url) != old_account
+    renamed_there = login is not None and profile.handle == login.username
+    moved = profile.platform != old_platform or (profile.handle != old_handle and not renamed_there)
+    new_link = profile.profile_url not in (old_link, None) and not _own_link(profile)
+    if moved:
+        instagram_accounts.disconnect(db, profile, actor, None)
     if moved and profile.ownership_verified_at is not None:
         # The bio code was checked on the old account; check it again on the new one.
         profile.ownership_verified_at = None
@@ -239,7 +276,7 @@ def update_profile(
         _account_type_changed(db, profile, old_type, actor)
     if profile.verification_status == VerificationStatus.verified:
         profile.approved_numbers = approved
-        if moved:
+        if moved or new_link:
             _send_back_for_review(
                 db,
                 profile,
@@ -258,6 +295,16 @@ def update_profile(
                 "numbers",
             )
     return profile
+
+
+def _own_link(profile: InfluencerProfile) -> bool:
+    """Whether the link simply leads to this handle's page, so there's nothing new to check."""
+    parts = urlsplit(profile.profile_url or "")
+    site = {Platform.instagram: "instagram.com", Platform.youtube: "youtube.com"}
+    return (
+        parts.netloc.lower().removeprefix("www.") == site.get(profile.platform)
+        and parts.path.strip("/").removeprefix("@").lower() == profile.handle
+    )
 
 
 # Brands choose and pay by these, so "verified" has to mean the team saw them.
@@ -327,9 +374,16 @@ def _account_type_changed(
 
 
 def decide_ownership(
-    db: Session, profile: InfluencerProfile, verified: bool, actor: User, ip: str | None
+    db: Session,
+    profile: InfluencerProfile,
+    decision: OwnershipDecision,
+    actor: User,
+    ip: str | None,
 ) -> InfluencerProfile:
     """An admin found (or didn't find) the creator's BANYAN-XXXXXX code in their bio."""
+    verified = decision.verified
+    if verified:
+        _require_unchanged(profile, decision.review_key)
     if profile.ownership_code is None:
         profile.ownership_code = new_ownership_code(db)
     was = profile.ownership_verified_at is not None
@@ -527,6 +581,8 @@ def decide_verification(
     actor: User,
     ip: str | None,
 ) -> InfluencerProfile:
+    if decision.status == "verified":
+        _require_unchanged(profile, decision.review_key)
     if decision.status == "verified" and profile.is_designer:
         if len(profile.portfolio) < PORTFOLIO_MIN:
             raise AppError(

@@ -1,3 +1,5 @@
+from typing import Any
+
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -5,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.models import AuditLog, InfluencerProfile, Notification
 from app.models.enums import Role, VerificationStatus
 from tests.conftest import ClientFor, MakeUser
-from tests.factories import PNG_BYTES, city, locality, make_influencer
+from tests.factories import PNG_BYTES, city, locality, make_influencer, seen
 
 PROFILE = {
     "display_name": "Foodie Raj",
@@ -73,6 +75,9 @@ def test_handle_must_be_unique(client_for: ClientFor, make_user: MakeUser) -> No
     assert avail.json() == {"handle": "foodieraj", "available": False}
     mine = first.get("/api/v1/influencers/handle-available", params={"handle": "foodieraj"})
     assert mine.json()["available"] is True  # your own handle counts as available
+    for handle, status in (("_food.raj_", 200), (".foodraj", 422), ("foodraj.", 422)):
+        res = second.get("/api/v1/influencers/handle-available", params={"handle": handle})
+        assert res.status_code == status, handle  # what Instagram allows
     assert (
         second.get("/api/v1/influencers/handle-available", params={"handle": "a b"}).status_code
         == 422
@@ -191,7 +196,11 @@ def test_admin_verification(client_for: ClientFor, make_user: MakeUser, db: Sess
     pid = c.post("/api/v1/influencers/me", json=PROFILE).json()["id"]
     admin = client_for(make_user(Role.admin))
 
-    early = admin.post(f"/api/v1/admin/influencers/{pid}/verification", json={"status": "verified"})
+    def approve() -> Any:
+        body = {"status": "verified", "review_key": seen(admin, pid)}
+        return admin.post(f"/api/v1/admin/influencers/{pid}/verification", json=body)
+
+    early = approve()
     assert early.status_code == 409 and early.json()["error"]["code"] == "missing_insights"
 
     c.put("/api/v1/influencers/me/audience", json=_audience(db))
@@ -214,9 +223,7 @@ def test_admin_verification(client_for: ClientFor, make_user: MakeUser, db: Sess
     c.post("/api/v1/influencers/me/insights", files={"file": ("x.png", PNG_BYTES, "image/png")})
     assert c.get("/api/v1/influencers/me").json()["verification_status"] == "pending"
 
-    approved = admin.post(
-        f"/api/v1/admin/influencers/{pid}/verification", json={"status": "verified"}
-    )
+    approved = approve()
     assert approved.status_code == 200
     detail = approved.json()
     assert detail["verification_status"] == "verified" and detail["user_email"] == infl_user.email

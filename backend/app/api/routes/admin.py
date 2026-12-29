@@ -58,7 +58,9 @@ from app.schemas.launch import LaunchQueue
 from app.schemas.redemption import RedemptionOut, ReviewIn, VerifyResult
 from app.schemas.report import AdminOverview
 from app.services import (
+    access,
     audit,
+    instagram,
     launch_reports,
     mailer,
     platform_settings,
@@ -87,11 +89,11 @@ def list_influencers(
     return Page(items=items, total=total, page=params.page, page_size=params.page_size)
 
 
-def _profile(db: DbSession, profile_id: uuid.UUID) -> InfluencerProfile:
+def _profile(db: DbSession, profile_id: uuid.UUID, *, lock: bool = False) -> InfluencerProfile:
     profile = db.get(InfluencerProfile, profile_id)
     if profile is None:
         raise not_found("Influencer")
-    return profile
+    return access.lock_row(db, profile) if lock else profile
 
 
 @router.get("/influencers/{profile_id}", response_model=AdminInfluencerOut)
@@ -107,7 +109,7 @@ def decide_verification(
     admin: AdminUser,
     db: DbSession,
 ) -> AdminInfluencerOut:
-    profile = _profile(db, profile_id)
+    profile = _profile(db, profile_id, lock=True)
     influencer_svc.decide_verification(db, profile, body, admin, client_ip(request))
     db.commit()
     return influencer_svc.admin_profile_out(db, profile)
@@ -122,8 +124,8 @@ def decide_ownership(
     db: DbSession,
 ) -> AdminInfluencerOut:
     """Record whether the creator's BANYAN-XXXXXX code was found in their bio."""
-    profile = _profile(db, profile_id)
-    influencer_svc.decide_ownership(db, profile, body.verified, admin, client_ip(request))
+    profile = _profile(db, profile_id, lock=True)
+    influencer_svc.decide_ownership(db, profile, body, admin, client_ip(request))
     db.commit()
     return influencer_svc.admin_profile_out(db, profile)
 
@@ -288,7 +290,8 @@ def connections(_: AdminUser) -> list[ConnectionOut]:
             is_on=razorpay.enabled(),
             is_test=razorpay.is_test(),
             problem=razorpay.last_problem,
-        )
+        ),
+        ConnectionOut(key="instagram", is_on=instagram.enabled(), problem=instagram.last_problem),
     ]
 
 

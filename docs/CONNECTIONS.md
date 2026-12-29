@@ -105,3 +105,45 @@ themselves. Razorpay keeps a fee from each payment and sends the rest to your ba
 
 Refunds stay in your hands: refund in the Razorpay dashboard, then record the refund on the campaign.
 If someone pays an invoice that was already paid another way, you get a "Refund needed" notice.
+
+## Instagram
+
+Creators log in on instagram.com to prove a page is theirs, without a code in the bio. From then on
+the page's follower count, and the views, reach, shares and likes of its Launch Campaign posts, come
+from Instagram once a day instead of from screenshots. NextBanyan can only read: it can't post or see
+messages. It works with Instagram's Business and Creator accounts; stories still need a screenshot.
+
+1. **Create an app** at <https://developers.facebook.com>, use case "Other", type "Business" (the app
+   you made for WhatsApp works too), and add the product **Instagram**.
+2. **Open** Instagram → API setup with Instagram login → 3. Set up Instagram business login →
+   Business login settings, and enter:
+
+   | Field | Value |
+   |---|---|
+   | OAuth redirect URIs | `https://nextbanyan.in/app/instagram` |
+   | Deauthorize callback URL | `https://nextbanyan.in/api/v1/webhooks/instagram/removed` |
+   | Data deletion request URL | `https://nextbanyan.in/api/v1/webhooks/instagram/delete-data` |
+
+3. **Enter the settings:**
+
+   ```
+   INSTAGRAM_APP_ID=…          (Business login settings; not the ID at the top of the dashboard)
+   INSTAGRAM_APP_SECRET=…      (same place)
+   META_APP_SECRET=…           (App settings → Basic)
+   ```
+
+4. **Test it with your own page first:** add its Instagram account to the app under Instagram → API
+   setup with Instagram login (the account must be public), restart, then log in to NextBanyan as
+   that page → Profile → "Connect Instagram".
+5. **Ask Meta to approve it.** Until then only accounts you added in step 4 can connect; everyone else
+   sees an error from Instagram, so do this before telling creators about it. Request **Advanced
+   Access** for `instagram_business_basic` and `instagram_business_manage_insights` under App Review.
+   Meta wants:
+   - a verified business (Business Verification, with your business documents);
+   - an app icon, a business email and the address of your privacy policy page;
+   - for each permission, a sentence on why you need it and a screen recording that shows it: connect
+     a page, then its follower count on the profile (basic) and a post's results in a campaign
+     (insights).
+
+If someone removes NextBanyan in their Instagram settings, we lose access at once. If they ask
+Instagram to have their data deleted, the results read from their posts are erased too.

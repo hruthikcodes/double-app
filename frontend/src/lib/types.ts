@@ -246,9 +246,19 @@ export type InfluencerProfile = {
   created_at: string;
   audience: Audience;
   portfolio: { id: string; created_at: string }[];
+  instagram: InstagramConnection;
 };
 
-export type AdminInfluencer = InfluencerProfile & { user_email: string; user_full_name: string };
+/** The page's Instagram account, connected by its owner logging in there. */
+export type InstagramConnection = {
+  available: boolean;
+  username: string | null;
+  synced_at: string | null;
+  needs_login: boolean;
+};
+
+/** `review_key` stands for what the team is looking at; an approval sends it back. */
+export type AdminInfluencer = InfluencerProfile & { user_email: string; user_full_name: string; review_key: string };
 export type AdminInfluencerListItem = {
   id: string;
   display_name: string;
@@ -722,7 +732,7 @@ export type InvoiceListItem = Pick<
 
 /** An outside service the platform can use. */
 export type Connection = {
-  key: "email" | "whatsapp" | "razorpay";
+  key: "email" | "whatsapp" | "razorpay" | "instagram";
   is_on: boolean;
   is_test: boolean;
   problem: string | null;
@@ -1042,6 +1052,7 @@ export type Booking = {
     likes: number | null;
     submitted_at: string | null;
     confirmed_at: string | null;
+    from_instagram: boolean;
     has_screenshot: boolean;
   };
   conversions: number | null;

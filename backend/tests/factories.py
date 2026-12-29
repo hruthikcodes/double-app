@@ -73,6 +73,11 @@ def make_business(
     return business, branch
 
 
+def seen(client: Any, profile_id: Any) -> str:
+    """What an admin's screen sends along with an approval: the key of what it showed."""
+    return str(client.get(f"/api/v1/admin/influencers/{profile_id}").json()["review_key"])
+
+
 def make_influencer(
     db: Session,
     user: User,

@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.models import AuditLog, InfluencerProfile, Notification
 from app.models.enums import Role, VerificationStatus
 from tests.conftest import ClientFor, MakeUser
-from tests.factories import make_influencer
+from tests.factories import make_influencer, seen
 
 MEME_PAGE = {
     "display_name": "Hyderabad Memes",
@@ -84,7 +84,8 @@ def test_admin_confirms_ownership(client_for: ClientFor, make_user: MakeUser, db
         == 403
     )
 
-    res = client_for(admin).post(url, json={"verified": True})
+    ops = client_for(admin)
+    res = ops.post(url, json={"verified": True, "review_key": seen(ops, page.id)})
     assert res.status_code == 200, res.text
     body = res.json()
     assert body["ownership_verified_at"] is not None
@@ -112,7 +113,9 @@ def test_handle_change_needs_a_new_ownership_check(
     inf_user = make_user(Role.influencer)
     c = client_for(inf_user)
     pid = c.post("/api/v1/influencers/me", json=MEME_PAGE).json()["id"]
-    client_for(admin).post(f"/api/v1/admin/influencers/{pid}/ownership", json={"verified": True})
+    ops = client_for(admin)
+    confirm = {"verified": True, "review_key": seen(ops, pid)}
+    ops.post(f"/api/v1/admin/influencers/{pid}/ownership", json=confirm)
 
     res = c.patch("/api/v1/influencers/me", json={"rate_post_paise": 350000})
     assert res.json()["ownership_verified_at"] is not None  # unrelated edits keep it
