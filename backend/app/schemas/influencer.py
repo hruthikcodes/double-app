@@ -137,6 +137,11 @@ class AudienceOut(BaseModel):
     ages: list[AgeShareOut]
 
 
+class PortfolioImageOut(ORMModel):
+    id: uuid.UUID
+    created_at: datetime
+
+
 class InfluencerProfileOut(BaseModel):
     id: uuid.UUID
     user_id: uuid.UUID
@@ -167,6 +172,7 @@ class InfluencerProfileOut(BaseModel):
     verified_at: datetime | None
     created_at: datetime
     audience: AudienceOut
+    portfolio: list[PortfolioImageOut]  # designers only
 
 
 class AdminInfluencerOut(InfluencerProfileOut):

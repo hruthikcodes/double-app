@@ -17,11 +17,14 @@ export type OfferTerms = {
   paymentTerms: string;
   guidelines?: string[];
   dosAndDonts?: string | null;
+  /** Set for a meme designer's offer: paid per approved design, due before posting starts. */
+  designDueAt?: string | null;
 };
 
-/** What a page owner sees before accepting: the money first, then exactly what to make. */
+/** What a page owner or designer sees before accepting: the money first, then exactly what to make. */
 export function OfferPreview({ offer, footer, className }: { offer: OfferTerms; footer?: ReactNode; className?: string }) {
   const hasBonus = offer.bonusPaise > 0 && !!offer.bonusCondition;
+  const isDesign = !!offer.designDueAt;
   return (
     <div className={clsx("flex flex-col gap-4", className)}>
       <div>
@@ -31,7 +34,7 @@ export function OfferPreview({ offer, footer, className }: { offer: OfferTerms; 
       </div>
       <dl className="rounded-2xl bg-mint/60 p-4 text-sm">
         <div className="flex items-baseline justify-between gap-3">
-          <dt className="text-muted">Base on verified delivery</dt>
+          <dt className="text-muted">{isDesign ? "Your fee, once the brand approves" : "Base on verified delivery"}</dt>
           <dd className="text-2xl font-extrabold tabular-nums text-forest">{formatINR(offer.basePaise)}</dd>
         </div>
         {hasBonus && (
@@ -40,10 +43,12 @@ export function OfferPreview({ offer, footer, className }: { offer: OfferTerms; 
             <dd className="font-bold tabular-nums">{formatINR(offer.bonusPaise)}</dd>
           </div>
         )}
-        <div className="mt-3 flex justify-between gap-3 border-t border-forest/15 pt-3">
-          <dt className="font-bold">Maximum earnings</dt>
-          <dd className="font-extrabold tabular-nums">{formatINR(offer.basePaise + (hasBonus ? offer.bonusPaise : 0))}</dd>
-        </div>
+        {!isDesign && (
+          <div className="mt-3 flex justify-between gap-3 border-t border-forest/15 pt-3">
+            <dt className="font-bold">Maximum earnings</dt>
+            <dd className="font-extrabold tabular-nums">{formatINR(offer.basePaise + (hasBonus ? offer.bonusPaise : 0))}</dd>
+          </div>
+        )}
       </dl>
       <dl className="flex flex-col gap-3 text-sm">
         <div>
@@ -54,7 +59,13 @@ export function OfferPreview({ offer, footer, className }: { offer: OfferTerms; 
           <dt className="font-bold">Deliverables</dt>
           <dd className="whitespace-pre-line">{offer.deliverables}</dd>
         </div>
-        {offer.publishFrom && offer.publishUntil && (
+        {offer.designDueAt && (
+          <div>
+            <dt className="font-bold">Send it by</dt>
+            <dd>{formatDateTime(offer.designDueAt)}, when the pages start posting</dd>
+          </div>
+        )}
+        {!isDesign && offer.publishFrom && offer.publishUntil && (
           <div>
             <dt className="font-bold">When to post</dt>
             <dd>
@@ -80,7 +91,7 @@ export function OfferPreview({ offer, footer, className }: { offer: OfferTerms; 
         )}
         {offer.guidelines && offer.guidelines.length > 0 && (
           <div>
-            <dt className="font-bold">Rules for every post</dt>
+            <dt className="font-bold">{isDesign ? "Rules for your design" : "Rules for every post"}</dt>
             <dd>
               <ul className="list-disc space-y-0.5 pl-5">
                 {offer.guidelines.map((g) => (

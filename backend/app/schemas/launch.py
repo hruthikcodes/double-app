@@ -2,7 +2,7 @@
 
 import uuid
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
 from pydantic import AwareDatetime, BaseModel, Field, StringConstraints, model_validator
 
@@ -61,12 +61,24 @@ class WaveIn(BaseModel):
         return self
 
 
-class LineIn(BaseModel):
-    wave: Annotated[int, Field(ge=0, le=9)] = 0  # index into `waves`
+class LineTerms(BaseModel):
+    """`pages_needed` pages at a base fee plus bonus. For meme designers it's the number of designs
+    and the fee for each; designs earn no bonus."""
+
     account_type: AccountType
     pages_needed: Pages
     base_paise: BasePaise
     bonus_paise: BonusPaise = 0
+
+    @model_validator(mode="after")
+    def _designs_have_no_bonus(self) -> Self:
+        if self.account_type == AccountType.designer and self.bonus_paise:
+            raise ValueError("Designers are paid per design: set their bonus to ₹0.")
+        return self
+
+
+class LineIn(LineTerms):
+    wave: Annotated[int, Field(ge=0, le=9)] = 0  # index into `waves`
 
 
 class LaunchCampaignIn(BaseModel):
@@ -127,12 +139,8 @@ class LaunchIn(BaseModel):
         return self
 
 
-class LineAdd(BaseModel):
+class LineAdd(LineTerms):
     wave_id: uuid.UUID
-    account_type: AccountType
-    pages_needed: Pages
-    base_paise: BasePaise
-    bonus_paise: BonusPaise = 0
 
 
 class LineUpdate(BaseModel):
@@ -148,6 +156,7 @@ class RecommendIn(BaseModel):
     languages: list[Language] = Field(default_factory=list, max_length=5)
     max_content_rating: ContentRating = ContentRating.general
     include_bonus: bool = True
+    include_designers: bool = False
 
     @model_validator(mode="after")
     def _weights(self) -> "RecommendIn":
@@ -158,6 +167,8 @@ class RecommendIn(BaseModel):
 
 class PlanOut(BaseModel):
     pages: int
+    designs: int
+    design_paise: int
     base_paise: int
     bonus_paise: int
     creator_paise: int
@@ -227,6 +238,7 @@ class AccountTypeOut(BaseModel):
     label: str
     promotes: str
     default_base_paise: int
+    is_design: bool
 
 
 class LaunchTemplatesOut(BaseModel):
@@ -357,6 +369,7 @@ class LaunchMatchBreakdown(BaseModel):
     engagement: float
     track_record: float
     price: float
+    portfolio: float  # designers only
 
 
 class LaunchMatchOut(BaseModel):
@@ -372,6 +385,7 @@ class LaunchMatchOut(BaseModel):
     reach_verified: bool
     rate_post_paise: int | None
     launches_delivered: int
+    portfolio: list[uuid.UUID]  # designers: images to show
     score: float
     breakdown: LaunchMatchBreakdown
     reasons: list[str]
@@ -461,6 +475,7 @@ class DisputeOut(BaseModel):
 
 class BookingOut(BaseModel):
     id: uuid.UUID
+    is_design: bool  # a design by a meme designer, rather than a post by a page
     status: BookingStatus
     source: str
     match_score: float | None
@@ -474,6 +489,7 @@ class BookingOut(BaseModel):
     page: PageBrief
     offered_at: datetime
     offer_expires_at: datetime
+    design_due_at: datetime | None  # designs only: when posting starts
     responded_at: datetime | None
     decline_reason: str | None
     tracking_url: str | None
@@ -505,10 +521,20 @@ class SubmissionOut(BaseModel):
     caption: str
     media_count: int
     media_link: str | None
+    designer_handle: str | None  # a page's draft that uses this designer's work
     status: SubmissionStatus
     feedback: str | None
     reviewed_at: datetime | None
     created_at: datetime
+
+
+class DesignOut(BaseModel):
+    """An approved design the campaign's pages may post."""
+
+    submission_id: uuid.UUID
+    designer_handle: str
+    caption: str
+    media_count: int
 
 
 class LaunchPayoutOut(BaseModel):
@@ -531,6 +557,7 @@ class TimelineEntry(BaseModel):
 
 class BookingDetail(BookingOut):
     submissions: list[SubmissionOut]
+    designs: list[DesignOut]  # for a page writing its draft
     payouts: list[LaunchPayoutOut]
     timeline: list[TimelineEntry]
 
@@ -664,6 +691,16 @@ class DailyClicks(BaseModel):
     valid_clicks: int
 
 
+class DesignResult(BaseModel):
+    booking_id: uuid.UUID
+    page: PageBrief
+    wave_name: str
+    status: BookingStatus
+    base_paise: int
+    cost_paise: int  # fee included; 0 until it's approved
+    used_by: int  # drafts by pages that use this design
+
+
 class LaunchReport(BaseModel):
     campaign_id: uuid.UUID
     title: str
@@ -686,6 +723,7 @@ class LaunchReport(BaseModel):
     cost_per_thousand_views_paise: int | None
     best_pages: list[PageResult]
     pages: list[PageResult]
+    designs: list[DesignResult]
     waves: list[WaveResult]
     daily: list[DailyClicks]
     overlap_note: str
@@ -699,6 +737,7 @@ class QueueItem(BaseModel):
     handle: str
     wave_name: str
     status: BookingStatus
+    is_design: bool
     due_at: datetime | None = None
     amount_paise: int | None = None
     kind: str | None = None
@@ -737,6 +776,7 @@ class LaunchQueue(BaseModel):
 
 class LaunchEarningsRow(BaseModel):
     booking_id: uuid.UUID
+    is_design: bool
     campaign_title: str
     business_name: str
     wave_name: str

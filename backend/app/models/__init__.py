@@ -11,6 +11,7 @@ from app.models.influencer import (
     AudienceCityShare,
     AudienceLocalityShare,
     InfluencerProfile,
+    PortfolioImage,
 )
 from app.models.launch import (
     LaunchBooking,
@@ -58,6 +59,7 @@ __all__ = [
     "PageGroup",
     "PasswordResetToken",
     "PlatformSetting",
+    "PortfolioImage",
     "Redemption",
     "RefreshToken",
     "User",

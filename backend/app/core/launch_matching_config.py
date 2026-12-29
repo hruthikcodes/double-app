@@ -13,10 +13,16 @@ Shares and a log scale mean relevance beats size: a Hyderabad meme page with 80%
 Hard filters come first: a verified page whose ownership is confirmed, the line's account type, a
 language the campaign needs (when it names any), content no edgier than the brand allows, and not
 already asked for that wave.
+
+Meme designers have no audience, so they're ranked by what matters for a design (same hard filters):
+
+score = 50 * track       Launch Campaign record, as above
+      + 30 * price       as above, with their price per design
+      + 20 * portfolio   pieces of work checked by the NextBanyan team: 6 or more → 1
 """
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 
 
 @dataclass(frozen=True)
@@ -30,6 +36,17 @@ class LaunchWeights:
 
 
 WEIGHTS = LaunchWeights()
+
+
+@dataclass(frozen=True)
+class DesignerWeights:
+    track: float = 50.0
+    price: float = 30.0
+    portfolio: float = 20.0
+
+
+DESIGNER_WEIGHTS = DesignerWeights()
+PORTFOLIO_FULL = 6  # pieces for a full portfolio score
 
 REACH_FLOOR = 1_000  # scores 0
 REACH_FULL = 500_000  # scores 1
@@ -95,12 +112,11 @@ class LaunchBreakdown:
     engagement: float
     track_record: float
     price: float
+    portfolio: float = 0.0  # designers only
 
     @property
     def total(self) -> float:
-        return round(
-            self.geo + self.age + self.reach + self.engagement + self.track_record + self.price, 1
-        )
+        return round(sum(getattr(self, f.name) for f in fields(self)), 1)
 
 
 def score(signals: LaunchSignals, weights: LaunchWeights = WEIGHTS) -> LaunchBreakdown:
@@ -111,4 +127,18 @@ def score(signals: LaunchSignals, weights: LaunchWeights = WEIGHTS) -> LaunchBre
         engagement=round(weights.engagement * clamp01(signals.engagement), 2),
         track_record=round(weights.track * clamp01(signals.track), 2),
         price=round(weights.price * clamp01(signals.price), 2),
+    )
+
+
+def designer_score(
+    track: float, price: float, pieces: int, weights: DesignerWeights = DESIGNER_WEIGHTS
+) -> LaunchBreakdown:
+    return LaunchBreakdown(
+        geo=0.0,
+        age=0.0,
+        reach=0.0,
+        engagement=0.0,
+        track_record=round(weights.track * clamp01(track), 2),
+        price=round(weights.price * clamp01(price), 2),
+        portfolio=round(weights.portfolio * clamp01(pieces / PORTFOLIO_FULL), 2),
     )

@@ -75,7 +75,17 @@ export const useUploadInsights = () =>
     return api<InfluencerProfile>("/influencers/me/insights", { method: "POST", body: form });
   });
 
+export const useAddPortfolio = () =>
+  useProfileMutation((files: File[]) => {
+    const form = new FormData();
+    files.forEach((f) => form.append("files", f));
+    return api<InfluencerProfile>("/influencers/me/portfolio", { method: "POST", body: form });
+  });
+export const useRemovePortfolio = () =>
+  useProfileMutation((imageId: string) => api<InfluencerProfile>(`/influencers/me/portfolio/${imageId}`, { method: "DELETE" }));
+
 export const checkHandle = (handle: string) =>
   api<{ handle: string; available: boolean }>("/influencers/handle-available", { query: { handle } });
 
+export const portfolioUrl = (profileId: string, imageId: string) => `/api/v1/influencers/${profileId}/portfolio/${imageId}`;
 export const insightsUrl = (profileId: string) => `/api/v1/influencers/${profileId}/insights`;

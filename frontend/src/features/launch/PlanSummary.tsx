@@ -30,6 +30,14 @@ export function PlanSummary({
           </dt>
           <dd className="font-bold tabular-nums">{formatINR(plan.base_paise)}</dd>
         </div>
+        {plan.designs > 0 && (
+          <div className="flex justify-between gap-3">
+            <dt className="text-muted">
+              Meme designers <span className="text-xs">({formatNumber(plan.designs)} {plan.designs === 1 ? "design" : "designs"})</span>
+            </dt>
+            <dd className="font-bold tabular-nums">{formatINR(plan.design_paise)}</dd>
+          </div>
+        )}
         <div className="flex justify-between gap-3">
           <dt className="text-muted">Bonuses, if every page earns one</dt>
           <dd className="font-bold tabular-nums">{formatINR(plan.bonus_paise)}</dd>
@@ -51,8 +59,8 @@ export function PlanSummary({
         </p>
       )}
       <p className="mt-2 text-xs text-muted">
-        The cap is the most you can pay. You're charged only for posts that are delivered and bonuses that are earned, plus
-        NextBanyan's fee on those.{taxBps > 0 && ` Tax (${formatBps(taxBps)}) is added on the invoice.`}
+        The cap is the most you can pay. You're charged only for posts that are delivered{plan.designs > 0 ? ", designs you approve" : ""} and
+        bonuses that are earned, plus NextBanyan's fee on those.{taxBps > 0 && ` Tax (${formatBps(taxBps)}) is added on the invoice.`}
       </p>
     </div>
   );

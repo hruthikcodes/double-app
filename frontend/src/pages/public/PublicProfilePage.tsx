@@ -2,19 +2,20 @@ import { Link, useParams } from "react-router";
 
 import { Logo } from "@/components/Logo";
 import { Alert, Badge, ButtonLink, PageSpinner } from "@/components/ui";
+import { PortfolioGrid } from "@/features/influencer/PortfolioEditor";
 import { usePublicInfluencer } from "@/features/reports/api";
 import { ApiError } from "@/lib/api";
 import { formatNumber } from "@/lib/format";
 import { useDocumentTitle } from "@/lib/useDocumentTitle";
 
-function Shell({ children }: { children: React.ReactNode }) {
+function Shell({ tagline = "Verified sales record", children }: { tagline?: string; children: React.ReactNode }) {
   return (
     <div className="min-h-dvh bg-cream">
       <header className="mx-auto flex max-w-2xl items-center justify-between px-5 pt-5">
         <Link to="/" aria-label="NextBanyan home">
           <Logo className="h-7" />
         </Link>
-        <span className="text-xs font-semibold text-muted">Verified sales record</span>
+        <span className="text-xs font-semibold text-muted">{tagline}</span>
       </header>
       <main id="main" className="mx-auto max-w-2xl px-5 pb-12 pt-6">
         {children}
@@ -32,7 +33,7 @@ function RecordStat({ value, label }: { value: string; label: string }) {
   );
 }
 
-/** `/i/:handle` — an influencer's public profile: verified sales record, never earnings. */
+/** `/i/:handle` — a creator's public profile: verified record (designers: portfolio), never earnings. */
 export default function PublicProfilePage() {
   const { handle = "" } = useParams();
   const profile = usePublicInfluencer(handle);
@@ -58,8 +59,9 @@ export default function PublicProfilePage() {
 
   const p = profile.data;
   const r = p.record;
+  const isDesigner = p.account_type === "designer";
   return (
-    <Shell>
+    <Shell tagline={isDesigner ? "Verified meme designer" : undefined}>
       {!p.verified && (
         <div className="mb-4">
           <Alert tone="warn" title="Preview">
@@ -79,7 +81,7 @@ export default function PublicProfilePage() {
           <div className="min-w-0">
             <h1 className="text-2xl font-extrabold leading-tight tracking-tight">{p.display_name}</h1>
             <p className="text-cream/80">
-              @{p.handle} · {formatNumber(p.follower_count)} followers
+              @{p.handle} · {isDesigner ? "meme designer" : `${formatNumber(p.follower_count)} followers`}
               {p.home_city && ` · ${p.home_city}`}
             </p>
           </div>
@@ -100,35 +102,59 @@ export default function PublicProfilePage() {
         )}
       </section>
 
-      <section className="mt-5 rounded-[var(--radius-card)] bg-paper p-6 shadow-card sm:p-8" aria-labelledby="record">
-        <h2 id="record" className="text-lg font-bold">
-          Verified sales record
-        </h2>
-        <p className="text-sm text-muted">Counted by NextBanyan from bills checked for duplicates and refunds.</p>
-        <dl className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <RecordStat value={formatNumber(r.verified_bills)} label="Verified bills" />
-          <RecordStat value={formatNumber(r.campaigns_completed)} label="Campaigns completed" />
-          <RecordStat value={formatNumber(r.businesses_worked_with)} label={r.businesses_worked_with === 1 ? "Business worked with" : "Businesses worked with"} />
-        </dl>
-        {r.areas_reached.length > 0 && (
-          <>
-            <h3 className="mt-6 text-sm font-bold">Areas reached</h3>
-            <ul className="mt-2 flex flex-wrap gap-2">
-              {r.areas_reached.map((a) => (
-                <li key={a} className="rounded-full bg-mint px-3 py-1 text-sm font-semibold text-ink">
-                  {a}
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-      </section>
+      {isDesigner && (
+        <section className="mt-5 rounded-[var(--radius-card)] bg-paper p-6 shadow-card sm:p-8" aria-labelledby="work">
+          <h2 id="work" className="text-lg font-bold">
+            Work
+          </h2>
+          <p className="mb-4 text-sm text-muted">
+            {r.launch_posts_delivered > 0
+              ? `${formatNumber(r.launch_posts_delivered)} ${r.launch_posts_delivered === 1 ? "design" : "designs"} approved by brands on NextBanyan.`
+              : "Checked by the NextBanyan team."}
+          </p>
+          {p.portfolio.length > 0 ? (
+            <PortfolioGrid profileId={p.id} imageIds={p.portfolio} handle={p.handle} />
+          ) : (
+            <p className="text-sm text-muted">No work to show yet.</p>
+          )}
+        </section>
+      )}
+
+      {!isDesigner && (
+        <section className="mt-5 rounded-[var(--radius-card)] bg-paper p-6 shadow-card sm:p-8" aria-labelledby="record">
+          <h2 id="record" className="text-lg font-bold">
+            Verified sales record
+          </h2>
+          <p className="text-sm text-muted">Counted by NextBanyan from bills checked for duplicates and refunds.</p>
+          <dl className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <RecordStat value={formatNumber(r.verified_bills)} label="Verified bills" />
+            <RecordStat value={formatNumber(r.campaigns_completed)} label="Campaigns completed" />
+            <RecordStat value={formatNumber(r.businesses_worked_with)} label={r.businesses_worked_with === 1 ? "Business worked with" : "Businesses worked with"} />
+          </dl>
+          {r.areas_reached.length > 0 && (
+            <>
+              <h3 className="mt-6 text-sm font-bold">Areas reached</h3>
+              <ul className="mt-2 flex flex-wrap gap-2">
+                {r.areas_reached.map((a) => (
+                  <li key={a} className="rounded-full bg-mint px-3 py-1 text-sm font-semibold text-ink">
+                    {a}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </section>
+      )}
 
       <section className="mt-5 rounded-[var(--radius-card)] bg-lime p-6 text-ink sm:p-8">
-        <h2 className="text-lg font-extrabold">Run a local offer with @{p.handle}</h2>
-        <p className="mt-1">Businesses on NextBanyan invite creators whose followers live near them, and pay only on verified sales.</p>
-        <ButtonLink to="/signup?as=business" className="mt-4">
-          I'm a business
+        <h2 className="text-lg font-extrabold">{isDesigner ? `Work with @${p.handle}` : `Run a local offer with @${p.handle}`}</h2>
+        <p className="mt-1">
+          {isDesigner
+            ? "Brands on NextBanyan book designers and pages together in one launch campaign, and pay only for designs they approve."
+            : "Businesses on NextBanyan invite creators whose followers live near them, and pay only on verified sales."}
+        </p>
+        <ButtonLink to={isDesigner ? "/launch" : "/signup?as=business"} className="mt-4">
+          {isDesigner ? "See launch campaigns" : "I'm a business"}
         </ButtonLink>
       </section>
     </Shell>

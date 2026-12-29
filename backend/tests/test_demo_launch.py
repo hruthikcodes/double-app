@@ -27,18 +27,20 @@ def test_launch_demo_is_idempotent_and_bookable(
     result = seed_launch_demo(db)
     assert result.created and result.activity is None
     roles = [login.role for login in result.logins]
-    assert roles == ["business_owner"] + ["influencer"] * 8
+    assert roles == ["business_owner"] + ["influencer"] * 10
     assert all(login.email.endswith("example.com") for login in result.logins)
     pages = db.scalars(select(InfluencerProfile)).all()
-    assert len(pages) == 8 and all(p.ownership_verified_at for p in pages)
+    assert len(pages) == 10 and all(p.ownership_verified_at for p in pages)
+    assert sorted(len(p.portfolio) for p in pages if p.is_designer) == [4, 6]
     assert {p.account_type.value for p in pages} == {
         "meme_page",
         "movie_page",
         "college_page",
         "city_page",
+        "designer",
     }
     assert not seed_launch_demo(db).created
-    assert db.scalar(select(func.count()).select_from(User)) == 9
+    assert db.scalar(select(func.count()).select_from(User)) == 11
 
     # The PR lead can plan and get a recommendation priced from the demo pages' rates.
     owner = next(lg for lg in result.logins if lg.role == "business_owner")
@@ -77,6 +79,9 @@ def test_launch_demo_with_activity(
     report = brand.get(f"/api/v1/launch/campaigns/{campaign['id']}/report").json()
     assert report["posts_published"] == 3 and report["valid_clicks"] == 216
     assert report["best_pages"][0]["page"]["handle"] == "golconda.giggles"
+    assert [(d["page"]["handle"], d["used_by"]) for d in report["designs"]] == [
+        ("punchline.pixels", 1)
+    ]
     assert report["spend"]["earned_total_paise"] > 0
 
     detail = brand.get(f"/api/v1/launch/campaigns/{campaign['id']}").json()

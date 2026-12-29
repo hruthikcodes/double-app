@@ -10,6 +10,10 @@ A page that accepted but doesn't deliver is `cancelled` (by the NextBanyan team,
 campaign is cancelled before the post went live). Offers are fixed: there is no haggling with 80
 pages.
 
+Meme designers take the same steps up to `submitted`, but the brand's approval is the delivery: an
+approved design goes straight to `completed`, its fee falls due, and the pages booked in that wave
+can use it in their drafts. Designs are due when the wave opens and earn no bonus.
+
 Every step notifies the other side and writes an audit row. Base fees are due 48 hours after
 delivery is verified; bonuses 48 hours after they are earned. NextBanyan pays the pages and records
 it.
@@ -42,6 +46,7 @@ from app.models.enums import (
     BOOKING_DELIVERED,
     BOOKING_IN_PROGRESS,
     BOOKING_LIVE,
+    AccountType,
     BonusMetric,
     BonusStatus,
     BookingStatus,
@@ -56,6 +61,7 @@ from app.schemas.launch import (
     BookingDetail,
     BookingOut,
     BookingWaveBrief,
+    DesignOut,
     DisputeOut,
     InviteResult,
     LaunchPayoutIn,
@@ -69,10 +75,17 @@ from app.schemas.launch import (
 )
 from app.services import audit, launch_matching, launch_tracking, notifications
 from app.services.launch_fees import rupees
-from app.services.launch_planning import PAYMENT_TERMS
-from app.services.launch_templates import AD_DISCLOSURE_RULE, TEMPLATES, bonus_condition
+from app.services.launch_planning import DESIGN_PAYMENT_TERMS, PAYMENT_TERMS
+from app.services.launch_templates import (
+    AD_DISCLOSURE_RULE,
+    DESIGN_DELIVERABLES,
+    DESIGN_RIGHTS_RULE,
+    TEMPLATES,
+    bonus_condition,
+)
 
 OFFER_MIN_LEAD = timedelta(hours=2)  # no new offers this close to a wave's window closing
+DESIGN_MIN_LEAD = timedelta(hours=12)  # nor to designers this close to it opening
 EARLY_POST_GRACE = timedelta(hours=1)
 BASE_PAYOUT_SLA = timedelta(hours=48)
 BONUS_PAYOUT_SLA = timedelta(hours=48)
@@ -193,9 +206,12 @@ def has_disclosure(caption: str) -> bool:
     return match is not None and match.start() < DISCLOSURE_WINDOW
 
 
-def offer_deadline(campaign: LaunchCampaign, wave: LaunchWave, now: datetime) -> datetime | None:
-    """When a new offer for this wave would expire; None when it's too late to offer."""
-    latest = wave.publish_until - OFFER_MIN_LEAD
+def offer_deadline(campaign: LaunchCampaign, line: LaunchLine, now: datetime) -> datetime | None:
+    """When a new offer on this line would expire; None when it's too late to offer."""
+    if line.is_design:
+        latest = line.wave.publish_from - DESIGN_MIN_LEAD
+    else:
+        latest = line.wave.publish_until - OFFER_MIN_LEAD
     if latest <= now:
         return None
     return min(now + timedelta(hours=campaign.offer_expiry_hours), latest)
@@ -257,6 +273,7 @@ def _make_offer(
         "launch_offer",
         f"New offer from {campaign.business.name}: {_terms(booking)}",
         f"{campaign.title} · {line.wave.name}"
+        + (f". One design by {when(line.wave.publish_from)}." if line.is_design else "")
         + (f". Bonus for {condition}." if condition and booking.bonus_paise else "")
         + f" Reply by {when(deadline)}.",
     )
@@ -279,7 +296,7 @@ def fill_line(
     """
     if campaign.status != LaunchStatus.active:
         return 0
-    deadline = offer_deadline(campaign, line.wave, clock.now())
+    deadline = offer_deadline(campaign, line, clock.now())
     slots = open_slots(db, line)
     if deadline is None or slots <= 0:
         return 0
@@ -317,7 +334,7 @@ def invite(
 ) -> InviteResult:
     """Offer this line to specific pages (hand-picked, or a saved group), best first."""
     _require_running(campaign)
-    deadline = offer_deadline(campaign, line.wave, clock.now())
+    deadline = offer_deadline(campaign, line, clock.now())
     if deadline is None:
         raise AppError(409, "wave_closed", f"It's too late to send offers for {line.wave.name}.")
     booked = set(
@@ -373,13 +390,15 @@ def accept(db: Session, booking: LaunchBooking, actor: User, ip: str | None) -> 
         raise AppError(409, "offer_expired", "This offer has expired.")
     booking.status = BookingStatus.accepted
     booking.responded_at = now
-    booking.tracking_code = launch_tracking.new_tracking_code(db)
+    if not booking.is_design:
+        booking.tracking_code = launch_tracking.new_tracking_code(db)
     _notify_brand(
         db,
         booking,
         "launch_accepted",
         f"@{booking.influencer.handle} accepted: {booking.campaign.title}",
-        f"{booking.wave.name} · {_terms(booking)}. Their draft comes to you for approval.",
+        f"{booking.wave.name} · {_terms(booking)}. Their "
+        f"{'design' if booking.is_design else 'draft'} comes to you for approval.",
     )
     _audit(db, booking, actor, "accepted", ip)
     return booking
@@ -399,8 +418,8 @@ def decline(
         booking,
         "launch_declined",
         f"@{booking.influencer.handle} declined: {booking.campaign.title}",
-        "NextBanyan is offering the slot to the next best page."
-        + (f" “{reason}”" if reason else ""),
+        f"NextBanyan is offering the slot to the next best "
+        f"{'designer' if booking.is_design else 'page'}." + (f" “{reason}”" if reason else ""),
     )
     _audit(db, booking, actor, "declined", ip, reason=reason)
     db.flush()
@@ -468,6 +487,56 @@ def expire_offers(db: Session, now: datetime | None = None) -> int:
 # ---- content and publishing ------------------------------------------------------------------
 
 
+def _check_post_draft(caption: str, *, has_media: bool) -> None:
+    if not caption:
+        raise AppError(422, "validation_error", "Add the caption you'll post.")
+    if not has_disclosure(caption):
+        raise AppError(
+            422,
+            "missing_disclosure",
+            "Label the post as an ad near the start of the caption, for example #ad or "
+            "Paid partnership, so people see it before “more”.",
+        )
+    if not has_media:
+        raise AppError(422, "validation_error", "Upload the meme or add a link to your draft.")
+
+
+def _check_design(images: list[bytes], confirm_rights: bool) -> None:
+    if not images:
+        raise AppError(422, "validation_error", "Upload the finished design.")
+    if not confirm_rights:
+        raise AppError(
+            422,
+            "rights_not_confirmed",
+            "Confirm the design is your own work and that the brand and its pages may post it.",
+        )
+
+
+def _approved_designs(db: Session, booking: LaunchBooking) -> list[LaunchSubmission]:
+    """Approved designs made for the wave this page posts in, newest first."""
+    return list(
+        db.scalars(
+            select(LaunchSubmission)
+            .join(LaunchBooking, LaunchBooking.id == LaunchSubmission.booking_id)
+            .join(LaunchLine, LaunchLine.id == LaunchBooking.line_id)
+            .where(
+                LaunchBooking.wave_id == booking.wave_id,
+                LaunchBooking.status.in_(BOOKING_DELIVERED),
+                LaunchLine.account_type == AccountType.designer,
+                LaunchSubmission.status == SubmissionStatus.approved,
+            )
+            .order_by(LaunchSubmission.reviewed_at.desc())
+        )
+    )
+
+
+def _approved_design(db: Session, booking: LaunchBooking, design_id: uuid.UUID) -> LaunchSubmission:
+    for design in _approved_designs(db, booking):
+        if design.id == design_id:
+            return design
+    raise AppError(422, "validation_error", "Choose one of the designs approved for this wave.")
+
+
 def submit_draft(
     db: Session,
     booking: LaunchBooking,
@@ -476,28 +545,28 @@ def submit_draft(
     caption: str,
     images: list[bytes],
     media_link: str | None,
+    design_id: uuid.UUID | None = None,
+    confirm_rights: bool = False,
 ) -> LaunchSubmission:
     if side_of(actor, booking) != "page":
         raise forbidden("Only the page can send a draft.")
     _require(booking, {BookingStatus.accepted, BookingStatus.changes_requested}, "send a draft for")
     _require_running(booking.campaign)
     caption = (caption or "").strip()
-    if not caption:
-        raise AppError(422, "validation_error", "Add the caption you'll post.")
     if len(caption) > 2200:
         raise AppError(422, "validation_error", "Instagram captions can be up to 2,200 characters.")
-    if not has_disclosure(caption):
-        raise AppError(
-            422,
-            "missing_disclosure",
-            "Label the post as an ad near the start of the caption, for example #ad or "
-            "Paid partnership, so people see it before “more”.",
-        )
-    if not images and not media_link:
-        raise AppError(422, "validation_error", "Upload the meme or add a link to your draft.")
     if len(images) > MAX_DRAFT_IMAGES:
         raise AppError(422, "validation_error", f"Upload up to {MAX_DRAFT_IMAGES} images.")
-    paths = [storage.save_image(data, f"launch/{booking.id}") for data in images]
+    if booking.is_design:
+        _check_design(images, confirm_rights)
+        design_id = media_link = None
+    else:
+        _check_post_draft(caption, has_media=bool(images or media_link or design_id))
+    if design_id is not None:
+        # The approved files themselves, so what's posted is what the brand approved.
+        paths = list(_approved_design(db, booking, design_id).media_paths)
+    else:
+        paths = [storage.save_image(data, f"launch/{booking.id}") for data in images]
     version = (
         db.scalar(
             select(func.max(LaunchSubmission.version)).where(
@@ -512,6 +581,7 @@ def submit_draft(
         caption=caption,
         media_paths=paths,
         media_link=media_link,
+        design_id=design_id,
         status=SubmissionStatus.pending,
     )
     db.add(submission)
@@ -520,7 +590,7 @@ def submit_draft(
         db,
         booking,
         "launch_draft",
-        f"@{booking.influencer.handle} sent a draft",
+        f"@{booking.influencer.handle} sent a {'design' if booking.is_design else 'draft'}",
         f"{booking.campaign.title} · {booking.wave.name}. Approve it or ask for changes.",
     )
     if booking.campaign.is_managed:
@@ -559,7 +629,10 @@ def review_draft(
     submission.reviewed_at = now
     submission.feedback = feedback
     wave = booking.wave
-    if decision == "approve":
+    if decision == "approve" and booking.is_design:
+        submission.status = SubmissionStatus.approved
+        _deliver_design(db, booking, now)
+    elif decision == "approve":
         submission.status = SubmissionStatus.approved
         booking.status = BookingStatus.approved
         _notify_page(
@@ -583,6 +656,38 @@ def review_draft(
         )
     _audit(db, booking, actor, f"draft_{submission.status.value}", ip, version=submission.version)
     return booking
+
+
+def _deliver_design(db: Session, booking: LaunchBooking, now: datetime) -> None:
+    """The brand approved the design: it's delivered, the fee is due, and pages can use it."""
+    booking.delivery_verified_at = now
+    booking.payout_due_at = now + BASE_PAYOUT_SLA
+    booking.status = BookingStatus.verified
+    _complete_if_settled(booking, now)
+    _notify_page(
+        db,
+        booking,
+        "launch_approved",
+        f"Design approved: {booking.campaign.title}",
+        f"Your fee of {rupees(booking.base_paise)} will be paid by {when(booking.payout_due_at)}.",
+    )
+    waiting = db.scalars(
+        select(LaunchBooking)
+        .join(LaunchLine, LaunchLine.id == LaunchBooking.line_id)
+        .where(
+            LaunchBooking.wave_id == booking.wave_id,
+            LaunchBooking.status.in_([BookingStatus.accepted, BookingStatus.changes_requested]),
+            LaunchLine.account_type != AccountType.designer,
+        )
+    )
+    for page_booking in waiting:
+        _notify_page(
+            db,
+            page_booking,
+            "launch_design_ready",
+            f"A design is ready to use: {booking.campaign.title}",
+            f"Made by @{booking.influencer.handle}. You can send it as your draft.",
+        )
 
 
 def _valid_post_url(page: InfluencerProfile, url: str) -> bool:
@@ -703,6 +808,11 @@ def cancel(
 # ---- results, bonuses and payment ------------------------------------------------------------
 
 
+def _require_post(booking: LaunchBooking) -> None:
+    if booking.is_design:
+        raise conflict("Designs don't have a post of their own.", code="is_design")
+
+
 def submit_metrics(
     db: Session,
     booking: LaunchBooking,
@@ -716,6 +826,7 @@ def submit_metrics(
 ) -> LaunchBooking:
     if side_of(actor, booking) != "page":
         raise forbidden("Only the page sends its post insights.")
+    _require_post(booking)
     _require(
         booking,
         {BookingStatus.published, BookingStatus.verified, BookingStatus.completed},
@@ -782,6 +893,7 @@ def record_conversions(
 ) -> LaunchBooking:
     if side_of(actor, booking) == "page":
         raise forbidden("The brand confirms results.")
+    _require_post(booking)
     if booking.campaign.bonus_metric != BonusMetric.conversions:
         raise conflict("This campaign's bonus isn't based on confirmed results.")
     _require(
@@ -1082,7 +1194,11 @@ def close_for_campaign(
             BookingStatus.approved,
         ):
             booking.status = BookingStatus.cancelled
-            booking.cancel_reason = "The campaign was cancelled before your post went live."
+            booking.cancel_reason = (
+                "The campaign was cancelled before your design was approved."
+                if booking.is_design
+                else "The campaign was cancelled before your post went live."
+            )
             _notify_page(
                 db,
                 booking,
@@ -1108,15 +1224,17 @@ def awaiting(
         if viewer == "page":
             return "page", f"Accept or decline by {deadline}."
         return "page", f"Waiting for {page} to reply (by {deadline})."
+    work = "design" if booking.is_design else "draft"
     if s in (BookingStatus.accepted, BookingStatus.changes_requested):
+        by = f" by {when(booking.wave.publish_from)}" if booking.is_design else ""
         if viewer == "page":
-            return "page", "Send your draft for approval."
-        return "page", f"Waiting for {page}'s draft."
+            return "page", f"Send your {work} for approval{by}."
+        return "page", f"Waiting for {page}'s {work}{by}."
     if s == BookingStatus.submitted:
         reviewer: Side = "double" if booking.campaign.is_managed else "brand"
         if viewer == "page":
-            return reviewer, "Waiting for the brand to review your draft."
-        return reviewer, "Review the draft."
+            return reviewer, f"Waiting for the brand to review your {work}."
+        return reviewer, f"Review the {work}."
     if s == BookingStatus.approved:
         if viewer == "page":
             return "page", f"Post between {window}, then add the post link."
@@ -1128,10 +1246,11 @@ def awaiting(
     if s in BOOKING_DELIVERED:
         if PayoutKind.base not in paid:
             due = f" by {when(booking.payout_due_at)}" if booking.payout_due_at else ""
+            fee = "fee" if booking.is_design else "base fee"
             text = {
-                "page": f"NextBanyan pays your base fee{due}.",
-                "brand": f"NextBanyan pays {page}'s base fee{due}.",
-                "double": f"Pay the base fee{due}.",
+                "page": f"NextBanyan pays your {fee}{due}.",
+                "brand": f"NextBanyan pays {page}'s {fee}{due}.",
+                "double": f"Pay the {fee}{due}.",
             }[viewer]
             return "double", text
         if booking.bonus_status == BonusStatus.earned and PayoutKind.bonus not in paid:
@@ -1150,7 +1269,7 @@ def awaiting(
     return None, None
 
 
-def _campaign_brief(campaign: LaunchCampaign) -> BookingCampaignBrief:
+def _campaign_brief(campaign: LaunchCampaign, *, is_design: bool) -> BookingCampaignBrief:
     template = TEMPLATES[campaign.industry]
     return BookingCampaignBrief(
         id=campaign.id,
@@ -1158,9 +1277,9 @@ def _campaign_brief(campaign: LaunchCampaign) -> BookingCampaignBrief:
         business_name=campaign.business.name,
         industry=campaign.industry,
         brief=campaign.brief,
-        deliverables=campaign.deliverables,
+        deliverables=DESIGN_DELIVERABLES if is_design else campaign.deliverables,
         dos_and_donts=campaign.dos_and_donts,
-        guidelines=[*template.guidelines, AD_DISCLOSURE_RULE],
+        guidelines=[*template.guidelines, DESIGN_RIGHTS_RULE if is_design else AD_DISCLOSURE_RULE],
         bonus_metric=campaign.bonus_metric,
         bonus_condition=bonus_condition(
             campaign.bonus_metric,
@@ -1233,13 +1352,14 @@ def booking_out(
     )
     return BookingOut(
         id=booking.id,
+        is_design=booking.is_design,
         status=booking.status,
         source=booking.source,
         match_score=booking.match_score if viewer.role != Role.influencer else None,
         base_paise=booking.base_paise,
         bonus_paise=booking.bonus_paise,
         max_earnings_paise=booking.base_paise + booking.bonus_paise,
-        campaign=_campaign_brief(booking.campaign),
+        campaign=_campaign_brief(booking.campaign, is_design=booking.is_design),
         wave=BookingWaveBrief(
             id=booking.wave.id,
             name=booking.wave.name,
@@ -1252,6 +1372,7 @@ def booking_out(
         page=page_brief(booking.influencer),
         offered_at=booking.created_at,
         offer_expires_at=booking.offer_expires_at,
+        design_due_at=booking.wave.publish_from if booking.is_design else None,
         responded_at=booking.responded_at,
         decline_reason=booking.decline_reason,
         tracking_url=launch_tracking.tracking_url(booking) if show_link else None,
@@ -1279,7 +1400,7 @@ def booking_out(
         dispute=dispute,
         base_paid_paise=sum(p.amount_paise for p in payouts if p.kind == PayoutKind.base),
         bonus_paid_paise=sum(p.amount_paise for p in payouts if p.kind == PayoutKind.bonus),
-        payment_terms=PAYMENT_TERMS,
+        payment_terms=DESIGN_PAYMENT_TERMS if booking.is_design else PAYMENT_TERMS,
         awaiting=who,
         next_step=step,
         updated_at=booking.updated_at,
@@ -1353,6 +1474,42 @@ TIMELINE_TEXT = {
     "dispute_raised": "Dispute raised",
     "dispute_resolved": "Dispute resolved",
 }
+DESIGN_TIMELINE_TEXT = {
+    "draft_submitted": "Design sent",
+    "draft_approved": "Design approved",
+    "base_paid": "Fee paid",
+}
+
+
+def _designer_handle(db: Session, submission: LaunchSubmission) -> str | None:
+    if submission.design_id is None:
+        return None
+    return db.scalar(
+        select(InfluencerProfile.handle)
+        .join(LaunchBooking, LaunchBooking.influencer_id == InfluencerProfile.id)
+        .join(LaunchSubmission, LaunchSubmission.booking_id == LaunchBooking.id)
+        .where(LaunchSubmission.id == submission.design_id)
+    )
+
+
+def _designs_for_draft(db: Session, booking: LaunchBooking, viewer: User) -> list[DesignOut]:
+    """Approved designs a page can send as its draft."""
+    drafting = booking.status in (BookingStatus.accepted, BookingStatus.changes_requested)
+    if booking.is_design or viewer.role != Role.influencer or not drafting:
+        return []
+    out = []
+    for design in _approved_designs(db, booking):
+        made_by = db.get(LaunchBooking, design.booking_id)
+        assert made_by is not None
+        out.append(
+            DesignOut(
+                submission_id=design.id,
+                designer_handle=made_by.influencer.handle,
+                caption=design.caption,
+                media_count=len(design.media_paths),
+            )
+        )
+    return out
 
 
 def booking_detail(db: Session, booking: LaunchBooking, viewer: User) -> BookingDetail:
@@ -1374,10 +1531,12 @@ def booking_detail(db: Session, booking: LaunchBooking, viewer: User) -> Booking
         data = row.data or {}
         note = data.get("reason") or data.get("note") or data.get("reference")
         actor = None if name is None else ("NextBanyan" if role == Role.admin else name)
+        text = DESIGN_TIMELINE_TEXT.get(key) if booking.is_design else None
+        text = text or TIMELINE_TEXT.get(key, key.replace("_", " ").capitalize())
         timeline.append(
             TimelineEntry(
                 at=row.created_at,
-                action=TIMELINE_TEXT.get(key, key.replace("_", " ").capitalize()),
+                action=text,
                 actor=actor,
                 note=str(note) if note else None,
             )
@@ -1391,6 +1550,7 @@ def booking_detail(db: Session, booking: LaunchBooking, viewer: User) -> Booking
                 caption=s.caption,
                 media_count=len(s.media_paths),
                 media_link=s.media_link,
+                designer_handle=_designer_handle(db, s),
                 status=s.status,
                 feedback=s.feedback,
                 reviewed_at=s.reviewed_at,
@@ -1398,6 +1558,7 @@ def booking_detail(db: Session, booking: LaunchBooking, viewer: User) -> Booking
             )
             for s in submissions
         ],
+        designs=_designs_for_draft(db, booking, viewer),
         payouts=[payout_out(p) for p in _payouts(db, [booking.id])[booking.id]],
         timeline=timeline,
     )

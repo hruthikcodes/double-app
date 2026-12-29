@@ -5,6 +5,7 @@ import { Alert, Button, Card, CardHeader, PageHeader, QueryState, StatusBadge, T
 import { useAdminInfluencer, useDecideOwnership, useDecideVerification } from "@/features/admin/api";
 import { insightsUrl } from "@/features/influencer/api";
 import { AudienceSummary } from "@/features/influencer/AudienceSummary";
+import { PORTFOLIO_MIN, PortfolioGrid } from "@/features/influencer/PortfolioEditor";
 import { errorMessage } from "@/lib/api";
 import { formatDateTime, formatINR, formatNumber } from "@/lib/format";
 import { accountTypeLabel, CONTENT_RATINGS, LANGUAGES } from "@/lib/types";
@@ -69,7 +70,10 @@ export default function AdminInfluencerPage() {
                 </dl>
               </Card>
               <Card>
-                <CardHeader title="Page details for Launch Campaigns" description="Self-reported; compare reach and shares with the screenshot." />
+                <CardHeader
+                  title="Details for Launch Campaigns"
+                  description={p.account_type === "designer" ? "Self-reported." : "Self-reported; compare reach and shares with the screenshot."}
+                />
                 <dl className="grid grid-cols-2 gap-3 text-sm">
                   <div>
                     <dt className="text-muted">Account type</dt>
@@ -92,9 +96,10 @@ export default function AdminInfluencerPage() {
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-muted">Rates (post · story · reel)</dt>
+                    <dt className="text-muted">{p.account_type === "designer" ? "Price per design" : "Rates (post · story · reel)"}</dt>
                     <dd className="font-bold">
-                      {formatINR(p.rate_post_paise)} · {formatINR(p.rate_story_paise)} · {formatINR(p.rate_reel_paise)}
+                      {formatINR(p.rate_post_paise)}
+                      {p.account_type !== "designer" && ` · ${formatINR(p.rate_story_paise)} · ${formatINR(p.rate_reel_paise)}`}
                     </dd>
                   </div>
                   <div>
@@ -103,23 +108,39 @@ export default function AdminInfluencerPage() {
                   </div>
                 </dl>
               </Card>
-              <Card>
-                <CardHeader title="Audience the influencer entered" />
-                <AudienceSummary audience={p.audience} />
-              </Card>
+              {p.account_type === "designer" ? (
+                <Card>
+                  <CardHeader
+                    title={`Portfolio (${p.portfolio.length})`}
+                    description={`At least ${PORTFOLIO_MIN} original pieces. Look for watermarks, copied memes, film stills without permission, and anything offensive.`}
+                  />
+                  {p.portfolio.length > 0 ? (
+                    <PortfolioGrid profileId={p.id} imageIds={p.portfolio.map((i) => i.id)} handle={p.handle} />
+                  ) : (
+                    <Alert tone="warn">No work uploaded yet.</Alert>
+                  )}
+                </Card>
+              ) : (
+                <Card>
+                  <CardHeader title="Audience the influencer entered" />
+                  <AudienceSummary audience={p.audience} />
+                </Card>
+              )}
             </div>
             <div className="flex flex-col gap-5">
-              <Card>
-                <CardHeader title="Insights screenshot" description="Compare it with the numbers on the left." />
-                {p.has_insights ? (
-                  <a href={insightsUrl(p.id)} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-2xl border border-line bg-cream">
-                    <img src={insightsUrl(p.id)} alt={`Insights screenshot from @${p.handle}`} className="max-h-[32rem] w-full object-contain" />
-                    <span className="block px-3 py-2 text-xs text-muted">Open full size</span>
-                  </a>
-                ) : (
-                  <Alert tone="warn">No screenshot uploaded yet.</Alert>
-                )}
-              </Card>
+              {p.account_type !== "designer" && (
+                <Card>
+                  <CardHeader title="Insights screenshot" description="Compare it with the numbers on the left." />
+                  {p.has_insights ? (
+                    <a href={insightsUrl(p.id)} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-2xl border border-line bg-cream">
+                      <img src={insightsUrl(p.id)} alt={`Insights screenshot from @${p.handle}`} className="max-h-[32rem] w-full object-contain" />
+                      <span className="block px-3 py-2 text-xs text-muted">Open full size</span>
+                    </a>
+                  ) : (
+                    <Alert tone="warn">No screenshot uploaded yet.</Alert>
+                  )}
+                </Card>
+              )}
               <Card>
                 <CardHeader
                   title="Ownership check"
@@ -136,7 +157,7 @@ export default function AdminInfluencerPage() {
                     loading={ownership.isPending && ownership.variables === true}
                     onClick={() =>
                       ownership.mutate(true, {
-                        onSuccess: () => toast.success(`Confirmed: @${p.handle} runs this page.`),
+                        onSuccess: () => toast.success(`Confirmed: @${p.handle} is theirs.`),
                         onError: (err) => toast.error(errorMessage(err)),
                       })
                     }
@@ -162,7 +183,7 @@ export default function AdminInfluencerPage() {
                   </p>
                 )}
                 <TextAreaField
-                  label="Note to the influencer"
+                  label={p.account_type === "designer" ? "Note to the designer" : "Note to the influencer"}
                   hint="Required when rejecting. Tell them exactly what to fix."
                   value={note}
                   onChange={(e) => setNote(e.target.value)}

@@ -25,10 +25,11 @@ from app.models import (
     LaunchBooking,
     LaunchCampaign,
     LaunchPayout,
+    LaunchSubmission,
     PageGroup,
     User,
 )
-from app.models.enums import Role
+from app.models.enums import BOOKING_COMMITTED, Role, SubmissionStatus
 
 
 def is_admin(user: User) -> bool:
@@ -128,11 +129,11 @@ def campaign_for(
     raise forbidden("This campaign isn't yours.")
 
 
-def my_influencer_profile(db: Session, user: User) -> InfluencerProfile:
+def my_influencer_profile(db: Session, user: User, *, lock: bool = False) -> InfluencerProfile:
     profile = db.scalar(select(InfluencerProfile).where(InfluencerProfile.user_id == user.id))
     if profile is None:
         raise AppError(404, "no_profile", "Create your influencer profile first.")
-    return profile
+    return _lock(db, profile) if lock else profile
 
 
 def deal_for(db: Session, user: User, deal_id: uuid.UUID, *, lock: bool = False) -> Deal:
@@ -178,6 +179,32 @@ def booking_for(
             _lock(db, booking)
         return booking
     raise forbidden("This booking isn't yours.")
+
+
+def submission_for(db: Session, user: User, submission_id: uuid.UUID) -> LaunchSubmission:
+    """A draft: whoever may see its booking. An approved design is also open to the pages booked in
+    the same wave, because they may post it."""
+    submission = db.get(LaunchSubmission, submission_id)
+    booking = db.get(LaunchBooking, submission.booking_id) if submission else None
+    if submission is None or booking is None:
+        raise not_found("Draft")
+    if (
+        booking.is_design
+        and submission.status == SubmissionStatus.approved
+        and user.role == Role.influencer
+        and db.scalar(
+            select(LaunchBooking.id)
+            .join(InfluencerProfile, InfluencerProfile.id == LaunchBooking.influencer_id)
+            .where(
+                InfluencerProfile.user_id == user.id,
+                LaunchBooking.wave_id == booking.wave_id,
+                LaunchBooking.status.in_(BOOKING_COMMITTED),
+            )
+        )
+    ):
+        return submission
+    booking_for(db, user, booking.id)
+    return submission
 
 
 def launch_payout_for(db: Session, user: User, payout_id: uuid.UUID) -> LaunchPayout:

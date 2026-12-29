@@ -22,8 +22,8 @@ import {
 import { useMe } from "@/features/auth/api";
 import { useCreateInvoice, useLaunchInvoices } from "@/features/invoices/api";
 import {
-  BOOKING_STATUS_TEXT,
   BOOKING_TONE,
+  bookingStatus,
   INDUSTRY_LABEL,
   LAUNCH_STATUS_TEXT,
   useAddLine,
@@ -42,7 +42,7 @@ import { LaunchResults } from "@/features/launch/LaunchResults";
 import { PlanSummary } from "@/features/launch/PlanSummary";
 import { errorMessage } from "@/lib/api";
 import { formatBps, formatDate, formatDateTime, formatINR, formatNumber, paiseToRupeesInput, rupeesToPaise } from "@/lib/format";
-import { bonusForBase } from "@/lib/launchFees";
+import { bonusForBase, planSize } from "@/lib/launchFees";
 import { ACCOUNT_TYPES, LANGUAGES, type AccountType, type Booking, type LaunchCampaign, type LaunchLine } from "@/lib/types";
 
 const DECLARATIONS = [
@@ -111,16 +111,25 @@ function LineRow({ campaign, line }: { campaign: LaunchCampaign; line: LaunchLin
   const [more, setMore] = useState(false);
   const [pages, setPages] = useState(String(line.pages_needed));
   const running = campaign.status === "active";
+  const isDesign = line.account_type === "designer";
+  const kind = line.label.toLowerCase();
   const pct = line.pages_needed ? Math.round((line.committed / line.pages_needed) * 100) : 0;
   return (
     <li className="rounded-2xl bg-cream px-4 py-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="font-bold">
-            {formatNumber(line.pages_needed)} {line.pages_needed === 1 ? line.label.toLowerCase().replace(/s$/, "").replace(" pages", " page") : line.label.toLowerCase()}
+            {formatNumber(line.pages_needed)}{" "}
+            {isDesign
+              ? `${line.pages_needed === 1 ? "design" : "designs"} by meme designers`
+              : line.pages_needed === 1
+                ? kind.replace(/s$/, "").replace(" pages", " page")
+                : kind}
           </p>
           <p className="text-sm text-muted">
-            {formatINR(line.base_paise)} base{line.bonus_paise ? ` + ${formatINR(line.bonus_paise)} bonus` : ""} per page
+            {isDesign
+              ? `${formatINR(line.base_paise)} per approved design`
+              : `${formatINR(line.base_paise)} base${line.bonus_paise ? ` + ${formatINR(line.bonus_paise)} bonus` : ""} per page`}
           </p>
         </div>
         <p className="text-right text-sm">
@@ -128,13 +137,13 @@ function LineRow({ campaign, line }: { campaign: LaunchCampaign; line: LaunchLin
           {formatNumber(line.open_slots)} open
         </p>
       </div>
-      <div className="mt-2 h-2 overflow-hidden rounded-full bg-paper" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Pages booked">
+      <div className="mt-2 h-2 overflow-hidden rounded-full bg-paper" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={isDesign ? "Designers booked" : "Pages booked"}>
         <div className="h-full rounded-full bg-forest" style={{ width: `${pct}%` }} />
       </div>
       {running && (
         <div className="mt-3 flex flex-wrap gap-2">
           <ButtonLink to={`${base}/${campaign.id}/lines/${line.id}/find`} size="sm" variant="secondary">
-            Find pages
+            {isDesign ? "Find designers" : "Find pages"}
           </ButtonLink>
           {line.open_slots > 0 && (
             <Button
@@ -144,7 +153,7 @@ function LineRow({ campaign, line }: { campaign: LaunchCampaign; line: LaunchLin
               onClick={() =>
                 fill.mutate(line.id, {
                   onSuccess: (r) =>
-                    toast.success(r.invited ? `${r.invited} more offers sent.` : "No more matching pages right now. Try again as pages join."),
+                    toast.success(r.invited ? `${r.invited} more offers sent.` : `No more matching ${isDesign ? "designers" : "pages"} right now. Try again as more join.`),
                   onError: (e) => toast.error(errorMessage(e)),
                 })
               }
@@ -153,7 +162,7 @@ function LineRow({ campaign, line }: { campaign: LaunchCampaign; line: LaunchLin
             </Button>
           )}
           <Button size="sm" variant="ghost" onClick={() => setMore((m) => !m)}>
-            {more ? "Close" : "More pages"}
+            {more ? "Close" : isDesign ? "More designs" : "More pages"}
           </Button>
         </div>
       )}
@@ -174,7 +183,7 @@ function LineRow({ campaign, line }: { campaign: LaunchCampaign; line: LaunchLin
             );
           }}
         >
-          <TextField label="Pages on this line" inputMode="numeric" className="w-40" value={pages} onChange={(e) => setPages(e.target.value)} />
+          <TextField label={isDesign ? "Designs on this line" : "Pages on this line"} inputMode="numeric" className="w-40" value={pages} onChange={(e) => setPages(e.target.value)} />
           <Button type="submit" size="sm" loading={update.isPending}>
             Save
           </Button>
@@ -191,6 +200,8 @@ function AddLineForm({ campaign, waveId, onDone }: { campaign: LaunchCampaign; w
   const [pages, setPages] = useState("5");
   const [basePrice, setBasePrice] = useState("3500");
   const [bonus, setBonus] = useState(campaign.bonus_metric === "none" ? "0" : "500");
+  const isDesign = type === "designer";
+  const noBonus = campaign.bonus_metric === "none" || isDesign;
   return (
     <form
       className="mt-3 grid gap-3 rounded-2xl border border-dashed border-line p-3 sm:grid-cols-[1.4fr_0.6fr_0.8fr_0.8fr_auto] sm:items-end"
@@ -202,11 +213,11 @@ function AddLineForm({ campaign, waveId, onDone }: { campaign: LaunchCampaign; w
             account_type: type,
             pages_needed: Number(pages),
             base_paise: rupeesToPaise(basePrice) ?? 0,
-            bonus_paise: campaign.bonus_metric === "none" ? 0 : rupeesToPaise(bonus) ?? 0,
+            bonus_paise: noBonus ? 0 : rupeesToPaise(bonus) ?? 0,
           },
           {
             onSuccess: () => {
-              toast.success("Pages added.");
+              toast.success(isDesign ? "Designs added." : "Pages added.");
               onDone();
             },
             onError: (err) => toast.error(errorMessage(err)),
@@ -214,16 +225,28 @@ function AddLineForm({ campaign, waveId, onDone }: { campaign: LaunchCampaign; w
         );
       }}
     >
-      <SelectField label="Pages" value={type} onChange={(e) => setType(e.target.value as AccountType)}>
+      <SelectField
+        label="Pages or designers"
+        value={type}
+        onChange={(e) => {
+          const next = e.target.value as AccountType;
+          if ((next === "designer") !== isDesign) {
+            // Designs cost far less than posts, so start again from a sensible price.
+            setBasePrice(next === "designer" ? "500" : "3500");
+            setPages(next === "designer" ? "2" : "5");
+          }
+          setType(next);
+        }}
+      >
         {ACCOUNT_TYPES.map((a) => (
           <option key={a.value} value={a.value}>
             {a.label}
           </option>
         ))}
       </SelectField>
-      <TextField label="How many" inputMode="numeric" value={pages} onChange={(e) => setPages(e.target.value)} />
+      <TextField label={isDesign ? "Designs" : "How many"} inputMode="numeric" value={pages} onChange={(e) => setPages(e.target.value)} />
       <TextField
-        label="Base"
+        label={isDesign ? "Fee each" : "Base"}
         prefix="₹"
         inputMode="decimal"
         value={basePrice}
@@ -233,7 +256,7 @@ function AddLineForm({ campaign, waveId, onDone }: { campaign: LaunchCampaign; w
           if (p && campaign.bonus_metric !== "none") setBonus(paiseToRupeesInput(bonusForBase(p)));
         }}
       />
-      <TextField label="Bonus" prefix="₹" inputMode="decimal" disabled={campaign.bonus_metric === "none"} value={bonus} onChange={(e) => setBonus(e.target.value)} />
+      <TextField label="Bonus" prefix="₹" inputMode="decimal" disabled={noBonus} value={noBonus ? "0" : bonus} onChange={(e) => setBonus(e.target.value)} />
       <Button type="submit" loading={add.isPending}>
         Add
       </Button>
@@ -271,7 +294,7 @@ function WavesCard({ campaign }: { campaign: LaunchCampaign }) {
                   <AddLineForm campaign={campaign} waveId={w.id} onDone={() => setAdding(null)} />
                 ) : (
                   <Button variant="ghost" size="sm" className="mt-2" onClick={() => setAdding(w.id)}>
-                    + Add another kind of page
+                    + Add pages or designers
                   </Button>
                 )}
               </>
@@ -297,15 +320,19 @@ function BookingRow({ booking }: { booking: Booking }) {
           {ACCOUNT_TYPES.find((a) => a.value === booking.account_type)?.label} · {booking.wave.name}
         </span>
         <p className="text-xs text-muted">
-          {booking.next_step ?? (booking.status === "offered" ? `Offer expires ${formatDateTime(booking.offer_expires_at)}` : "")}
-          {booking.valid_clicks > 0 && ` · ${formatNumber(booking.valid_clicks)} valid clicks`}
+          {[
+            booking.next_step ?? (booking.status === "offered" && `Offer expires ${formatDateTime(booking.offer_expires_at)}`),
+            booking.valid_clicks > 0 && `${formatNumber(booking.valid_clicks)} valid clicks`,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
         </p>
       </div>
       <div className="flex items-center gap-2">
-        <StatusBadge status={BOOKING_TONE[booking.status] ?? booking.status} label={BOOKING_STATUS_TEXT[booking.status]} />
+        <StatusBadge status={BOOKING_TONE[booking.status] ?? booking.status} label={bookingStatus(booking, "brand")} />
         {booking.status === "submitted" && (
           <ButtonLink to={`${base}/bookings/${booking.id}`} size="sm">
-            Review draft
+            {booking.is_design ? "Review design" : "Review draft"}
           </ButtonLink>
         )}
         {booking.status === "offered" && (
@@ -330,7 +357,7 @@ function BookingsCard({ campaignId }: { campaignId: string }) {
   const [showClosed, setShowClosed] = useState(false);
   return (
     <Card>
-      <CardHeader title="Pages" description="Every offer and booking, newest first." />
+      <CardHeader title="Pages and designers" description="Every offer and booking, newest first." />
       <QueryState query={bookings}>
         {(rows) => {
           const closed = new Set(["declined", "expired", "withdrawn"]);
@@ -424,13 +451,13 @@ function MoneyCard({ campaign, isAdmin }: { campaign: LaunchCampaign; isAdmin: b
     <Card>
       <CardHeader
         title="Money"
-        description="You pay NextBanyan for the campaign; NextBanyan pays the pages within 48 hours of verifying each post and returns what isn't used."
+        description="You pay NextBanyan for the campaign; NextBanyan pays the pages and designers within 48 hours of finished work and returns what isn't used."
       />
       <dl className="grid grid-cols-2 gap-3 md:grid-cols-3">
         <Stat
           label="Owed for finished work"
           value={formatINR(s.earned_total_paise + s.tax_paise)}
-          hint={`${formatINR(s.earned_creator_paise)} pages + ${formatINR(s.earned_fee_paise)} fee${s.tax_paise ? ` + ${formatINR(s.tax_paise)} tax` : ""}`}
+          hint={`${formatINR(s.earned_creator_paise)} ${campaign.plan.designs ? "pages and designers" : "pages"} + ${formatINR(s.earned_fee_paise)} fee${s.tax_paise ? ` + ${formatINR(s.tax_paise)} tax` : ""}`}
         />
         <Stat label="Paid to NextBanyan" value={formatINR(s.funded_paise)} hint={s.refunded_paise ? `after ${formatINR(s.refunded_paise)} refunded` : undefined} />
         <Stat label={s.balance_paise >= 0 ? "Unused balance" : "Still to pay"} value={formatINR(Math.abs(s.balance_paise))} />
@@ -561,7 +588,7 @@ export default function LaunchCampaignDetailPage() {
               </span>
             }
             title={c.title}
-            description={`${formatDate(c.starts_at)} – ${formatDate(c.ends_at)} · ${formatNumber(c.plan.pages)} pages planned`}
+            description={`${formatDate(c.starts_at)} – ${formatDate(c.ends_at)} · ${planSize(c.plan)} planned`}
             action={
               <>
                 <StatusBadge status={c.status} label={LAUNCH_STATUS_TEXT[c.status]} />

@@ -5,6 +5,7 @@ import { useMyProfile, useSetAudience, useUpdateProfile } from "@/features/influ
 import { AudienceEditor } from "@/features/influencer/AudienceEditor";
 import { InsightsUploader } from "@/features/influencer/InsightsUploader";
 import { OwnershipCard } from "@/features/influencer/OwnershipCard";
+import { PortfolioEditor } from "@/features/influencer/PortfolioEditor";
 import { ProfileForm } from "@/features/influencer/ProfileForm";
 import { VerificationBanner } from "@/features/influencer/VerificationBanner";
 import { errorMessage } from "@/lib/api";
@@ -39,38 +40,47 @@ export default function InfluencerProfilePage() {
                   }
                 />
               </Card>
-              <Card>
-                <CardHeader
-                  title="Audience"
-                  description={
-                    p.verification_status === "verified"
-                      ? "Changing these numbers sends your profile back for a quick re-check."
-                      : undefined
-                  }
-                />
-                <AudienceEditor
-                  key={p.id}
-                  initial={p.audience}
-                  submitLabel="Save audience"
-                  loading={setAudience.isPending}
-                  onSubmit={(v) =>
-                    setAudience.mutate(v, {
-                      onSuccess: () => toast.success("Audience saved."),
-                      onError: (e) => toast.error(errorMessage(e)),
-                    })
-                  }
+              {p.account_type === "designer" ? (
+                <Card>
+                  <CardHeader title="Portfolio" description="Your best memes. This is what brands see before they offer you work." />
+                  <PortfolioEditor profile={p} />
+                </Card>
+              ) : (
+                <Card>
+                  <CardHeader
+                    title="Audience"
+                    description={
+                      p.verification_status === "verified"
+                        ? "Changing these numbers sends your profile back for a quick re-check."
+                        : undefined
+                    }
+                  />
+                  <AudienceEditor
+                    key={p.id}
+                    initial={p.audience}
+                    submitLabel="Save audience"
+                    loading={setAudience.isPending}
+                    onSubmit={(v) =>
+                      setAudience.mutate(v, {
+                        onSuccess: () => toast.success("Audience saved."),
+                        onError: (e) => toast.error(errorMessage(e)),
+                      })
+                    }
+                  />
+                </Card>
+              )}
+            </div>
+            {p.account_type !== "designer" && (
+              <Card className="mt-5">
+                <CardHeader title="Insights screenshot" description="Private: only you and the NextBanyan team can see it." />
+                <InsightsUploader
+                  profileId={p.id}
+                  hasExisting={p.has_insights}
+                  submitLabel={p.has_insights ? "Replace screenshot" : "Upload screenshot"}
+                  onDone={() => toast.success("Screenshot uploaded.")}
                 />
               </Card>
-            </div>
-            <Card className="mt-5">
-              <CardHeader title="Insights screenshot" description="Private: only you and the NextBanyan team can see it." />
-              <InsightsUploader
-                profileId={p.id}
-                hasExisting={p.has_insights}
-                submitLabel={p.has_insights ? "Replace screenshot" : "Upload screenshot"}
-                onDone={() => toast.success("Screenshot uploaded.")}
-              />
-            </Card>
+            )}
           </>
         )
       }

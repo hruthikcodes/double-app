@@ -12,6 +12,7 @@ import {
   useLineMatches,
   usePageGroups,
 } from "@/features/launch/api";
+import { portfolioUrl } from "@/features/influencer/api";
 import { errorMessage } from "@/lib/api";
 import { formatINR, formatNumber } from "@/lib/format";
 import type { InviteResult, LaunchMatch } from "@/lib/types";
@@ -24,6 +25,7 @@ function compact(n: number | null): string {
 }
 
 function MatchCard({ m, checked, disabled, onToggle }: { m: LaunchMatch; checked: boolean; disabled: boolean; onToggle: () => void }) {
+  const isDesign = m.account_type === "designer";
   return (
     <li>
       <label
@@ -44,12 +46,34 @@ function MatchCard({ m, checked, disabled, onToggle }: { m: LaunchMatch; checked
             </p>
           </div>
           <p className="mt-1 text-sm">{m.explanation}</p>
+          {m.portfolio.length > 0 && (
+            <ul className="mt-3 grid grid-cols-4 gap-2 sm:grid-cols-6">
+              {m.portfolio.map((imageId, i) => (
+                <li key={imageId}>
+                  <img
+                    src={portfolioUrl(m.influencer_id, imageId)}
+                    alt={`Work by @${m.handle}, piece ${i + 1}`}
+                    loading="lazy"
+                    className="aspect-square w-full rounded-xl border border-line object-cover"
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
           <div className="mt-2 flex flex-wrap gap-2 text-xs">
-            <Badge>{formatNumber(m.follower_count)} followers</Badge>
-            <Badge tone={m.reach_verified ? "green" : "neutral"}>
-              reach {compact(m.median_reach)} {m.reach_verified ? "confirmed" : "self-reported"}
-            </Badge>
-            {m.rate_post_paise != null && <Badge>usually {formatINR(m.rate_post_paise)}</Badge>}
+            {isDesign ? (
+              <a href={`/i/${m.handle}`} target="_blank" rel="noreferrer" className="font-semibold text-forest underline">
+                See their profile
+              </a>
+            ) : (
+              <>
+                <Badge>{formatNumber(m.follower_count)} followers</Badge>
+                <Badge tone={m.reach_verified ? "green" : "neutral"}>
+                  reach {compact(m.median_reach)} {m.reach_verified ? "confirmed" : "self-reported"}
+                </Badge>
+                {m.rate_post_paise != null && <Badge>usually {formatINR(m.rate_post_paise)}</Badge>}
+              </>
+            )}
             {m.booking_status && <Badge tone="warn">{BOOKING_STATUS_TEXT[m.booking_status]}</Badge>}
           </div>
         </div>
@@ -87,6 +111,7 @@ export default function LaunchFindPagesPage() {
         const wave = c.waves.find((w) => w.id === line?.wave_id);
         if (!line || !wave) return <Alert tone="error">This line isn't part of the campaign.</Alert>;
         const slots = line.open_slots;
+        const isDesign = line.account_type === "designer";
         return (
           <>
             <Link to={`${base}/${id}`} className="mb-3 inline-block text-sm font-semibold text-forest hover:underline">
@@ -95,7 +120,7 @@ export default function LaunchFindPagesPage() {
             <PageHeader
               eyebrow={wave.name}
               title={`Find ${line.label.toLowerCase()}`}
-              description={`Ranked by audience in your target area and ages, reach, shares, delivery record and price. ${formatNumber(slots)} open slot${slots === 1 ? "" : "s"} at ${formatINR(line.base_paise)}${line.bonus_paise ? ` + ${formatINR(line.bonus_paise)} bonus` : ""}.`}
+              description={`Ranked by ${isDesign ? "delivery record, price and portfolio" : "audience in your target area and ages, reach, shares, delivery record and price"}. ${formatNumber(slots)} open slot${slots === 1 ? "" : "s"} at ${formatINR(line.base_paise)}${line.bonus_paise ? ` + ${formatINR(line.bonus_paise)} bonus` : ""}.`}
             />
             {c.status !== "active" && (
               <div className="mb-4">
@@ -115,7 +140,7 @@ export default function LaunchFindPagesPage() {
                 </Alert>
               </div>
             )}
-            {(groups.data?.length ?? 0) > 0 && c.status === "active" && (
+            {!isDesign && (groups.data?.length ?? 0) > 0 && c.status === "active" && (
               <Card className="mb-5">
                 <form
                   className="flex flex-wrap items-end gap-3"
@@ -143,8 +168,8 @@ export default function LaunchFindPagesPage() {
               {(rows) =>
                 rows.length === 0 ? (
                   <EmptyState
-                    title="No matching pages yet"
-                    description="Only verified pages whose owner is confirmed, in the right language and tone, can get offers. The NextBanyan team can onboard more."
+                    title={isDesign ? "No matching designers yet" : "No matching pages yet"}
+                    description={`Only verified ${isDesign ? "designers whose account" : "pages whose owner"} is confirmed, in the right language and tone, can get offers. The NextBanyan team can onboard more.`}
                   />
                 ) : (
                   <ul className="flex flex-col gap-3 pb-24">

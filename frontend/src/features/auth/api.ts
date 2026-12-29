@@ -81,7 +81,7 @@ export function homePath(me: Me): string {
     case "business_owner":
       return me.business ? "/app/dashboard" : "/app/onboarding/business";
     case "influencer":
-      return me.influencer?.submitted_at && me.influencer.has_audience
+      return me.influencer?.submitted_at && (me.influencer.has_audience || me.influencer.account_type === "designer")
         ? "/app/dashboard"
         : "/app/onboarding/influencer";
   }

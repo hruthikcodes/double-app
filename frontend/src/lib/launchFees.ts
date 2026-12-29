@@ -5,6 +5,7 @@
  * NextBanyan's fee is a share of everything the brand pays: creators + fee. With 20%, ₹40,000 of page
  * fees carries a ₹10,000 fee and a ₹50,000 cap.
  */
+import { formatNumber } from "@/lib/format";
 
 const BPS = 10_000;
 
@@ -15,10 +16,13 @@ export function feeFor(creatorPaise: number, feeBps: number): number {
   return Math.floor((2 * creatorPaise * feeBps + den) / (2 * den));
 }
 
-export type PlanLineInput = { pages: number; base_paise: number; bonus_paise: number };
+/** On a design line `pages` counts designs. */
+export type PlanLineInput = { pages: number; base_paise: number; bonus_paise: number; is_design?: boolean };
 
 export type PlanTotals = {
   pages: number;
+  designs: number;
+  design_paise: number;
   base_paise: number;
   bonus_paise: number;
   creator_paise: number;
@@ -26,18 +30,47 @@ export type PlanTotals = {
   total_paise: number;
 };
 
+/** "8 pages and 1 design"; whichever is zero is left out. */
+export function planSize({ pages, designs }: Pick<PlanTotals, "pages" | "designs">): string {
+  const counts: [number, string][] = [
+    [pages, "page"],
+    [designs, "design"],
+  ];
+  return counts
+    .filter(([n]) => n > 0)
+    .map(([n, what]) => `${formatNumber(n)} ${what}${n === 1 ? "" : "s"}`)
+    .join(" and ");
+}
+
 export function planTotals(lines: PlanLineInput[], feeBps: number): PlanTotals {
   let pages = 0;
+  let designs = 0;
+  let design = 0;
   let base = 0;
   let bonus = 0;
   for (const line of lines) {
     const n = Math.max(0, Math.floor(line.pages || 0));
+    if (line.is_design) {
+      designs += n;
+      design += n * (line.base_paise || 0);
+      continue;
+    }
     pages += n;
     base += n * (line.base_paise || 0);
     bonus += n * (line.bonus_paise || 0);
   }
-  const fee = feeFor(base + bonus, feeBps);
-  return { pages, base_paise: base, bonus_paise: bonus, creator_paise: base + bonus, fee_paise: fee, total_paise: base + bonus + fee };
+  const creators = base + bonus + design;
+  const fee = feeFor(creators, feeBps);
+  return {
+    pages,
+    designs,
+    design_paise: design,
+    base_paise: base,
+    bonus_paise: bonus,
+    creator_paise: creators,
+    fee_paise: fee,
+    total_paise: creators + fee,
+  };
 }
 
 /** Suggested bonus: about a seventh of the base, to the nearest ₹50 (₹3,500 → ₹500). */

@@ -8,12 +8,15 @@ import { useCreateProfile, useMyProfile, useSetAudience } from "@/features/influ
 import { AudienceEditor } from "@/features/influencer/AudienceEditor";
 import { InsightsUploader } from "@/features/influencer/InsightsUploader";
 import { OwnershipCard } from "@/features/influencer/OwnershipCard";
+import { PortfolioEditor } from "@/features/influencer/PortfolioEditor";
 import { ProfileForm } from "@/features/influencer/ProfileForm";
 import { errorMessage } from "@/lib/api";
 import type { InfluencerProfile } from "@/lib/types";
 
+/** 0 profile, 1 audience, 2 insights, 3 done. Designers have a portfolio (1) instead of 1 and 2. */
 function stepFor(p: InfluencerProfile | null): number {
   if (!p) return 0;
+  if (p.account_type === "designer") return p.submitted_at ? 3 : 1;
   const hasAudience = p.audience.cities.length + p.audience.localities.length + p.audience.ages.length > 0;
   if (!hasAudience) return 1;
   if (!p.submitted_at) return 2;
@@ -31,16 +34,22 @@ export default function InfluencerOnboardingPage() {
   if (profile.isPending) return <PageSpinner />;
   const p = profile.data ?? null;
   const step = override ?? stepFor(p);
+  const isDesigner = p?.account_type === "designer";
 
   return (
     <FocusLayout>
-      <Steps steps={["Profile", "Audience", "Insights", "Done"]} current={step} />
+      {isDesigner ? (
+        <Steps steps={["Profile", "Portfolio", "Done"]} current={step === 3 ? 2 : step} />
+      ) : (
+        <Steps steps={["Profile", "Audience", "Insights", "Done"]} current={step} />
+      )}
       {step === 0 && (
         <Card>
-          <h1 className="text-2xl font-extrabold tracking-tight">Create your creator or page profile</h1>
+          <h1 className="text-2xl font-extrabold tracking-tight">Create your creator, page or designer profile</h1>
           <p className="mb-5 mt-1 text-muted">
             Influencers and pages of every kind are welcome: meme, movie, city, college, auto, fashion and news pages too. Even a
-            small local following can earn, and meme pages can earn steadily without ever showing their face.
+            small local following can earn, and meme pages can earn steadily without ever showing their face. If you make memes, join as
+            a designer: you need a portfolio, not followers.
           </p>
           {create.isError && (
             <div className="mb-4">
@@ -50,7 +59,14 @@ export default function InfluencerOnboardingPage() {
           <ProfileForm submitLabel="Continue" loading={create.isPending} onSubmit={(v) => create.mutate(v)} />
         </Card>
       )}
-      {step === 1 && (
+      {step === 1 && p && isDesigner && (
+        <Card>
+          <h1 className="text-2xl font-extrabold tracking-tight">Show your best memes</h1>
+          <p className="mb-5 mt-1 text-muted">Add 3 to 8 pieces you made yourself. The NextBanyan team looks at them before brands do.</p>
+          <PortfolioEditor profile={p} />
+        </Card>
+      )}
+      {step === 1 && !isDesigner && (
         <Card>
           <h1 className="text-2xl font-extrabold tracking-tight">Where do your followers live?</h1>
           <p className="mb-5 mt-1 text-muted">This is how local businesses find you. Be accurate: we check it against your screenshot.</p>
@@ -82,8 +98,9 @@ export default function InfluencerOnboardingPage() {
           <p className="mx-auto mb-4 inline-block rounded-full bg-mint px-3 py-1 text-sm font-bold text-forest">Pending verification</p>
           <h1 className="text-2xl font-extrabold tracking-tight">Thanks, @{p.handle}!</h1>
           <p className="mx-auto mt-2 max-w-md text-muted">
-            The NextBanyan team will check your screenshot, usually within a day. You'll get a notification when you're verified and
-            businesses can start sending you proposals.
+            {isDesigner
+              ? "The NextBanyan team will look at your portfolio, usually within a day. You'll get a notification when you're verified and brands can start offering you design work."
+              : "The NextBanyan team will check your screenshot, usually within a day. You'll get a notification when you're verified and businesses can start sending you proposals."}
           </p>
           <div className="mt-6 text-left">
             <OwnershipCard profile={p} />

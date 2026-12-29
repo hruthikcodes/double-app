@@ -1,10 +1,12 @@
 """Launch Campaigns: a brand, PR agency or production house books many pages through one campaign.
 
 campaign ─┬─ waves (publish windows, e.g. "15 days before release")
-          ├─ lines (page mix per wave: account type × pages × base fee × bonus)
-          └─ bookings (one page in one wave) ─┬─ submissions (drafts for brand approval)
-                                              ├─ clicks (tracking-link visits)
-                                              └─ payouts (base and bonus)
+          ├─ lines (page mix per wave: account type × pages × base fee × bonus;
+          │         a line of designers is number of designs × fee per design)
+          └─ bookings (one page or designer in one wave)
+                  ├─ submissions (drafts for brand approval)
+                  ├─ clicks (tracking-link visits)
+                  └─ payouts (base and bonus)
 Money the brand pays NextBanyan for the campaign, and refunds of unspent budget, go in the ledger.
 """
 
@@ -156,6 +158,11 @@ class LaunchLine(IdMixin, TimestampMixin, Base):
 
     wave: Mapped[LaunchWave] = relationship(lazy="joined")
 
+    @property
+    def is_design(self) -> bool:
+        """Designs made for the campaign's pages, rather than posts by pages."""
+        return self.account_type == AccountType.designer
+
 
 class LaunchBooking(IdMixin, TimestampMixin, Base):
     """One page's part in one wave. `created_at` is when the offer was sent.
@@ -234,6 +241,10 @@ class LaunchBooking(IdMixin, TimestampMixin, Base):
     wave: Mapped[LaunchWave] = relationship(lazy="joined")
     influencer: Mapped[InfluencerProfile] = relationship(lazy="joined")
 
+    @property
+    def is_design(self) -> bool:
+        return self.line.is_design
+
 
 class LaunchSubmission(IdMixin, TimestampMixin, Base):
     """A draft the page sends for brand approval before posting."""
@@ -250,6 +261,10 @@ class LaunchSubmission(IdMixin, TimestampMixin, Base):
         ARRAY(String(300)), default=list, server_default=text("'{}'")
     )
     media_link: Mapped[str | None] = mapped_column(String(500))  # e.g. a video draft elsewhere
+    # A page's draft that uses a designer's approved design from the same campaign.
+    design_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("launch_submissions.id", ondelete="SET NULL"), index=True
+    )
     status: Mapped[SubmissionStatus] = mapped_column(
         str_enum(SubmissionStatus, "submission_status"), default=SubmissionStatus.pending
     )

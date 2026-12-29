@@ -44,7 +44,7 @@ export default function AdminLaunchQueuePage() {
       <PageHeader
         eyebrow="Launch Campaigns"
         title="Launch queue"
-        description="Everything waiting on the NextBanyan team. Base fees are promised within 48 hours of verifying a post."
+        description="Everything waiting on the NextBanyan team. Fees are promised within 48 hours of verifying a post or approving a design."
         action={
           <ButtonLink to="/admin/launch" variant="secondary">
             All launch campaigns
@@ -58,11 +58,11 @@ export default function AdminLaunchQueuePage() {
               title="Payouts due"
               description="Pay by UPI or bank, then record the reference."
               items={q.payouts_due}
-              empty="Every verified post is paid."
+              empty="Everyone is paid."
               render={(i) => (
                 <>
                   <span className="block font-bold">
-                    {formatINR(i.amount_paise)} {i.kind}
+                    {formatINR(i.amount_paise)} {i.is_design ? "design fee" : i.kind}
                   </span>
                   <span className={clsx("block text-xs", i.due_at && new Date(i.due_at).getTime() < now ? "font-semibold text-danger" : "text-muted")}>
                     {i.due_at ? `due ${formatDateTime(i.due_at)}` : ""}
@@ -105,7 +105,7 @@ export default function AdminLaunchQueuePage() {
               render={(i) => <span className="line-clamp-2 max-w-60 text-xs text-muted">{i.note}</span>}
             />
             <Section
-              title="Drafts waiting"
+              title="Drafts and designs waiting"
               description="Managed campaigns are reviewed by NextBanyan; nudge brands on the rest."
               items={q.drafts_to_review}
               empty="No drafts waiting."

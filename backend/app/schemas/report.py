@@ -125,6 +125,8 @@ class PublicInfluencer(BaseModel):
     bio: str | None
     home_city: str | None
     verified: bool
+    id: uuid.UUID
+    portfolio: list[uuid.UUID]  # a verified designer's work
     record: PublicRecord
 
 

@@ -35,9 +35,10 @@ from app.models.enums import (
     VerificationStatus,
 )
 from app.services.codes import generate_code
+from app.services.demo_launch import demo_png
 from app.services.fees import commission_for
 
-PNG_BYTES = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
+PNG_BYTES = demo_png(8, 8)
 
 
 def city(db: Session, name: str = "Hyderabad") -> City:

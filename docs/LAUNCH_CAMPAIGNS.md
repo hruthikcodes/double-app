@@ -2,7 +2,7 @@
 
 Source: the LocalPulse project document ("introduce this in NextBanyan as a feature called Launch
 Campaigns"). This file records what was built from it, the decisions taken where the document left
-room, and what is deliberately left for later. Progress lives in `PLAN.md` (Phase 10).
+room, and what is deliberately left for later. Progress lives in `PLAN.md` (Phases 10 and 11).
 
 ## The idea
 
@@ -55,6 +55,24 @@ Instagram shows before "more". The brand approves or asks for changes. Approved 
 link, a reminder when their window opens, and post inside the wave's window (early posts are
 refused, late ones flagged). They then paste the post link and the NextBanyan team verifies it.
 
+**Meme designers (§7③).** People who make memes but don't run a page register with the account type
+"Meme designer". Instead of audience numbers they show a portfolio (3 to 8 pieces; the NextBanyan team
+checks each new piece before brands see it) and a price per design.
+- A campaign line can ask for designers: a number of designs per wave at a fixed fee, no bonus.
+  "Recommend a mix" can include them (about a tenth of the budget, at most five designs per wave).
+  A campaign with only designers works too.
+- Designers are ranked by delivery record 50, price 30 and portfolio 20 (full at six pieces), with the
+  same language and tone filters as pages.
+- One designer makes one design per wave (up to 4 images). Offers stop 12 hours before the wave opens,
+  and the design is due when it opens. Sending it needs their confirmation that it is their own work
+  and may be posted by the brand and the campaign's pages.
+- The brand's approval is the delivery: the fee is due within 48 hours, and every page booked in that
+  wave can pick the design as its draft (the exact approved files, with the page's own caption and ad
+  label). A page may still make its own.
+- Earnings are separate: ₹500 for the design and ₹2,500 for the post carry a ₹750 fee, ₹3,750 in all.
+  Designs count as cost in the results, not as posts, and have their own invoice line.
+- Designers don't take part in Local Promotions, which pay for sales from an audience.
+
 **Results and money (§4, §7④, §8).** Fixed fee plus performance bonus, as the brief recommends.
 - Link-click bonuses use NextBanyan's tracking links (`/r/<code>`, UTM-tagged redirect). A click counts
   once per visitor per 24 hours (first-party cookie, falling back to IP + browser), never from bots
@@ -104,9 +122,6 @@ safeguards and pricing. The home page introduces the three products.
 
 ## Not built yet (and why)
 
-- **Meme designer marketplace (§7③).** Separate earnings for designers and pages. Wait until
-  agencies have paid and come back; the money maths already supports it (₹500 + ₹2,500 → ₹750 fee →
-  ₹3,750, see `tests/test_launch_fees.py`).
 - **Instagram Graph API** for publishing and insights: needs a Meta app and review.
 - **Payment gateway and automated payouts** (e.g. RazorpayX): talk to a CA first about GST on the
   full invoice and TDS on page payouts; collect PAN when payouts cross the TDS threshold.
@@ -116,7 +131,7 @@ safeguards and pricing. The home page introduces the three products.
 
 ```bash
 cd backend
-uv run python -m app.cli demo --with-activity --launch   # Sunrise Pictures + 8 Telugu pages
+uv run python -m app.cli demo --with-activity --launch   # Sunrise Pictures, 8 pages, 2 designers
 ```
 
 Logins for the Launch demo are saved next to the main demo logins file, with `-launch` in the name.

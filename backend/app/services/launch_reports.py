@@ -2,7 +2,8 @@
 
 Results count only what was delivered: a page's cost is its earned fee (base once verified, bonus
 once earned) plus NextBanyan's fee on it. "Results" are what the campaign measures: valid link
-clicks, brand-confirmed conversions, or views when there's nothing else to count.
+clicks, brand-confirmed conversions, or views when there's nothing else to count. Designs count as
+cost, not as posts: they're listed on their own.
 
 Views and reach are added up page by page. Followers overlap between pages, so the sums are not the
 number of unique people reached, and the dashboard says so.
@@ -14,7 +15,7 @@ from datetime import date, timedelta
 from typing import Any
 
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from app.core import clock
 from app.models import (
@@ -22,6 +23,7 @@ from app.models import (
     LaunchCampaign,
     LaunchClick,
     LaunchPayout,
+    LaunchSubmission,
     LaunchWave,
 )
 from app.models.enums import (
@@ -35,6 +37,7 @@ from app.models.enums import (
 )
 from app.schemas.launch import (
     DailyClicks,
+    DesignResult,
     FundingItem,
     InvoiceDueItem,
     LaunchEarnings,
@@ -80,7 +83,7 @@ def _results(kind: str, clicks: int, b: LaunchBooking) -> int:
 
 
 def campaign_report(db: Session, campaign: LaunchCampaign) -> LaunchReport:
-    bookings = list(
+    committed = list(
         db.scalars(
             select(LaunchBooking)
             .where(
@@ -90,6 +93,7 @@ def campaign_report(db: Session, campaign: LaunchCampaign) -> LaunchReport:
             .order_by(LaunchBooking.created_at)
         )
     )
+    bookings = [b for b in committed if not b.is_design]
     clicks = launch_tracking.valid_click_counts(db, [b.id for b in bookings])
     kind, label = result_kind(campaign)
 
@@ -183,10 +187,42 @@ def campaign_report(db: Session, campaign: LaunchCampaign) -> LaunchReport:
         ),
         best_pages=best,
         pages=pages,
+        designs=_design_results(db, campaign, [b for b in committed if b.is_design]),
         waves=waves,
         daily=daily_clicks(db, campaign),
         overlap_note=OVERLAP_NOTE,
     )
+
+
+def _design_results(
+    db: Session, campaign: LaunchCampaign, designs: list[LaunchBooking]
+) -> list[DesignResult]:
+    if not designs:
+        return []
+    design, draft = aliased(LaunchSubmission), aliased(LaunchSubmission)
+    used = dict(
+        db.execute(
+            select(design.booking_id, func.count(func.distinct(draft.booking_id)))
+            .join(draft, draft.design_id == design.id)
+            .where(design.booking_id.in_([b.id for b in designs]))
+            .group_by(design.booking_id)
+        ).all()
+    )
+    results = []
+    for b in designs:
+        earned = earned_creator_paise(b)
+        results.append(
+            DesignResult(
+                booking_id=b.id,
+                page=page_brief(b.influencer),
+                wave_name=b.wave.name,
+                status=b.status,
+                base_paise=b.base_paise,
+                cost_paise=earned + fee_for(earned, campaign.fee_bps),
+                used_by=used.get(b.id, 0),
+            )
+        )
+    return results
 
 
 def daily_clicks(db: Session, campaign: LaunchCampaign) -> list[DailyClicks]:
@@ -230,6 +266,7 @@ def _item(b: LaunchBooking, **extra: Any) -> QueueItem:
         handle=b.influencer.handle,
         wave_name=b.wave.name,
         status=b.status,
+        is_design=b.is_design,
         **extra,
     )
 
@@ -390,6 +427,7 @@ def page_earnings(db: Session, page_id: uuid.UUID) -> LaunchEarnings:
         rows.append(
             LaunchEarningsRow(
                 booking_id=b.id,
+                is_design=b.is_design,
                 campaign_title=b.campaign.title,
                 business_name=b.campaign.business.name,
                 wave_name=b.wave.name,

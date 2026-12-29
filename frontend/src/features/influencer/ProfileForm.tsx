@@ -34,7 +34,7 @@ const toNumber = (v: string) => (v.trim() === "" ? null : Number(v.replace(/,/g,
 const toPaise = (v: string) => (v.trim() === "" ? null : rupeesToPaise(v));
 
 const schema = z.object({
-  display_name: z.string().trim().min(1, "Enter the name your followers know you by.").max(80),
+  display_name: z.string().trim().min(1, "Enter the name people know you by.").max(80),
   handle: z
     .string()
     .trim()
@@ -50,10 +50,7 @@ const schema = z.object({
     .trim()
     .refine((v) => v === "" || /^https?:\/\/\S+$/.test(v), "Enter a full link starting with https://"),
   niches: z.array(z.string()).min(1, "Pick at least one topic.").max(4, "Pick up to 4 topics."),
-  follower_count: z
-    .string()
-    .trim()
-    .refine((v) => /^\d[\d,]*$/.test(v), "Enter a whole number, e.g. 24000."),
+  follower_count: wholeOrBlank,
   bio: z.string().trim().max(1000),
   home_city_id: z.string(),
   account_type: z.enum(ACCOUNT_TYPES.map((a) => a.value) as [AccountType, ...AccountType[]]),
@@ -68,6 +65,11 @@ const schema = z.object({
     .string()
     .trim()
     .refine((v) => v === "" || /^[a-z0-9][a-z0-9._-]{1,255}@[a-z][a-z0-9]{1,63}$/i.test(v), "Enter a UPI ID like name@okaxis."),
+});
+const fullSchema = schema.superRefine((v, ctx) => {
+  if (v.account_type !== "designer" && v.follower_count === "") {
+    ctx.addIssue({ code: "custom", path: ["follower_count"], message: "Enter a whole number, e.g. 24000." });
+  }
 });
 type FormIn = z.input<typeof schema>;
 type FormOut = z.output<typeof schema>;
@@ -86,7 +88,7 @@ export function ProfileForm({
   const cities = useCities();
   const [handleNote, setHandleNote] = useState<string | null>(null);
   const { register, handleSubmit, control, formState, setError } = useForm<FormIn, unknown, FormOut>({
-    resolver: zodResolver(schema),
+    resolver: zodResolver(fullSchema),
     defaultValues: {
       display_name: initial?.display_name ?? "",
       handle: initial?.handle ?? "",
@@ -108,7 +110,8 @@ export function ProfileForm({
     },
   });
   const accountType = useWatch({ control, name: "account_type" });
-  const promotes = ACCOUNT_TYPES.find((a) => a.value === accountType)?.promotes;
+  const kind = ACCOUNT_TYPES.find((a) => a.value === accountType);
+  const isDesigner = accountType === "designer";
   const e = formState.errors;
 
   async function onHandleBlur(value: string) {
@@ -135,7 +138,7 @@ export function ProfileForm({
           platform: v.platform as Platform,
           profile_url: v.profile_url || null,
           niches: v.niches as Niche[],
-          follower_count: Number(v.follower_count.replace(/,/g, "")),
+          follower_count: toNumber(v.follower_count) ?? 0,
           bio: v.bio || null,
           home_city_id: v.home_city_id || null,
           account_type: v.account_type,
@@ -152,7 +155,7 @@ export function ProfileForm({
     >
       <SelectField
         label="What kind of account is this?"
-        hint={promotes ? `Brands book ${ACCOUNT_TYPES.find((a) => a.value === accountType)?.label.toLowerCase()}s for: ${promotes.toLowerCase()}.` : undefined}
+        hint={kind ? `Brands book ${kind.label.toLowerCase()}s for: ${kind.promotes.toLowerCase()}.` : undefined}
         error={e.account_type?.message}
         {...register("account_type")}
       >
@@ -176,7 +179,7 @@ export function ProfileForm({
         />
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        <SelectField label="Main platform" error={e.platform?.message} {...register("platform")}>
+        <SelectField label={isDesigner ? "Where you show your work" : "Main platform"} error={e.platform?.message} {...register("platform")}>
           {PLATFORMS.map((p) => (
             <option key={p.value} value={p.value}>
               {p.label}
@@ -185,8 +188,9 @@ export function ProfileForm({
         </SelectField>
         <TextField
           label="Followers"
+          optional={isDesigner}
           inputMode="numeric"
-          placeholder="24000"
+          placeholder={isDesigner ? "0" : "24000"}
           error={e.follower_count?.message}
           {...register("follower_count")}
         />
@@ -197,7 +201,7 @@ export function ProfileForm({
         name="niches"
         render={({ field, fieldState }) => (
           <ChipGroup
-            legend="What do you post about?"
+            legend={isDesigner ? "What are your memes about?" : "What do you post about?"}
             options={NICHES}
             value={field.value as Niche[]}
             onChange={field.onChange}
@@ -220,8 +224,9 @@ export function ProfileForm({
         <div>
           <p className="font-bold">For Launch Campaigns</p>
           <p className="text-sm text-muted">
-            Brands booking many pages at once use these to pick and price pages. Reach and shares are checked against your post
-            insights after each campaign.
+            {isDesigner
+              ? "Brands use these to pick designers. You make the meme; the brand approves it, pays your fee, and its pages post it."
+              : "Brands booking many pages at once use these to pick and price pages. Reach and shares are checked against your post insights after each campaign."}
           </p>
         </div>
         <Controller
@@ -229,7 +234,7 @@ export function ProfileForm({
           name="languages"
           render={({ field, fieldState }) => (
             <ChipGroup
-              legend="Languages you post in"
+              legend={isDesigner ? "Languages you write memes in" : "Languages you post in"}
               options={LANGUAGES}
               value={field.value as Language[]}
               onChange={field.onChange}
@@ -244,36 +249,54 @@ export function ProfileForm({
             </option>
           ))}
         </SelectField>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <TextField
-            label="Median reach of recent posts"
-            optional
-            inputMode="numeric"
-            placeholder="40000"
-            hint="From Instagram insights: the middle of your last 10 posts."
-            error={e.median_reach?.message}
-            {...register("median_reach")}
-          />
-          <TextField
-            label="Average shares per post"
-            optional
-            inputMode="numeric"
-            placeholder="600"
-            error={e.avg_shares?.message}
-            {...register("avg_shares")}
-          />
-        </div>
+        {!isDesigner && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <TextField
+              label="Median reach of recent posts"
+              optional
+              inputMode="numeric"
+              placeholder="40000"
+              hint="From Instagram insights: the middle of your last 10 posts."
+              error={e.median_reach?.message}
+              {...register("median_reach")}
+            />
+            <TextField
+              label="Average shares per post"
+              optional
+              inputMode="numeric"
+              placeholder="600"
+              error={e.avg_shares?.message}
+              {...register("avg_shares")}
+            />
+          </div>
+        )}
         <div className="grid gap-4 sm:grid-cols-3">
-          <TextField label="Your rate: post or meme" optional prefix="₹" inputMode="decimal" placeholder="3000" error={e.rate_post?.message} {...register("rate_post")} />
-          <TextField label="Story" optional prefix="₹" inputMode="decimal" placeholder="1200" error={e.rate_story?.message} {...register("rate_story")} />
-          <TextField label="Reel" optional prefix="₹" inputMode="decimal" placeholder="5000" error={e.rate_reel?.message} {...register("rate_reel")} />
+          <TextField
+            label={isDesigner ? "Your price per design" : "Your rate: post or meme"}
+            optional
+            prefix="₹"
+            inputMode="decimal"
+            placeholder={isDesigner ? "500" : "3000"}
+            error={e.rate_post?.message}
+            {...register("rate_post")}
+          />
+          {!isDesigner && (
+            <>
+              <TextField label="Story" optional prefix="₹" inputMode="decimal" placeholder="1200" error={e.rate_story?.message} {...register("rate_story")} />
+              <TextField label="Reel" optional prefix="₹" inputMode="decimal" placeholder="5000" error={e.rate_reel?.message} {...register("rate_reel")} />
+            </>
+          )}
         </div>
         <TextField
           label="UPI ID for payments"
           optional
           autoCapitalize="none"
           placeholder="yourname@okaxis"
-          hint="NextBanyan pays your base fee within 48 hours of verifying your post. Only the NextBanyan team sees this."
+          hint={
+            isDesigner
+              ? "NextBanyan pays your fee within 48 hours of the brand approving your design. Only the NextBanyan team sees this."
+              : "NextBanyan pays your base fee within 48 hours of verifying your post. Only the NextBanyan team sees this."
+          }
           error={e.payout_upi?.message}
           {...register("payout_upi")}
         />

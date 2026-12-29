@@ -186,7 +186,9 @@ Spec, decisions and what's deferred: [`LAUNCH_CAMPAIGNS.md`](LAUNCH_CAMPAIGNS.md
       Internal names stay `double` (see `CLAUDE.md` → Names)
 - [x] Launch Campaign invoices: finished work and bonuses charged once, fee always adds up, tax set
       aside before refunds, paid automatically from the payments recorded on the campaign
-- [ ] Meme designer marketplace (§7③)
+- [x] Meme designer marketplace (§7③): designer accounts with a checked portfolio, design lines in
+      campaigns, approval pays the designer, pages can post the approved design, separate earnings
+- [x] Uploaded images lose hidden data such as the GPS position before they're stored
 - [ ] Email and WhatsApp notifications (off until the accounts are set up)
 - [ ] Online payments with Razorpay (off until the keys are set)
 - [ ] Instagram connection (off until the Meta app is approved)

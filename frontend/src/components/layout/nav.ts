@@ -50,7 +50,7 @@ export const NAV: Record<Role, NavItem[]> = {
   business_staff: [{ to: "/redeem", label: "Redeem", icon: ScanIcon }],
   admin: [
     { to: "/admin", label: "Overview", icon: ChartIcon, end: true },
-    { to: "/admin/launch-queue", label: "Launch queue", icon: QueueIcon },
+    { to: "/admin/launch-queue", label: "Queue", icon: QueueIcon },
     { to: "/admin/verification", label: "Verification", icon: ShieldIcon },
     { to: "/admin/flags", label: "Flags", icon: FlagIcon },
     { to: "/admin/launch", label: "Launch campaigns", icon: RocketIcon },
@@ -67,11 +67,14 @@ export const NAV: Record<Role, NavItem[]> = {
 const BRAND_NAV: NavItem[] = [
   { to: "/app/dashboard", label: "Home", icon: HomeIcon },
   { to: "/app/launch", label: "Launch", icon: RocketIcon },
+  { to: "/app/invoices", label: "Invoices", icon: ReceiptIcon },
   { to: "/app/business", label: "Business", icon: StoreIcon },
 ];
 
 export function navFor(me: Me): NavItem[] {
   if (me.user.role === "business_owner" && isBrandCategory(me.business?.category)) return BRAND_NAV;
+  // Meme designers don't take local promotion deals.
+  if (me.influencer?.account_type === "designer") return NAV.influencer.filter((item) => item.to !== "/app/deals");
   return NAV[me.user.role];
 }
 

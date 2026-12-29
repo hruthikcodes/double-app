@@ -18,9 +18,9 @@ import {
 } from "@/components/ui";
 import { useMe } from "@/features/auth/api";
 import {
-  BOOKING_STATUS_TEXT,
   BOOKING_TONE,
   bookingInsightsUrl,
+  bookingStatus,
   FLAG_TEXT,
   useBooking,
   useBookingAction,
@@ -39,7 +39,7 @@ function ReviewDraft({ booking }: { booking: BookingDetail }) {
   return (
     <div className="mt-4 flex flex-col gap-3">
       <TextAreaField
-        label="Feedback for the page"
+        label={booking.is_design ? "Feedback for the designer" : "Feedback for the page"}
         hint="Required when asking for changes. Be specific: they can resubmit straight away."
         value={feedback}
         onChange={(e) => setFeedback(e.target.value)}
@@ -50,11 +50,11 @@ function ReviewDraft({ booking }: { booking: BookingDetail }) {
           onClick={() =>
             action.mutate(
               { action: "review", decision: "approve", feedback: feedback.trim() || null },
-              { onSuccess: () => toast.success("Approved. The page posts in its window."), onError: (e) => toast.error(errorMessage(e)) },
+              { onSuccess: () => toast.success(booking.is_design ? "Approved. This wave's pages can use it now." : "Approved. The page posts in its window."), onError: (e) => toast.error(errorMessage(e)) },
             )
           }
         >
-          Approve draft
+          {booking.is_design ? "Approve design" : "Approve draft"}
         </Button>
         <Button
           variant="secondary"
@@ -130,7 +130,10 @@ function AdminActions({ booking }: { booking: BookingDetail }) {
 
   return (
     <Card>
-      <CardHeader title="NextBanyan team" description="Verify posts, confirm numbers, pay pages and settle problems." />
+      <CardHeader
+        title="NextBanyan team"
+        description={booking.is_design ? "Pay the designer and settle problems." : "Verify posts, confirm numbers, pay pages and settle problems."}
+      />
       <div className="flex flex-col gap-5">
         {nothingToDo && <p className="text-sm text-muted">Nothing waiting on the NextBanyan team for this booking.</p>}
         {booking.flag_reasons.length > 0 && (
@@ -196,7 +199,7 @@ function AdminActions({ booking }: { booking: BookingDetail }) {
               e.preventDefault();
               const paise = rupeesToPaise(amount);
               if (!paise || !reference.trim()) return;
-              pay.mutate({ kind, amount_paise: paise, reference: reference.trim() }, { ...ok("Payment recorded. The page is asked to confirm it."), onSettled: () => setReference("") });
+              pay.mutate({ kind, amount_paise: paise, reference: reference.trim() }, { ...ok(`Payment recorded. The ${booking.is_design ? "designer" : "page"} is asked to confirm it.`), onSettled: () => setReference("") });
             }}
           >
             <SelectField
@@ -208,7 +211,7 @@ function AdminActions({ booking }: { booking: BookingDetail }) {
                 setAmount(paiseToRupeesInput(k === "base" ? booking.base_paise : booking.bonus_paise));
               }}
             >
-              {canPayBase && <option value="base">Base fee</option>}
+              {canPayBase && <option value="base">{booking.is_design ? "Design fee" : "Base fee"}</option>}
               {canPayBonus && <option value="bonus">Bonus</option>}
             </SelectField>
             <TextField label="Amount" prefix="₹" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} hint={`Owed ${formatINR(due)}`} />
@@ -317,8 +320,12 @@ export default function LaunchBookingPage() {
             <PageHeader
               eyebrow={`${accountTypeLabel(b.account_type)} · ${b.wave.name}`}
               title={`@${b.page.handle}`}
-              description={`${b.page.display_name} · ${formatNumber(b.page.follower_count)} followers · ${formatINR(b.base_paise)} base${b.bonus_paise ? ` + ${formatINR(b.bonus_paise)} bonus` : ""}`}
-              action={<StatusBadge status={BOOKING_TONE[b.status] ?? b.status} label={BOOKING_STATUS_TEXT[b.status]} />}
+              description={
+                b.is_design
+                  ? `${b.page.display_name} · ${formatINR(b.base_paise)} for one design`
+                  : `${b.page.display_name} · ${formatNumber(b.page.follower_count)} followers · ${formatINR(b.base_paise)} base${b.bonus_paise ? ` + ${formatINR(b.bonus_paise)} bonus` : ""}`
+              }
+              action={<StatusBadge status={BOOKING_TONE[b.status] ?? b.status} label={bookingStatus(b, "brand")} />}
             />
             {b.next_step && (
               <div className="mb-5">
@@ -331,65 +338,74 @@ export default function LaunchBookingPage() {
               <div className="flex flex-col gap-5">
                 {isAdmin && <AdminActions booking={b} />}
                 <Card>
-                  <CardHeader title="Draft" description="Pages make original content; you approve it before it goes live." />
+                  <CardHeader
+                    title={b.is_design ? "Design" : "Draft"}
+                    description={
+                      b.is_design
+                        ? "Once you approve it, the pages in this wave can post it and the designer's fee is due."
+                        : "Pages make original content; you approve it before it goes live."
+                    }
+                  />
                   {latest ? (
                     <>
-                      <DraftView submission={latest} />
+                      <DraftView submission={latest} isDesign={b.is_design} />
                       {canReview && <ReviewDraft booking={b} />}
                       {b.submissions.length > 1 && (
                         <details className="mt-4">
-                          <summary className="cursor-pointer text-sm font-semibold text-forest">Earlier drafts</summary>
+                          <summary className="cursor-pointer text-sm font-semibold text-forest">{b.is_design ? "Earlier versions" : "Earlier drafts"}</summary>
                           <div className="mt-3 flex flex-col gap-3">
                             {b.submissions.slice(0, -1).reverse().map((s) => (
-                              <DraftView key={s.id} submission={s} compact />
+                              <DraftView key={s.id} submission={s} compact isDesign={b.is_design} />
                             ))}
                           </div>
                         </details>
                       )}
                     </>
                   ) : (
-                    <p className="text-sm text-muted">No draft yet.</p>
+                    <p className="text-sm text-muted">{b.is_design ? "No design yet." : "No draft yet."}</p>
                   )}
                 </Card>
-                <Card>
-                  <CardHeader title="Post and results" />
-                  <div className="flex flex-col gap-4 text-sm">
-                    {b.post_url ? (
-                      <p>
-                        Posted {formatDateTime(b.published_at)} ·{" "}
-                        <a href={b.post_url} target="_blank" rel="noreferrer noopener" className="font-semibold text-forest underline">
-                          open the post
-                        </a>
-                        {b.delivery_verified_at && <Badge tone="green" className="ml-2">Verified</Badge>}
-                      </p>
-                    ) : (
-                      <p className="text-muted">Not posted yet.</p>
-                    )}
-                    {b.tracking_url && (
-                      <div className="flex flex-wrap items-center gap-2">
-                        <code className="min-w-0 truncate rounded-lg bg-cream px-2 py-1 text-xs">{b.tracking_url}</code>
-                        <CopyButton text={b.tracking_url} label="Copy" />
-                        <span className="text-muted">{formatNumber(b.valid_clicks)} valid clicks</span>
-                      </div>
-                    )}
-                    <MetricsLine booking={b} />
-                    {b.campaign.bonus_metric === "conversions" && ["published", "verified", "completed"].includes(b.status) && !isAdmin && (
-                      <ConversionsForm booking={b} />
-                    )}
-                    {b.bonus_status && (
-                      <p>
-                        Bonus: <span className="font-semibold">{{ pending: "results still coming in", earned: "earned", missed: "not reached", held: "held for a check" }[b.bonus_status]}</span>
-                        {b.campaign.bonus_condition ? ` (${b.campaign.bonus_condition})` : ""}
-                      </p>
-                    )}
-                  </div>
-                </Card>
+                {!b.is_design && (
+                  <Card>
+                    <CardHeader title="Post and results" />
+                    <div className="flex flex-col gap-4 text-sm">
+                      {b.post_url ? (
+                        <p>
+                          Posted {formatDateTime(b.published_at)} ·{" "}
+                          <a href={b.post_url} target="_blank" rel="noreferrer noopener" className="font-semibold text-forest underline">
+                            open the post
+                          </a>
+                          {b.delivery_verified_at && <Badge tone="green" className="ml-2">Verified</Badge>}
+                        </p>
+                      ) : (
+                        <p className="text-muted">Not posted yet.</p>
+                      )}
+                      {b.tracking_url && (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <code className="min-w-0 truncate rounded-lg bg-cream px-2 py-1 text-xs">{b.tracking_url}</code>
+                          <CopyButton text={b.tracking_url} label="Copy" />
+                          <span className="text-muted">{formatNumber(b.valid_clicks)} valid clicks</span>
+                        </div>
+                      )}
+                      <MetricsLine booking={b} />
+                      {b.campaign.bonus_metric === "conversions" && ["published", "verified", "completed"].includes(b.status) && !isAdmin && (
+                        <ConversionsForm booking={b} />
+                      )}
+                      {b.bonus_status && (
+                        <p>
+                          Bonus: <span className="font-semibold">{{ pending: "results still coming in", earned: "earned", missed: "not reached", held: "held for a check" }[b.bonus_status]}</span>
+                          {b.campaign.bonus_condition ? ` (${b.campaign.bonus_condition})` : ""}
+                        </p>
+                      )}
+                    </div>
+                  </Card>
+                )}
               </div>
               <div className="flex flex-col gap-5">
                 <Card>
-                  <CardHeader title="Payments to the page" />
-                  <PaymentsList payouts={b.payouts} />
-                  {b.payout_due_at && !b.base_paid_paise && <p className="mt-2 text-sm text-muted">Base fee due by {formatDateTime(b.payout_due_at)}.</p>}
+                  <CardHeader title={b.is_design ? "Payments to the designer" : "Payments to the page"} />
+                  <PaymentsList payouts={b.payouts} isDesign={b.is_design} />
+                  {b.payout_due_at && !b.base_paid_paise && <p className="mt-2 text-sm text-muted">{b.is_design ? "Design fee" : "Base fee"} due by {formatDateTime(b.payout_due_at)}.</p>}
                 </Card>
                 <Card>
                   <CardHeader title="History" />

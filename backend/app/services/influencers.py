@@ -1,5 +1,5 @@
-"""Creator profiles (influencers and pages), audience data, insights screenshots, the bio-code
-ownership check and admin verification."""
+"""Creator profiles (influencers, pages and meme designers), audience data, insights screenshots,
+portfolios, the bio-code ownership check and admin verification."""
 
 import secrets
 import uuid
@@ -9,17 +9,19 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core import clock, storage
-from app.core.errors import AppError, conflict
+from app.core.errors import AppError, conflict, not_found
 from app.models import (
     AudienceAgeShare,
     AudienceCityShare,
     AudienceLocalityShare,
     City,
+    Deal,
     InfluencerProfile,
     Locality,
+    PortfolioImage,
     User,
 )
-from app.models.enums import VerificationStatus
+from app.models.enums import AccountType, DealStatus, VerificationStatus
 from app.schemas.common import PageParams
 from app.schemas.geo import CityOut
 from app.schemas.influencer import (
@@ -33,6 +35,7 @@ from app.schemas.influencer import (
     InfluencerProfileOut,
     InfluencerProfileUpdate,
     LocalityShareOut,
+    PortfolioImageOut,
     VerificationDecision,
 )
 from app.services import audit, notifications
@@ -41,6 +44,8 @@ from app.services.codes import ALPHABET
 AGE_ORDER = ["13-17", "18-24", "25-34", "35-44", "45+"]
 OWNERSHIP_PREFIX = "BANYAN-"
 OWNERSHIP_LENGTH = 6
+PORTFOLIO_MIN = 3  # pieces of work before a designer can be verified
+PORTFOLIO_MAX = 8
 
 
 def new_ownership_code(db: Session) -> str:
@@ -121,6 +126,9 @@ def profile_out(db: Session, profile: InfluencerProfile) -> InfluencerProfileOut
         verified_at=profile.verified_at,
         created_at=profile.created_at,
         audience=audience_out(db, profile),
+        portfolio=[PortfolioImageOut.model_validate(i) for i in profile.portfolio]
+        if profile.is_designer
+        else [],
     )
 
 
@@ -224,11 +232,46 @@ def update_profile(
             entity_id=profile.id,
             data={"old_handle": old_handle, "new_handle": profile.handle},
         )
-    if (
-        profile.account_type != old_type
-        and profile.verification_status == VerificationStatus.verified
-    ):
-        # Account type decides which Launch Campaign offers a page gets, so the team re-checks it.
+    if profile.account_type != old_type:
+        _account_type_changed(db, profile, old_type, actor)
+    return profile
+
+
+def _has_evidence(profile: InfluencerProfile) -> bool:
+    """Whether the team has what it needs to check this kind of account."""
+    if profile.is_designer:
+        return len(profile.portfolio) >= PORTFOLIO_MIN
+    has_audience = bool(profile.city_shares or profile.locality_shares or profile.age_shares)
+    return has_audience and profile.insights_screenshot_path is not None
+
+
+def _account_type_changed(
+    db: Session, profile: InfluencerProfile, old_type: AccountType, actor: User
+) -> None:
+    """Account type decides which Launch Campaign offers someone gets, so the team re-checks it.
+    Designers are checked on their portfolio and everyone else on their audience, so switching
+    between the two may need new evidence first."""
+    was_verified = profile.verification_status == VerificationStatus.verified
+    if AccountType.designer in (profile.account_type, old_type):
+        if profile.is_designer and db.scalar(
+            select(Deal.id)
+            .where(
+                Deal.influencer_id == profile.id,
+                Deal.status.in_([DealStatus.proposed, DealStatus.countered, DealStatus.accepted]),
+            )
+            .limit(1)
+        ):
+            raise conflict(
+                "Meme designers don't take local promotions. Finish or decline your deals first.",
+                code="open_deals",
+            )
+        profile.submitted_at = clock.now() if _has_evidence(profile) else None
+        if profile.submitted_at is None:
+            profile.verification_status = VerificationStatus.pending
+            profile.verified_at = None
+            profile.verification_note = None
+            return
+    if was_verified:
         _send_back_for_review(
             db,
             profile,
@@ -236,7 +279,6 @@ def update_profile(
             "Account type changed; waiting for the NextBanyan team to re-check.",
             "account_type",
         )
-    return profile
 
 
 def decide_ownership(
@@ -351,6 +393,88 @@ def upload_insights(
     return profile
 
 
+def _require_designer(profile: InfluencerProfile) -> None:
+    if not profile.is_designer:
+        raise conflict("Portfolios are for meme designers. Change your account type first.")
+
+
+def add_portfolio(
+    db: Session, profile: InfluencerProfile, images: list[bytes], actor: User
+) -> InfluencerProfile:
+    """Add samples of a designer's work. The team checks new pieces before brands see them."""
+    _require_designer(profile)
+    room = PORTFOLIO_MAX - len(profile.portfolio)
+    if not images:
+        raise AppError(422, "validation_error", "Choose at least one image.")
+    if len(images) > room:
+        left = f"room for {room} more" if room else "no room for more"
+        raise AppError(
+            422,
+            "portfolio_full",
+            f"A portfolio holds {PORTFOLIO_MAX} pieces and there's {left}. Remove one first.",
+        )
+    paths = [storage.save_image(data, f"portfolio/{profile.id}") for data in images]
+    profile.portfolio.extend(PortfolioImage(path=path) for path in paths)
+    db.flush()
+    audit.record(
+        db,
+        actor_id=actor.id,
+        action="influencer.portfolio_added",
+        entity_type="influencer_profile",
+        entity_id=profile.id,
+        data={"images": len(paths), "total": len(profile.portfolio)},
+    )
+    if len(profile.portfolio) < PORTFOLIO_MIN:
+        return profile
+    profile.submitted_at = clock.now()
+    if profile.verification_status == VerificationStatus.verified:
+        _send_back_for_review(
+            db,
+            profile,
+            actor,
+            "New work added; waiting for the NextBanyan team to check it.",
+            "portfolio",
+        )
+        return profile
+    profile.verification_status = VerificationStatus.pending
+    notifications.notify_admins(
+        db,
+        "verification_requested",
+        f"@{profile.handle} is waiting for verification",
+        "A meme designer added their portfolio.",
+        f"/admin/verification/{profile.id}",
+    )
+    return profile
+
+
+def remove_portfolio_image(
+    db: Session, profile: InfluencerProfile, image_id: uuid.UUID, actor: User
+) -> InfluencerProfile:
+    _require_designer(profile)
+    image = next((i for i in profile.portfolio if i.id == image_id), None)
+    if image is None:
+        raise not_found("Image")
+    waiting_or_live = profile.verification_status == VerificationStatus.verified
+    if waiting_or_live and len(profile.portfolio) <= PORTFOLIO_MIN:
+        raise conflict(
+            f"Keep at least {PORTFOLIO_MIN} pieces: add new work first, then remove this one.",
+            code="portfolio_minimum",
+        )
+    path = image.path
+    profile.portfolio.remove(image)
+    db.flush()
+    audit.record(
+        db,
+        actor_id=actor.id,
+        action="influencer.portfolio_removed",
+        entity_type="influencer_profile",
+        entity_id=profile.id,
+        data={"total": len(profile.portfolio)},
+    )
+    storage.delete(path)
+    return profile
+
+
 def decide_verification(
     db: Session,
     profile: InfluencerProfile,
@@ -358,7 +482,14 @@ def decide_verification(
     actor: User,
     ip: str | None,
 ) -> InfluencerProfile:
-    if decision.status == "verified":
+    if decision.status == "verified" and profile.is_designer:
+        if len(profile.portfolio) < PORTFOLIO_MIN:
+            raise AppError(
+                409,
+                "missing_portfolio",
+                f"This designer needs at least {PORTFOLIO_MIN} pieces in their portfolio.",
+            )
+    elif decision.status == "verified":
         if profile.insights_screenshot_path is None:
             raise AppError(
                 409, "missing_insights", "This influencer hasn't uploaded an insights screenshot."
@@ -384,7 +515,9 @@ def decide_verification(
             profile.user_id,
             "verification_approved",
             "You're verified on NextBanyan",
-            "Businesses can now find you and send you proposals.",
+            "Brands can now offer you design work in their launch campaigns."
+            if profile.is_designer
+            else "Businesses can now find you and send you proposals.",
             "/app/profile",
         )
     else:

@@ -1,3 +1,4 @@
+import clsx from "clsx";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router";
 
@@ -6,6 +7,7 @@ import {
   Button,
   Card,
   CardHeader,
+  CheckboxField,
   ConfirmDialog,
   CopyButton,
   PageHeader,
@@ -17,7 +19,8 @@ import {
 } from "@/components/ui";
 import {
   BOOKING_TONE,
-  PAGE_STATUS_TEXT,
+  bookingStatus,
+  submissionMediaUrl,
   useBooking,
   useBookingAction,
   useConfirmLaunchPayout,
@@ -42,6 +45,109 @@ function disclosureState(caption: string): "ok" | "late" | "missing" {
   return m.index < DISCLOSURE_WINDOW ? "ok" : "late";
 }
 
+const tooBig = (files: File[]) => files.some((f) => f.size > MAX_IMAGE_BYTES);
+
+function ImagesField({ label, files, onChange }: { label: string; files: File[]; onChange: (files: File[]) => void }) {
+  const previews = useMemo(() => files.map((f) => URL.createObjectURL(f)), [files]);
+  useEffect(() => () => previews.forEach((u) => URL.revokeObjectURL(u)), [previews]);
+  return (
+    <div>
+      <label htmlFor="draft-files" className="text-sm font-semibold">
+        {label} (up to {MAX_IMAGES} images, 5 MB each)
+      </label>
+      <input
+        id="draft-files"
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        multiple
+        className="mt-1.5 block w-full text-sm file:mr-3 file:rounded-full file:border-0 file:bg-ink file:px-4 file:py-2 file:font-semibold file:text-cream"
+        onChange={(e) => onChange(Array.from(e.target.files ?? []).slice(0, MAX_IMAGES))}
+      />
+      {tooBig(files) && <p className="mt-1 text-sm font-medium text-danger">Each image must be 5 MB or less.</p>}
+      {previews.length > 0 && (
+        <div className="mt-3 grid grid-cols-4 gap-2">
+          {previews.map((u, i) => (
+            <img key={u} src={u} alt={`Selected image ${i + 1}`} className="aspect-square w-full rounded-xl object-cover" />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** A designer's finished design: images, an optional suggested caption and their word it's theirs. */
+function DesignForm({ booking }: { booking: BookingDetail }) {
+  const submit = useSubmitDraft(booking.id);
+  const toast = useToast();
+  const last = booking.submissions[booking.submissions.length - 1];
+  const [caption, setCaption] = useState(last?.caption ?? "");
+  const [files, setFiles] = useState<File[]>([]);
+  const [rights, setRights] = useState(false);
+  return (
+    <form
+      className="flex flex-col gap-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        submit.mutate(
+          { caption, files, confirmRights: rights },
+          { onSuccess: () => toast.success("Design sent. You'll hear back as soon as it's reviewed."), onError: (err) => toast.error(errorMessage(err)) },
+        );
+      }}
+    >
+      <ImagesField label="Your design" files={files} onChange={setFiles} />
+      <TextAreaField
+        label="Caption idea"
+        optional
+        rows={3}
+        maxLength={2200}
+        value={caption}
+        onChange={(e) => setCaption(e.target.value)}
+        hint="Pages write their own captions, but a good line helps."
+      />
+      <CheckboxField
+        label="This is my own work, and the brand and the pages in this campaign may post it."
+        hint="Don't use photos, film stills, music or logos you don't have permission for."
+        checked={rights}
+        onChange={(e) => setRights(e.target.checked)}
+      />
+      <Button type="submit" loading={submit.isPending} disabled={!files.length || tooBig(files) || !rights} className="self-start">
+        Send for approval
+      </Button>
+    </form>
+  );
+}
+
+/** Approved designs from the campaign's designers; picking one sends it as the page's draft. */
+function DesignPicker({ booking, value, onChange }: { booking: BookingDetail; value: string | null; onChange: (id: string | null) => void }) {
+  return (
+    <fieldset>
+      <legend className="text-sm font-semibold">Use a design made for this campaign</legend>
+      <p className="text-sm text-muted">The brand has already approved these. Or make your own below.</p>
+      <ul className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3">
+        {booking.designs.map((d) => {
+          const picked = value === d.submission_id;
+          return (
+            <li key={d.submission_id} className={clsx("overflow-hidden rounded-2xl border bg-paper", picked ? "border-ink ring-2 ring-lime" : "border-line")}>
+              <a href={submissionMediaUrl(d.submission_id, 0)} target="_blank" rel="noreferrer" className="block">
+                <img src={submissionMediaUrl(d.submission_id, 0)} alt={`Design by @${d.designer_handle}`} className="aspect-square w-full object-cover" />
+              </a>
+              <div className="flex flex-col gap-2 p-2">
+                <p className="truncate text-xs text-muted">
+                  @{d.designer_handle}
+                  {d.media_count > 1 && ` · ${d.media_count} images`}
+                </p>
+                <Button size="sm" variant={picked ? "primary" : "secondary"} aria-pressed={picked} onClick={() => onChange(picked ? null : d.submission_id)}>
+                  {picked ? "Using this" : "Use this"}
+                </Button>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </fieldset>
+  );
+}
+
 function DraftForm({ booking }: { booking: BookingDetail }) {
   const submit = useSubmitDraft(booking.id);
   const toast = useToast();
@@ -49,10 +155,14 @@ function DraftForm({ booking }: { booking: BookingDetail }) {
   const [caption, setCaption] = useState(last?.caption ?? "#ad ");
   const [link, setLink] = useState(last?.media_link ?? "");
   const [files, setFiles] = useState<File[]>([]);
-  const previews = useMemo(() => files.map((f) => URL.createObjectURL(f)), [files]);
-  useEffect(() => () => previews.forEach((u) => URL.revokeObjectURL(u)), [previews]);
+  const [designId, setDesignId] = useState<string | null>(null);
   const state = disclosureState(caption);
-  const tooBig = files.some((f) => f.size > MAX_IMAGE_BYTES);
+
+  function pickDesign(id: string | null) {
+    setDesignId(id);
+    const idea = booking.designs.find((d) => d.submission_id === id)?.caption;
+    if (idea && caption.trim() === "#ad") setCaption(`#ad ${idea}`);
+  }
 
   return (
     <form
@@ -60,40 +170,25 @@ function DraftForm({ booking }: { booking: BookingDetail }) {
       onSubmit={(e) => {
         e.preventDefault();
         submit.mutate(
-          { caption, mediaLink: link, files },
+          designId ? { caption, files: [], designId } : { caption, mediaLink: link, files },
           { onSuccess: () => toast.success("Draft sent. You'll hear back as soon as it's reviewed."), onError: (err) => toast.error(errorMessage(err)) },
         );
       }}
     >
-      <div>
-        <label htmlFor="draft-files" className="text-sm font-semibold">
-          Your meme or post (up to {MAX_IMAGES} images, 5 MB each)
-        </label>
-        <input
-          id="draft-files"
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          multiple
-          className="mt-1.5 block w-full text-sm file:mr-3 file:rounded-full file:border-0 file:bg-ink file:px-4 file:py-2 file:font-semibold file:text-cream"
-          onChange={(e) => setFiles(Array.from(e.target.files ?? []).slice(0, MAX_IMAGES))}
-        />
-        {tooBig && <p className="mt-1 text-sm font-medium text-danger">Each image must be 5 MB or less.</p>}
-        {previews.length > 0 && (
-          <div className="mt-3 grid grid-cols-4 gap-2">
-            {previews.map((u, i) => (
-              <img key={u} src={u} alt={`Selected image ${i + 1}`} className="aspect-square w-full rounded-xl object-cover" />
-            ))}
-          </div>
-        )}
-      </div>
-      <TextField
-        label="Or a link to your draft"
-        optional
-        type="url"
-        placeholder="https://drive.google.com/… (for a video)"
-        value={link}
-        onChange={(e) => setLink(e.target.value)}
-      />
+      {booking.designs.length > 0 && <DesignPicker booking={booking} value={designId} onChange={pickDesign} />}
+      {!designId && (
+        <>
+          <ImagesField label="Your meme or post" files={files} onChange={setFiles} />
+          <TextField
+            label="Or a link to your draft"
+            optional
+            type="url"
+            placeholder="https://drive.google.com/… (for a video)"
+            value={link}
+            onChange={(e) => setLink(e.target.value)}
+          />
+        </>
+      )}
       <TextAreaField
         label="Caption you'll post"
         rows={5}
@@ -107,7 +202,12 @@ function DraftForm({ booking }: { booking: BookingDetail }) {
       {state === "missing" && (
         <Alert tone="warn">Add an ad label at the start: #ad, Sponsored or Paid partnership. India's ASCI rules require it, and NextBanyan checks it.</Alert>
       )}
-      <Button type="submit" loading={submit.isPending} disabled={state !== "ok" || tooBig || (!files.length && !link.trim())} className="self-start">
+      <Button
+        type="submit"
+        loading={submit.isPending}
+        disabled={state !== "ok" || (!designId && (tooBig(files) || (!files.length && !link.trim())))}
+        className="self-start"
+      >
         Send for approval
       </Button>
     </form>
@@ -250,6 +350,7 @@ export default function OfferDetailPage() {
               paymentTerms: b.payment_terms,
               guidelines: b.campaign.guidelines,
               dosAndDonts: b.campaign.dos_and_donts,
+              designDueAt: b.design_due_at,
             }}
           />
         );
@@ -264,7 +365,7 @@ export default function OfferDetailPage() {
               eyebrow={b.campaign.business_name}
               title={b.campaign.title}
               description={b.wave.name}
-              action={<StatusBadge status={BOOKING_TONE[b.status] ?? b.status} label={PAGE_STATUS_TEXT[b.status]} />}
+              action={<StatusBadge status={BOOKING_TONE[b.status] ?? b.status} label={bookingStatus(b, "page")} />}
             />
             {b.next_step && b.status !== "offered" && (
               <div className="mb-5">
@@ -285,12 +386,12 @@ export default function OfferDetailPage() {
                 {b.status === "offered" && (
                   <Card className="border-2 border-lime">
                     {offer}
-                    <p className="mt-4 text-sm text-muted">Reply by {formatDateTime(b.offer_expires_at)}. After that the offer goes to another page.</p>
+                    <p className="mt-4 text-sm text-muted">Reply by {formatDateTime(b.offer_expires_at)}. After that the offer goes to another {b.is_design ? "designer" : "page"}.</p>
                     <div className="mt-4 flex flex-wrap gap-2">
                       <Button
                         size="lg"
                         loading={action.isPending && action.variables?.action === "accept"}
-                        onClick={() => action.mutate({ action: "accept" }, { onSuccess: () => toast.success("Accepted! Send your draft next."), onError: (e) => toast.error(errorMessage(e)) })}
+                        onClick={() => action.mutate({ action: "accept" }, { onSuccess: () => toast.success(`Accepted! Send your ${b.is_design ? "design" : "draft"} next.`), onError: (e) => toast.error(errorMessage(e)) })}
                       >
                         Accept offer
                       </Button>
@@ -303,21 +404,31 @@ export default function OfferDetailPage() {
                 {(b.status === "accepted" || b.status === "changes_requested") && (
                   <Card>
                     <CardHeader
-                      title={b.status === "changes_requested" ? "Send a new draft" : "Send your draft"}
-                      description="Make it original, use only the brand's approved material, and label it as an ad."
+                      title={`Send ${b.status === "changes_requested" ? "a new" : "your"} ${b.is_design ? "design" : "draft"}`}
+                      description={
+                        b.is_design
+                          ? "Make it original and ready to post. Use only the brand's approved material."
+                          : "Make it original, use only the brand's approved material, and label it as an ad."
+                      }
                     />
                     {b.status === "changes_requested" && latest && (
                       <div className="mb-4">
-                        <DraftView submission={latest} compact />
+                        <DraftView submission={latest} compact isDesign={b.is_design} />
                       </div>
                     )}
-                    <DraftForm booking={b} />
+                    {b.is_design ? <DesignForm booking={b} /> : <DraftForm booking={b} />}
                   </Card>
                 )}
                 {b.status === "submitted" && latest && (
                   <Card>
-                    <CardHeader title="Your draft" description="Waiting for the brand's approval." />
-                    <DraftView submission={latest} />
+                    <CardHeader title={b.is_design ? "Your design" : "Your draft"} description="Waiting for the brand's approval." />
+                    <DraftView submission={latest} isDesign={b.is_design} />
+                  </Card>
+                )}
+                {b.is_design && live && latest && (
+                  <Card>
+                    <CardHeader title="Your design" description="Approved. The campaign's pages can post it now." />
+                    <DraftView submission={latest} isDesign />
                   </Card>
                 )}
                 {(b.status === "approved" || live) && b.tracking_url && (
@@ -348,9 +459,9 @@ export default function OfferDetailPage() {
                     <PublishForm booking={b} />
                   </Card>
                 )}
-                {live && (
+                {live && !b.is_design && (
                   <Card>
-                    <CardHeader title="Results" description={b.post_url ? undefined : undefined} />
+                    <CardHeader title="Results" />
                     {b.post_url && (
                       <p className="mb-3 text-sm">
                         <a href={b.post_url} target="_blank" rel="noreferrer noopener" className="font-semibold text-forest underline">
@@ -381,8 +492,8 @@ export default function OfferDetailPage() {
                 {(live || b.payouts.length > 0) && (
                   <Card>
                     <CardHeader title="Payments from NextBanyan" />
-                    <PaymentsList payouts={b.payouts} onConfirm={setConfirming} confirmingId={confirmPay.isPending ? confirming?.id : null} />
-                    {b.payout_due_at && !b.base_paid_paise && <p className="mt-2 text-sm text-muted">Base fee due by {formatDateTime(b.payout_due_at)}.</p>}
+                    <PaymentsList payouts={b.payouts} isDesign={b.is_design} onConfirm={setConfirming} confirmingId={confirmPay.isPending ? confirming?.id : null} />
+                    {b.payout_due_at && !b.base_paid_paise && <p className="mt-2 text-sm text-muted">{b.is_design ? "Your fee is" : "Base fee"} due by {formatDateTime(b.payout_due_at)}.</p>}
                   </Card>
                 )}
                 <Card>
@@ -406,7 +517,7 @@ export default function OfferDetailPage() {
                 )
               }
             >
-              <p>The brand is told and the slot goes to another page. A reason helps them plan next time.</p>
+              <p>The brand is told and the slot goes to another {b.is_design ? "designer" : "page"}. A reason helps them plan next time.</p>
               <div className="mt-3 text-ink">
                 <TextAreaField label="Reason" optional value={declineReason} onChange={(e) => setDeclineReason(e.target.value)} />
               </div>
@@ -426,7 +537,7 @@ export default function OfferDetailPage() {
                 })
               }
             >
-              {confirming && `${formatINR(confirming.amount_paise)} (${confirming.kind === "base" ? "base fee" : "bonus"}), reference ${confirming.reference}. Only confirm once it has reached you.`}
+              {confirming && `${formatINR(confirming.amount_paise)} (${confirming.kind === "bonus" ? "bonus" : b.is_design ? "design fee" : "base fee"}), reference ${confirming.reference}. Only confirm once it has reached you.`}
             </ConfirmDialog>
           </>
         );

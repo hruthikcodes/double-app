@@ -5,6 +5,8 @@ brief:
 10 meme pages × (₹3,500 base + ₹500 bonus) = ₹40,000 for creators; a 20% fee is ₹10,000; the cap
 the brand can pay is ₹50,000 before tax.
 
+Meme designers are creators too: a ₹500 design and a ₹2,500 post carry a ₹750 fee, ₹3,750 in all.
+
 The brand is quoted that cap, but charged only for what was earned: base fees of verified posts,
 bonuses actually earned, and the fee on those. Unfilled slots and unearned bonuses are not charged.
 """
@@ -64,12 +66,15 @@ class PlanLine:
     pages: int
     base_paise: int
     bonus_paise: int
+    is_design: bool = False  # then `pages` counts designs
 
 
 @dataclass(frozen=True)
 class PlanTotals:
-    pages: int
-    base_paise: int  # every base fee, if every page delivers
+    pages: int  # not counting designers
+    designs: int
+    design_paise: int  # every design, if they're all approved
+    base_paise: int  # every page's base fee, if every page delivers
     bonus_paise: int  # every bonus, if every page earns one
     creator_paise: int
     fee_paise: int
@@ -78,16 +83,22 @@ class PlanTotals:
 
 def plan_totals(lines: Iterable[PlanLine], fee_bps: int) -> PlanTotals:
     lines = list(lines)
-    base = sum(line.pages * line.base_paise for line in lines)
-    bonus = sum(line.pages * line.bonus_paise for line in lines)
-    fee = fee_for(base + bonus, fee_bps)
+    posts = [line for line in lines if not line.is_design]
+    designs = [line for line in lines if line.is_design]
+    base = sum(line.pages * line.base_paise for line in posts)
+    bonus = sum(line.pages * line.bonus_paise for line in posts)
+    design = sum(line.pages * line.base_paise for line in designs)
+    creators = base + bonus + design
+    fee = fee_for(creators, fee_bps)
     return PlanTotals(
-        pages=sum(line.pages for line in lines),
+        pages=sum(line.pages for line in posts),
+        designs=sum(line.pages for line in designs),
+        design_paise=design,
         base_paise=base,
         bonus_paise=bonus,
-        creator_paise=base + bonus,
+        creator_paise=creators,
         fee_paise=fee,
-        total_paise=base + bonus + fee,
+        total_paise=creators + fee,
     )
 
 

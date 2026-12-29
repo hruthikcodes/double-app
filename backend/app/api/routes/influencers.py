@@ -3,12 +3,19 @@ import uuid
 from fastapi import APIRouter, File, Query, UploadFile, status
 from fastapi.responses import FileResponse
 
-from app.api.deps import CurrentUser, DbSession, InfluencerOrAdmin, InfluencerUser
+from app.api.deps import (
+    CurrentUser,
+    DbSession,
+    InfluencerOrAdmin,
+    InfluencerUser,
+    OptionalUser,
+)
 from app.core import storage
 from app.core.config import get_settings
 from app.core.errors import AppError, forbidden, not_found
 from app.core.validators import normalize_handle
-from app.models import InfluencerProfile
+from app.models import InfluencerProfile, PortfolioImage
+from app.models.enums import VerificationStatus
 from app.schemas.influencer import (
     AudienceIn,
     HandleAvailability,
@@ -78,6 +85,53 @@ def upload_insights(
     svc.upload_insights(db, profile, data, user)
     db.commit()
     return svc.profile_out(db, profile)
+
+
+@router.post("/me/portfolio", response_model=InfluencerProfileOut)
+def add_portfolio(
+    user: InfluencerUser, db: DbSession, files: list[UploadFile] = File(...)
+) -> InfluencerProfileOut:
+    """Designers: add samples of their work."""
+    profile = access.my_influencer_profile(db, user, lock=True)
+    limit = get_settings().max_upload_bytes
+    images = [f.file.read(limit + 1) for f in files[: svc.PORTFOLIO_MAX + 1] if f.filename]
+    svc.add_portfolio(db, profile, images, user)
+    db.commit()
+    return svc.profile_out(db, profile)
+
+
+@router.delete("/me/portfolio/{image_id}", response_model=InfluencerProfileOut)
+def remove_portfolio_image(
+    image_id: uuid.UUID, user: InfluencerUser, db: DbSession
+) -> InfluencerProfileOut:
+    profile = access.my_influencer_profile(db, user, lock=True)
+    svc.remove_portfolio_image(db, profile, image_id, user)
+    db.commit()
+    return svc.profile_out(db, profile)
+
+
+@router.get("/{profile_id}/portfolio/{image_id}")
+def get_portfolio_image(
+    profile_id: uuid.UUID, image_id: uuid.UUID, user: OptionalUser, db: DbSession
+) -> FileResponse:
+    """A verified designer's work is public; before that only they and the team can see it."""
+    image = db.get(PortfolioImage, image_id)
+    profile = db.get(InfluencerProfile, profile_id)
+    if image is None or profile is None or image.influencer_id != profile.id:
+        raise not_found("Image")
+    public = profile.is_designer and profile.verification_status == VerificationStatus.verified
+    if not public and (user is None or not (access.is_admin(user) or profile.user_id == user.id)):
+        raise not_found("Image")
+    path = storage.resolve(image.path)
+    return FileResponse(
+        path,
+        media_type=storage.MEDIA_TYPES.get(path.suffix.lstrip("."), "application/octet-stream"),
+        headers={
+            "Cache-Control": "private, max-age=3600" if public else "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+            "Content-Disposition": "inline",
+        },
+    )
 
 
 @router.get("/{profile_id}/insights")

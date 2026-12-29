@@ -30,6 +30,7 @@ from app.models.enums import (
     BOOKING_COMMITTED,
     BOOKING_DELIVERED,
     BOOKING_IN_PROGRESS,
+    AccountType,
     BonusStatus,
     BookingStatus,
     BusinessStatus,
@@ -102,7 +103,10 @@ def _validate_targets(db: Session, city_ids: list[uuid.UUID], states: list[str])
 
 def _plan(campaign: LaunchCampaign) -> PlanOut:
     totals = plan_totals(
-        (PlanLine(line.pages_needed, line.base_paise, line.bonus_paise) for line in campaign.lines),
+        (
+            PlanLine(line.pages_needed, line.base_paise, line.bonus_paise, line.is_design)
+            for line in campaign.lines
+        ),
         campaign.fee_bps,
     )
     return PlanOut.model_validate(totals, from_attributes=True)
@@ -256,6 +260,22 @@ def update(
     return campaign
 
 
+def _require_time_for_designs(wave: LaunchWave, now: datetime) -> None:
+    if wave.publish_from - launch_bookings.DESIGN_MIN_LEAD <= now:
+        raise AppError(
+            409,
+            "too_late_for_designs",
+            f"Designs must be ready before posting starts, and “{wave.name}” starts "
+            f"{launch_bookings.when(wave.publish_from)}. Move the wave later or leave out the "
+            "designers.",
+        )
+
+
+def _plan_size(plan: PlanOut) -> str:
+    counts = ((plan.pages, "page"), (plan.designs, "design"))
+    return " and ".join(f"{n} {what}{'' if n == 1 else 's'}" for n, what in counts if n)
+
+
 def launch(db: Session, campaign: LaunchCampaign, actor: User, ip: str | None) -> int:
     """Draft → active, then offers go to the best-matching pages. Returns offers sent."""
     if campaign.status != LaunchStatus.draft:
@@ -272,6 +292,9 @@ def launch(db: Session, campaign: LaunchCampaign, actor: User, ip: str | None) -
                 f"The posting window for “{wave.name}” has passed or closes too soon. "
                 "Move it later.",
             )
+    for line in campaign.lines:
+        if line.is_design:
+            _require_time_for_designs(line.wave, now)
     campaign.status = LaunchStatus.active
     campaign.declarations_accepted_at = now
     campaign.launched_at = now
@@ -291,7 +314,7 @@ def launch(db: Session, campaign: LaunchCampaign, actor: User, ip: str | None) -
         db,
         "launch_live",
         f"Launch campaign live: {campaign.title}",
-        f"{campaign.business.name} · {plan.pages} pages · cap {rupees(plan.total_paise)}. "
+        f"{campaign.business.name} · {_plan_size(plan)} · cap {rupees(plan.total_paise)}. "
         "Record the brand's payment when it arrives.",
         f"/admin/launch/{campaign.id}",
     )
@@ -384,6 +407,8 @@ def add_line(
         raise AppError(422, "validation_error", "This campaign has no bonus condition.")
     if campaign.status == LaunchStatus.active and wave.publish_until - WAVE_MIN_LEAD <= clock.now():
         raise AppError(409, "wave_closed", f"It's too late to add pages to {wave.name}.")
+    if campaign.status == LaunchStatus.active and data.account_type == AccountType.designer:
+        _require_time_for_designs(wave, clock.now())
     line = LaunchLine(
         campaign_id=campaign.id,
         wave_id=wave.id,
@@ -737,6 +762,7 @@ def list_campaigns(
         committed = sum(
             n
             for line in c.lines
+            if not line.is_design
             for status_value, n in counts.get(line.id, {}).items()
             if BookingStatus(status_value) in BOOKING_COMMITTED
         )
@@ -752,7 +778,7 @@ def list_campaigns(
                 is_managed=c.is_managed,
                 budget_paise=c.budget_paise,
                 plan_total_paise=_plan(c).total_paise,
-                pages_needed=sum(line.pages_needed for line in c.lines),
+                pages_needed=sum(line.pages_needed for line in c.lines if not line.is_design),
                 pages_committed=committed,
                 starts_at=starts,
                 ends_at=ends,

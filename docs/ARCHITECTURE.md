@@ -34,6 +34,10 @@ serialise the result. Services own transactions and write audit-log rows for sta
   computed. Campaign fee totals are recomputed in verification order so the per-campaign cap is
   deterministic.
 - **Only verified redemptions count** toward earnings, fees, statements and invoices.
+- **Uploads** (`core/storage.py`, `core/images.py`): JPEG, PNG or WebP by content, not by name.
+  Hidden data (GPS position, camera, thumbnails, anything after the picture) is removed before the
+  file is stored; only the pixels, colour profile and orientation stay. The API serves each file
+  after checking who asks.
 - **Time:** the API stores UTC; reporting periods (months, "today") are computed in Asia/Kolkata.
 
 ## Campaigns, matching and deals
@@ -165,7 +169,10 @@ A brand, agency or production house books many pages through one campaign
   pages × base × bonus per wave) → `launch_bookings` (one page in one wave; unique per wave, so a
   page is never asked twice for the same wave) → `launch_submissions` (drafts), `launch_clicks`
   (tracking-link visits, hashed), `launch_payouts` (base and bonus, one each). Brand money is in
-  `launch_ledger` (funding, refunds); saved pages in `page_groups`.
+  `launch_ledger` (funding, refunds); saved pages in `page_groups`. A line of meme designers uses the
+  same tables (`is_design`): its bookings end when the brand approves the design, and a page's draft
+  points to the design it uses (`launch_submissions.design_id`). Designers' samples are in
+  `portfolio_images`: private until the team verifies the designer, public after.
 - **Money** (`services/launch_fees.py`, mirrored in `frontend/src/lib/launchFees.ts`): NextBanyan's fee
   is `fee_bps` of what the brand pays, so `fee = creator × bps / (10000 − bps)`, half up. The plan's
   cap is quoted; the brand owes only earned work (verified base + earned bonuses) plus the fee on

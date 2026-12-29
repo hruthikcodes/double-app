@@ -41,7 +41,8 @@ export type AccountType =
   | "auto_page"
   | "college_page"
   | "fashion_page"
-  | "news_page";
+  | "news_page"
+  | "designer";
 export type Language =
   | "telugu"
   | "hindi"
@@ -103,7 +104,10 @@ export const ACCOUNT_TYPES: { value: AccountType; label: string; promotes: strin
   { value: "college_page", label: "College page", promotes: "Youth-focused campaigns" },
   { value: "fashion_page", label: "Fashion and beauty page", promotes: "Cosmetics and clothing" },
   { value: "news_page", label: "News and entertainment page", promotes: "Sponsored announcements" },
+  { value: "designer", label: "Meme designer", promotes: "Original memes for pages to post" },
 ];
+/** Accounts with an audience; designers make what those pages post. */
+export const PAGE_TYPES = ACCOUNT_TYPES.filter((a) => a.value !== "designer");
 export const accountTypeLabel = (t: AccountType): string => ACCOUNT_TYPES.find((a) => a.value === t)?.label ?? t;
 export const LANGUAGES: { value: Language; label: string }[] = [
   { value: "telugu", label: "Telugu" },
@@ -230,6 +234,7 @@ export type InfluencerProfile = {
   verified_at: string | null;
   created_at: string;
   audience: Audience;
+  portfolio: { id: string; created_at: string }[];
 };
 
 export type AdminInfluencer = InfluencerProfile & { user_email: string; user_full_name: string };
@@ -566,6 +571,8 @@ export type AdminOverview = {
 };
 
 export type PublicInfluencer = {
+  id: string;
+  portfolio: string[];
   handle: string;
   display_name: string;
   avatar_url: string | null;
@@ -792,11 +799,13 @@ export type LaunchTemplates = {
   payment_terms: string;
   industries: IndustryTemplate[];
   wave_templates: WaveTemplate[];
-  account_types: { value: AccountType; label: string; promotes: string; default_base_paise: number }[];
+  account_types: { value: AccountType; label: string; promotes: string; default_base_paise: number; is_design: boolean }[];
 };
 
 export type Plan = {
   pages: number;
+  designs: number;
+  design_paise: number;
   base_paise: number;
   bonus_paise: number;
   creator_paise: number;
@@ -931,7 +940,8 @@ export type LaunchMatch = {
   rate_post_paise: number | null;
   launches_delivered: number;
   score: number;
-  breakdown: { geo: number; age: number; reach: number; engagement: number; track_record: number; price: number };
+  breakdown: { geo: number; age: number; reach: number; engagement: number; track_record: number; price: number; portfolio: number };
+  portfolio: string[];
   reasons: string[];
   explanation: string;
   booking_id: string | null;
@@ -954,6 +964,7 @@ export type PageBrief = {
 };
 export type Booking = {
   id: string;
+  is_design: boolean;
   status: BookingStatus;
   source: string;
   match_score: number | null;
@@ -982,6 +993,7 @@ export type Booking = {
   page: PageBrief;
   offered_at: string;
   offer_expires_at: string;
+  design_due_at: string | null;
   responded_at: string | null;
   decline_reason: string | null;
   tracking_url: string | null;
@@ -1020,6 +1032,7 @@ export type Submission = {
   caption: string;
   media_count: number;
   media_link: string | null;
+  designer_handle: string | null;
   status: SubmissionStatus;
   feedback: string | null;
   reviewed_at: string | null;
@@ -1037,6 +1050,7 @@ export type LaunchPayout = {
 };
 export type BookingDetail = Booking & {
   submissions: Submission[];
+  designs: { submission_id: string; designer_handle: string; caption: string; media_count: number }[];
   payouts: LaunchPayout[];
   timeline: { at: string; action: string; actor: string | null; note: string | null }[];
 };
@@ -1071,6 +1085,15 @@ export type PageResult = {
   cost_per_result_paise: number | null;
   bonus_status: BonusStatus | null;
 };
+export type DesignResult = {
+  booking_id: string;
+  page: PageBrief;
+  wave_name: string;
+  status: BookingStatus;
+  base_paise: number;
+  cost_paise: number;
+  used_by: number;
+};
 export type LaunchReport = {
   campaign_id: string;
   title: string;
@@ -1093,6 +1116,7 @@ export type LaunchReport = {
   cost_per_thousand_views_paise: number | null;
   best_pages: PageResult[];
   pages: PageResult[];
+  designs: DesignResult[];
   waves: {
     wave_id: string;
     name: string;
@@ -1115,6 +1139,7 @@ export type QueueItem = {
   handle: string;
   wave_name: string;
   status: BookingStatus;
+  is_design: boolean;
   due_at: string | null;
   amount_paise: number | null;
   kind: string | null;
@@ -1146,6 +1171,7 @@ export type LaunchEarnings = {
   delivered_posts: number;
   rows: {
     booking_id: string;
+    is_design: boolean;
     campaign_title: string;
     business_name: string;
     wave_name: string;

@@ -135,6 +135,10 @@ def propose(db: Session, campaign: Campaign, data: ProposeIn, actor: User, ip: s
     influencer = db.get(InfluencerProfile, data.influencer_id)
     if influencer is None or influencer.verification_status != VerificationStatus.verified:
         raise AppError(422, "influencer_not_verified", "You can only invite verified influencers.")
+    if influencer.is_designer:
+        raise AppError(
+            422, "is_designer", "Meme designers work in Launch Campaigns, not local promotions."
+        )
     if data.budget_paise is not None and data.budget_paise > campaign.budget_paise:
         raise AppError(
             422, "validation_error", "An influencer's budget can't exceed the campaign budget."

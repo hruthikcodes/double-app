@@ -18,7 +18,9 @@ SHARE_CHECK = "share_bps >= 0 AND share_bps <= 10000"
 
 
 class InfluencerProfile(IdMixin, TimestampMixin, Base):
-    """A creator account: a personal influencer or a page (meme, movie, city, college…).
+    """A creator account: a personal influencer, a page (meme, movie, city, college…) or a meme
+    designer. Designers have a portfolio instead of an audience; `rate_post_paise` is their price
+    per design.
 
     Rates and reach are self-reported; matching prefers reach confirmed on past Launch Campaign
     bookings once there is enough of it.
@@ -95,6 +97,24 @@ class InfluencerProfile(IdMixin, TimestampMixin, Base):
     age_shares: Mapped[list["AudienceAgeShare"]] = relationship(
         cascade="all, delete-orphan", lazy="selectin"
     )
+    portfolio: Mapped[list["PortfolioImage"]] = relationship(
+        cascade="all, delete-orphan", order_by="PortfolioImage.created_at"
+    )
+
+    @property
+    def is_designer(self) -> bool:
+        return self.account_type == AccountType.designer
+
+
+class PortfolioImage(IdMixin, TimestampMixin, Base):
+    """A sample of a designer's work. The NextBanyan team sees every one before brands do."""
+
+    __tablename__ = "portfolio_images"
+
+    influencer_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("influencer_profiles.id", ondelete="CASCADE"), index=True
+    )
+    path: Mapped[str] = mapped_column(String(300))
 
 
 class AudienceCityShare(IdMixin, TimestampMixin, Base):

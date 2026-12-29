@@ -5,11 +5,12 @@ import type { InfluencerProfile } from "@/lib/types";
 /** The bio-code ownership check: proves the person on NextBanyan really runs the page. */
 export function OwnershipCard({ profile }: { profile: InfluencerProfile }) {
   const confirmed = profile.ownership_verified_at != null;
+  const isDesigner = profile.account_type === "designer";
   return (
     <Card>
       <CardHeader
-        title="Prove you run this page"
-        description="Launch Campaign offers only go to pages whose owner is confirmed."
+        title={isDesigner ? "Prove this account is yours" : "Prove you run this page"}
+        description={`Launch Campaign offers only go to ${isDesigner ? "designers whose account" : "pages whose owner"} is confirmed.`}
         action={confirmed ? <Badge tone="green">Confirmed {formatDate(profile.ownership_verified_at)}</Badge> : <Badge tone="warn">Not checked yet</Badge>}
       />
       {confirmed ? (
@@ -18,7 +19,7 @@ export function OwnershipCard({ profile }: { profile: InfluencerProfile }) {
         <>
           <ol className="mb-4 list-decimal space-y-1 pl-5 text-sm">
             <li>
-              Add this code anywhere in your {profile.platform === "youtube" ? "channel description" : "Instagram bio"} for @{profile.handle}.
+              Add this code anywhere in your {profile.platform === "youtube" ? "channel description" : profile.platform === "instagram" ? "Instagram bio" : "public profile"} for @{profile.handle}.
             </li>
             <li>The NextBanyan team checks it, usually within a day, and you get a notification.</li>
             <li>Then remove it. It's only needed once.</li>

@@ -10,7 +10,7 @@ import { PlanSummary } from "@/features/launch/PlanSummary";
 import { CheckList, CtaBand, Section } from "@/features/marketing/blocks";
 import { formatBps, formatINR } from "@/lib/format";
 import { bonusForBase, planTotals } from "@/lib/launchFees";
-import { ACCOUNT_TYPES } from "@/lib/types";
+import { PAGE_TYPES } from "@/lib/types";
 import { useDocumentTitle } from "@/lib/useDocumentTitle";
 
 const PRESETS = [
@@ -66,6 +66,12 @@ const INDUSTRIES = [
   ["Fashion", "College and outfit-related humour", "Completed orders"],
   ["Events", "Weekend plan memes", "Ticket purchases"],
   ["Mobile apps", "Everyday problems solved by the app", "Verified installs"],
+] as const;
+
+const DESIGNER_STEPS = [
+  { title: "Show your work", text: "Sign up as a creator, choose “Meme designer” and add 3 to 8 memes you made. The NextBanyan team checks them." },
+  { title: "Say yes to an offer", text: "Each offer has a fixed fee, a brief and a deadline. No pitching and no haggling." },
+  { title: "Get paid when it's approved", text: "NextBanyan pays your fee within 48 hours of the brand approving your design." },
 ] as const;
 
 function Calculator({ feeBps }: { feeBps: number }) {
@@ -221,7 +227,7 @@ export default function LaunchPage() {
               </p>
             </div>
             <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {ACCOUNT_TYPES.map((a) => (
+              {PAGE_TYPES.map((a) => (
                 <li key={a.value} className="rounded-2xl bg-cream/10 px-4 py-3">
                   <p className="font-bold">{a.label}</p>
                   <p className="text-sm text-cream/75">{a.promotes}</p>
@@ -234,6 +240,31 @@ export default function LaunchPage() {
           </ButtonLink>
         </Section>
       </div>
+
+      <Section
+        id="designers"
+        eyebrow="For meme designers"
+        title="Get paid for your memes, even without followers"
+        intro="Not everyone who makes good memes runs a page. Brands book designers next to their pages: you make the meme, they approve it, and the pages post it."
+      >
+        <div className="grid gap-4 md:grid-cols-3">
+          {DESIGNER_STEPS.map((s, i) => (
+            <div key={s.title} className="rounded-[var(--radius-card)] bg-paper p-5 ring-1 ring-line">
+              <span className="grid size-9 place-items-center rounded-full bg-lime font-extrabold">{i + 1}</span>
+              <h3 className="mt-3 font-extrabold">{s.title}</h3>
+              <p className="mt-1 text-sm text-muted">{s.text}</p>
+            </div>
+          ))}
+        </div>
+        <p className="mt-6 max-w-3xl text-muted">
+          Example: a brand books one design at ₹500 and one post at ₹2,500. The designer gets ₹500, the page gets ₹2,500, NextBanyan's fee is
+          {" "}{formatINR(planTotals([{ pages: 1, base_paise: 50_000, bonus_paise: 0, is_design: true }, { pages: 1, base_paise: 250_000, bonus_paise: 0 }], feeBps).fee_paise)}
+          {", and designers and pages see their earnings separately. Illustrative prices."}
+        </p>
+        <ButtonLink to={pageLink} className="mt-6">
+          Join as a designer
+        </ButtonLink>
+      </Section>
 
       <Section id="industries" eyebrow="Playbooks" title="Different industries, different strategies">
         <div className="overflow-x-auto rounded-[var(--radius-card)] bg-paper ring-1 ring-line">

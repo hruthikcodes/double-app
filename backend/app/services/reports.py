@@ -469,6 +469,8 @@ def public_profile(db: Session, profile: InfluencerProfile) -> PublicInfluencer:
         bio=profile.bio,
         home_city=city.name if city else None,
         verified=profile.verification_status == VerificationStatus.verified,
+        id=profile.id,
+        portfolio=[i.id for i in profile.portfolio] if profile.is_designer else [],
         record=PublicRecord(
             campaigns_completed=len(completed),
             verified_bills=bills or 0,

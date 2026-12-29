@@ -45,7 +45,8 @@ def test_templates_are_public(client: TestClient) -> None:
     assert any("ASCI" in g for g in movie["guidelines"])
     waves = {w["key"]: w for w in body["wave_templates"]}
     assert [s["day_offset"] for s in waves["movie_release"]["steps"]] == [-15, -7, -3, 0, 3]
-    assert len(body["account_types"]) == 8
+    assert len(body["account_types"]) == 9
+    assert [a["value"] for a in body["account_types"] if a["is_design"]] == ["designer"]
 
 
 def test_create_draft_with_plan_totals(
@@ -57,6 +58,8 @@ def test_create_draft_with_plan_totals(
     assert body["fee_bps"] == 2000 and body["is_managed"] is False
     assert body["plan"] == {
         "pages": 10,
+        "designs": 0,
+        "design_paise": 0,
         "base_paise": 3_500_000,
         "bonus_paise": 500_000,
         "creator_paise": 4_000_000,
@@ -413,7 +416,7 @@ def test_hand_picked_invites(db: Session, make_user: MakeUser, client_for: Clien
     reasons = {s["handle"]: s["reason"] for s in result["skipped"]}
     assert reasons["picked"] == "Already asked for this wave."  # the matcher got there first
     assert "confirmed they run this page" in reasons["unowned"]
-    assert "different kind of page" in reasons["movie.buff"]
+    assert "different kind of account" in reasons["movie.buff"]
 
 
 def test_saved_groups_and_rebooking(

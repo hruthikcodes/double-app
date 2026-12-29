@@ -79,7 +79,8 @@ def net_funding(db: Session, campaign_id: uuid.UUID) -> tuple[int, int]:
 
 
 def _work_label(account_type: AccountType) -> str:
-    return f"{ACCOUNT_TYPE_LABELS[account_type]}: verified posts"
+    what = "approved designs" if account_type == AccountType.designer else "verified posts"
+    return f"{ACCOUNT_TYPE_LABELS[account_type]}: {what}"
 
 
 @dataclass(frozen=True)

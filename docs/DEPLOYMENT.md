@@ -23,7 +23,7 @@ the API (FastAPI on Uvicorn).
 | `/opt/double/scripts/backup.sh` | Backup script used by the timer | ubuntu |
 | `/opt/double/DEPLOYED` | Commit and time of the last deploy | ubuntu |
 | `/var/www/double` | Built frontend served by Nginx | ubuntu |
-| `/var/lib/double/uploads` | Insights screenshots (never served by Nginx; the API checks access) | `double` 750 |
+| `/var/lib/double/uploads` | Insights screenshots, drafts, portfolios (never served by Nginx; the API checks access) | `double` 750 |
 | `/var/backups/double` | Nightly database dumps and uploads archives, 7 days | `double` 750 |
 | `/etc/nginx/sites-available/double` | Nginx site (from `deploy/nginx/double.conf`) | root |
 | `/etc/systemd/system/double-*` | Units and timers (from `deploy/systemd/`) | root |

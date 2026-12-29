@@ -155,7 +155,12 @@ def test_insights_upload_rules_and_privacy(
         ).status_code
         == 413
     )
-    webp = b"RIFF\x00\x00\x00\x00WEBPVP8 " + b"\x00" * 32
+    damaged = c.post(
+        "/api/v1/influencers/me/insights",
+        files={"file": ("x.png", PNG_BYTES[:-20], "image/png")},
+    )
+    assert damaged.status_code == 422 and damaged.json()["error"]["code"] == "damaged_image"
+    webp = b"RIFF\x2c\x00\x00\x00WEBPVP8 \x20\x00\x00\x00" + b"\x00" * 32
     assert (
         c.post(
             "/api/v1/influencers/me/insights", files={"file": ("x.webp", webp, "image/webp")}

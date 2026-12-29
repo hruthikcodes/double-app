@@ -1,9 +1,10 @@
 """Launch Campaign demo (`python -m app.cli demo --launch [--with-activity]`).
 
-Adds a fictional film studio (Sunrise Pictures), its PR lead, and eight verified Telugu pages
-(meme, movie, college and city pages) whose owners are confirmed. With activity it also adds a live
-movie campaign whose bookings sit at every step: offer sent, draft to review, approved, posted and
-waiting for verification, verified with clicks coming in, and completed with bonus and payments.
+Adds a fictional film studio (Sunrise Pictures), its PR lead, eight verified Telugu pages (meme,
+movie, college and city pages) whose owners are confirmed, and two meme designers with portfolios.
+With activity it also adds a live movie campaign whose bookings sit at every step: a design approved
+and used by a page, an offer sent, a draft to review, one approved, one posted and waiting for
+verification, one verified with clicks coming in, and one completed with bonus and payments.
 
 Like the main demo it is idempotent, uses example.com addresses and random passwords, and dates
 everything in the past or the near future. All pages and the film are made up.
@@ -36,6 +37,7 @@ from app.models import (
     LaunchPayout,
     LaunchSubmission,
     LaunchWave,
+    PortfolioImage,
     User,
 )
 from app.models.enums import (
@@ -180,8 +182,23 @@ PAGES: tuple[DemoPage, ...] = (
 )
 
 
-def demo_png(width: int = 480, height: int = 480) -> bytes:
-    """A small valid PNG (NextBanyan's colours) standing in for a meme draft."""
+@dataclass(frozen=True)
+class DemoDesigner:
+    handle: str
+    name: str
+    rate_rupees: int
+    pieces: int
+    languages: tuple[str, ...] = ("telugu",)
+
+
+DESIGNERS: tuple[DemoDesigner, ...] = (
+    DemoDesigner("punchline.pixels", "Punchline Pixels", 500, 6, ("telugu", "english")),
+    DemoDesigner("dialogue.doodles", "Dialogue Doodles", 700, 4),
+)
+
+
+def demo_png(width: int = 480, height: int = 480, variant: int = 0) -> bytes:
+    """A small valid PNG (NextBanyan's colours) standing in for a meme; variants look different."""
 
     def chunk(kind: bytes, data: bytes) -> bytes:
         crc = zlib.crc32(kind + data) & 0xFFFFFFFF
@@ -190,9 +207,13 @@ def demo_png(width: int = 480, height: int = 480) -> bytes:
     dark = bytes((0x0F, 0x3D, 0x2E))
     lime = bytes((0xC5, 0xF0, 0x5A))
     cream = bytes((0xFA, 0xF8, 0xF3))
+    colours = [dark, lime, cream]
+    turn = variant % len(colours)
+    top, middle, bottom = colours[turn:] + colours[:turn]
+    split = 0.62 - 0.12 * (variant % 4)
     rows = []
     for y in range(height):
-        colour = dark if y < height * 0.62 else lime if y < height * 0.78 else cream
+        colour = top if y < height * split else middle if y < height * (split + 0.16) else bottom
         rows.append(b"\x00" + colour * width)
     header = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
     return (
@@ -273,6 +294,43 @@ def seed_launch_demo(db: Session, *, with_activity: bool = False) -> DemoResult:
         db.add(profile)
         db.flush()
         pages[spec.handle] = profile
+
+    for maker in DESIGNERS:
+        user = account(
+            Role.influencer,
+            f"{maker.handle.replace('.', '-')}@demo.example.com",
+            f"{maker.name} (demo)",
+            f"Designer @{maker.handle}",
+        )
+        profile = InfluencerProfile(
+            user_id=user.id,
+            display_name=maker.name,
+            handle=maker.handle,
+            platform=Platform.instagram,
+            niches=[Niche.comedy.value, Niche.movies.value],
+            follower_count=0,
+            account_type=AccountType.designer,
+            languages=list(maker.languages),
+            content_rating=ContentRating.general,
+            rate_post_paise=maker.rate_rupees * 100,
+            payout_upi=f"{maker.handle.split('.')[0]}@okdemo",
+            ownership_code=new_ownership_code(db),
+            ownership_verified_at=now,
+            verification_status=VerificationStatus.verified,
+            verification_note="Demo designer",
+            submitted_at=now,
+            verified_at=now,
+        )
+        db.add(profile)
+        db.flush()
+        profile.portfolio = [
+            PortfolioImage(
+                path=storage.save_image(demo_png(variant=i), f"portfolio/{profile.id}"),
+                created_at=now + timedelta(seconds=i),
+            )
+            for i in range(maker.pieces)
+        ]
+        pages[maker.handle] = profile
 
     activity = _activity(db, now, owner, business, pages) if with_activity else None
     audit.record(
@@ -360,6 +418,7 @@ def _activity(
             bonus_paise=bonus,
         )
         for t, base, bonus in (
+            (AccountType.designer, 50_000, 0),
             (AccountType.movie_page, 600_000, 85_000),
             (AccountType.college_page, 300_000, 45_000),
             (AccountType.city_page, 450_000, 65_000),
@@ -388,7 +447,8 @@ def _activity(
         )
         if status not in (BookingStatus.offered, BookingStatus.declined):
             b.responded_at = offered + timedelta(hours=2)
-            b.tracking_code = new_tracking_code(db)
+            if not line.is_design:
+                b.tracking_code = new_tracking_code(db)
         db.add(b)
         db.flush()
         _log(db, b, "offered", offered, None)
@@ -396,26 +456,53 @@ def _activity(
             _log(db, b, "accepted", b.responded_at, page.user_id)
         return b
 
-    def draft(b: LaunchBooking, at: datetime, status: SubmissionStatus, caption: str) -> None:
-        path = storage.save_image(demo_png(), f"launch/{b.id}")
-        db.add(
-            LaunchSubmission(
-                booking_id=b.id,
-                version=1,
-                caption=caption,
-                media_paths=[path],
-                status=status,
-                reviewed_by_user_id=owner.id if status != SubmissionStatus.pending else None,
-                reviewed_at=at + timedelta(hours=3) if status != SubmissionStatus.pending else None,
-                created_at=at,
-            )
+    def draft(
+        b: LaunchBooking,
+        at: datetime,
+        status: SubmissionStatus,
+        caption: str,
+        design: LaunchSubmission | None = None,
+    ) -> LaunchSubmission:
+        paths = design.media_paths if design else [storage.save_image(demo_png(), f"launch/{b.id}")]
+        submission = LaunchSubmission(
+            booking_id=b.id,
+            version=1,
+            caption=caption,
+            media_paths=list(paths),
+            design_id=design.id if design else None,
+            status=status,
+            reviewed_by_user_id=owner.id if status != SubmissionStatus.pending else None,
+            reviewed_at=at + timedelta(hours=3) if status != SubmissionStatus.pending else None,
+            created_at=at,
         )
+        db.add(submission)
+        db.flush()
         _log(db, b, "draft_submitted", at, pages_by_id[b.influencer_id].user_id)
         if status == SubmissionStatus.approved:
             _log(db, b, "draft_approved", at + timedelta(hours=3), owner.id)
+        return submission
 
     pages_by_id = {p.id: p for p in pages.values()}
     caption = "#ad Group chat: 'which show?' Day 3: still no decision. Book Neelambari now 🎬"
+
+    # 0. A design made before posting started, approved and paid. A page uses it below.
+    made = booking("punchline.pixels", BookingStatus.completed, 95)
+    design = draft(
+        made, now - timedelta(hours=88), SubmissionStatus.approved, "Day 3: still no decision."
+    )
+    made.delivery_verified_at = made.completed_at = design.reviewed_at
+    made.payout_due_at = now - timedelta(hours=37)
+    db.add(
+        LaunchPayout(
+            booking_id=made.id,
+            kind=PayoutKind.base,
+            amount_paise=50_000,
+            reference="UPI-DEMO-DESIGN",
+            paid_at=now - timedelta(hours=60),
+            recorded_by_user_id=owner.id,
+            confirmed_at=now - timedelta(hours=58),
+        )
+    )
 
     # 1. Completed: posted two days ago, 140 valid clicks, bonus earned, everything paid.
     done = booking("golconda.giggles", BookingStatus.completed, 96)
@@ -472,9 +559,9 @@ def _activity(
     _post(db, posted, now - timedelta(hours=3), pages_by_id)
     _clicks(db, posted, 12, start=now - timedelta(hours=3), hours=2)
 
-    # 4. Approved, posting later in the window.
+    # 4. Approved, posting later in the window, with the designer's meme.
     approved = booking("chai.charcha.memes", BookingStatus.approved, 60)
-    draft(approved, now - timedelta(hours=40), SubmissionStatus.approved, caption)
+    draft(approved, now - timedelta(hours=40), SubmissionStatus.approved, caption, design)
 
     # 5. Draft waiting for the brand.
     review = booking("tolly.trailers.daily", BookingStatus.submitted, 50)

@@ -7,6 +7,7 @@ import { useDeals } from "@/features/deals/api";
 import { DealRow } from "@/features/deals/DealRow";
 import { useMyProfile } from "@/features/influencer/api";
 import { AudienceSummary } from "@/features/influencer/AudienceSummary";
+import { PortfolioGrid } from "@/features/influencer/PortfolioEditor";
 import { LAUNCH_STATUS_TEXT, useLaunchCampaigns, useMyBookings } from "@/features/launch/api";
 import { VerificationBanner } from "@/features/influencer/VerificationBanner";
 import { useInfluencerReport } from "@/features/reports/api";
@@ -209,32 +210,57 @@ function InfluencerHome() {
       {(p) =>
         p ? (
           <>
-            <PageHeader eyebrow="Dashboard" title={`Hi, ${p.display_name}`} description={`@${p.handle} · ${formatNumber(p.follower_count)} followers`} />
+            <PageHeader
+              eyebrow="Dashboard"
+              title={`Hi, ${p.display_name}`}
+              description={p.account_type === "designer" ? `@${p.handle} · meme designer` : `@${p.handle} · ${formatNumber(p.follower_count)} followers`}
+            />
             <div className="mb-5">
               <VerificationBanner profile={p} />
             </div>
-            <div className="grid gap-5 lg:grid-cols-2">
-              {p.verification_status === "verified" && <InfluencerResults />}
-              <NewOffers />
-              <DealList
-                title="New proposals"
-                status="proposed"
-                perspective="influencer"
-                empty="No new proposals. Verified profiles appear in businesses' searches."
-              />
-              <DealList title="Live offers" status="accepted" perspective="influencer" empty="No live offers yet." />
-              <Card className="lg:col-span-2">
-                <CardHeader
-                  title="Your audience"
-                  action={
-                    <ButtonLink to="/app/profile" variant="secondary" size="sm">
-                      Edit
-                    </ButtonLink>
-                  }
+            {p.account_type === "designer" ? (
+              <div className="grid gap-5 lg:grid-cols-2">
+                <NewOffers isDesigner />
+                <Card className="lg:col-span-2">
+                  <CardHeader
+                    title="Your portfolio"
+                    action={
+                      <ButtonLink to="/app/profile" variant="secondary" size="sm">
+                        Edit
+                      </ButtonLink>
+                    }
+                  />
+                  {p.portfolio.length > 0 ? (
+                    <PortfolioGrid profileId={p.id} imageIds={p.portfolio.map((i) => i.id)} handle={p.handle} className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-8" />
+                  ) : (
+                    <p className="text-sm text-muted">Nothing here yet. Add at least 3 pieces of your work.</p>
+                  )}
+                </Card>
+              </div>
+            ) : (
+              <div className="grid gap-5 lg:grid-cols-2">
+                {p.verification_status === "verified" && <InfluencerResults />}
+                <NewOffers />
+                <DealList
+                  title="New proposals"
+                  status="proposed"
+                  perspective="influencer"
+                  empty="No new proposals. Verified profiles appear in businesses' searches."
                 />
-                <AudienceSummary audience={p.audience} />
-              </Card>
-            </div>
+                <DealList title="Live offers" status="accepted" perspective="influencer" empty="No live offers yet." />
+                <Card className="lg:col-span-2">
+                  <CardHeader
+                    title="Your audience"
+                    action={
+                      <ButtonLink to="/app/profile" variant="secondary" size="sm">
+                        Edit
+                      </ButtonLink>
+                    }
+                  />
+                  <AudienceSummary audience={p.audience} />
+                </Card>
+              </div>
+            )}
           </>
         ) : (
           <Alert tone="warn" title="Finish setting up">
@@ -248,7 +274,7 @@ function InfluencerHome() {
   );
 }
 
-function NewOffers() {
+function NewOffers({ isDesigner = false }: { isDesigner?: boolean }) {
   const offers = useMyBookings({ view: "offers", page: 1 });
   const active = useMyBookings({ view: "active", page: 1 });
   const todo = (active.data?.items ?? []).filter((b) => b.awaiting === "page");
@@ -257,7 +283,11 @@ function NewOffers() {
     <Card className="lg:col-span-2">
       <CardHeader
         title="Brand offers"
-        description="Launch Campaigns: a fixed fee per verified post, plus a bonus for results."
+        description={
+          isDesigner
+            ? "Launch Campaigns: a fixed fee for each design the brand approves."
+            : "Launch Campaigns: a fixed fee per verified post, plus a bonus for results."
+        }
         action={
           <ButtonLink to="/app/offers" variant="secondary" size="sm">
             All offers
@@ -265,7 +295,7 @@ function NewOffers() {
         }
       />
       {items.length === 0 ? (
-        <p className="text-sm text-muted">Nothing waiting on you. Offers arrive when brands launch campaigns that match your audience.</p>
+        <p className="text-sm text-muted">Nothing waiting on you. Offers arrive when brands launch campaigns that match your {isDesigner ? "work" : "audience"}.</p>
       ) : (
         <ul className="-my-2 divide-y divide-line">
           {items.slice(0, 5).map((b) => (

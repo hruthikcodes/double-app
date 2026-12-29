@@ -7,6 +7,7 @@ import {
   Button,
   Card,
   CardHeader,
+  CheckboxField,
   ChipGroup,
   PageHeader,
   PageSpinner,
@@ -32,7 +33,7 @@ import { OfferPreview } from "@/features/launch/OfferPreview";
 import { PlanSummary } from "@/features/launch/PlanSummary";
 import { errorMessage } from "@/lib/api";
 import { formatINR, istDayEnd, istDayStart, paiseToRupeesInput, rupeesToPaise, toISTDateInput } from "@/lib/format";
-import { bonusCondition, bonusForBase, planTotals } from "@/lib/launchFees";
+import { bonusCondition, bonusForBase, planSize, planTotals } from "@/lib/launchFees";
 import {
   ACCOUNT_TYPES,
   AGE_BRACKETS,
@@ -204,9 +205,10 @@ function validate(d: Draft, isAdmin: boolean): string[] {
   d.lines.forEach((l, i) => {
     const pages = Number(l.pages);
     const base = rupeesToPaise(l.base);
-    if (!Number.isInteger(pages) || pages < 1 || pages > 500) errors.push(`Line ${i + 1}: pages must be 1–500.`);
-    if (base == null || base < 10_000) errors.push(`Line ${i + 1}: the base fee must be at least ₹100.`);
-    if (d.bonus_metric !== "none" && l.bonus.trim() && rupeesToPaise(l.bonus) == null) errors.push(`Line ${i + 1}: enter the bonus in rupees.`);
+    const isDesign = l.account_type === "designer";
+    if (!Number.isInteger(pages) || pages < 1 || pages > 500) errors.push(`Line ${i + 1}: ${isDesign ? "designs" : "pages"} must be 1–500.`);
+    if (base == null || base < 10_000) errors.push(`Line ${i + 1}: the ${isDesign ? "fee per design" : "base fee"} must be at least ₹100.`);
+    if (!isDesign && d.bonus_metric !== "none" && l.bonus.trim() && rupeesToPaise(l.bonus) == null) errors.push(`Line ${i + 1}: enter the bonus in rupees.`);
   });
   if (d.bonus_metric !== "none") {
     const t = Number(d.bonus_threshold);
@@ -253,7 +255,7 @@ function toInput(d: Draft): LaunchInput {
       account_type: l.account_type,
       pages_needed: Number(l.pages),
       base_paise: rupeesToPaise(l.base) ?? 0,
-      bonus_paise: noBonus ? 0 : rupeesToPaise(l.bonus) ?? 0,
+      bonus_paise: noBonus || l.account_type === "designer" ? 0 : rupeesToPaise(l.bonus) ?? 0,
     })),
   };
 }
@@ -284,6 +286,7 @@ function Planner({ templates, existing }: { templates: LaunchTemplates; existing
   const [errors, setErrors] = useState<string[]>([]);
   const [notes, setNotes] = useState<string[]>([]);
   const [preview, setPreview] = useState(false);
+  const [wantDesigns, setWantDesigns] = useState(() => !!existing?.lines.some((l) => l.account_type === "designer"));
   const set = (patch: Partial<Draft>) => setD((prev) => ({ ...prev, ...patch }));
   const tpl = templates.industries.find((i) => i.industry === d.industry)!;
   const feeBps = existing?.fee_bps ?? templates.fee_bps;
@@ -295,11 +298,12 @@ function Planner({ templates, existing }: { templates: LaunchTemplates; existing
       pages: Number(l.pages) || 0,
       base_paise: rupeesToPaise(l.base) ?? 0,
       bonus_paise: noBonus ? 0 : rupeesToPaise(l.bonus) ?? 0,
+      is_design: l.account_type === "designer",
     })),
     feeBps,
   );
   const budgetPaise = rupeesToPaise(d.budget);
-  const firstLine = d.lines[0];
+  const firstLine = d.lines.find((l) => l.account_type !== "designer");
 
   useEffect(() => {
     if (errors.length) setErrors(validate(d, isAdmin));
@@ -347,6 +351,7 @@ function Planner({ templates, existing }: { templates: LaunchTemplates; existing
         languages: d.languages,
         max_content_rating: d.max_content_rating,
         include_bonus: !noBonus,
+        include_designers: wantDesigns,
       },
       {
         onSuccess: (rec) => {
@@ -362,7 +367,7 @@ function Planner({ templates, existing }: { templates: LaunchTemplates; existing
                 bonus: paiseToRupeesInput(l.bonus_paise),
               })),
             });
-            toast.success(`Suggested ${rec.plan.pages} pages for ${formatINR(rec.plan.total_paise)}.`);
+            toast.success(`Suggested ${planSize(rec.plan)} for ${formatINR(rec.plan.total_paise)}.`);
           }
         },
         onError: (err) => toast.error(errorMessage(err)),
@@ -627,6 +632,14 @@ function Planner({ templates, existing }: { templates: LaunchTemplates; existing
                 Recommend a mix
               </Button>
             </div>
+            <div className="mb-4">
+              <CheckboxField
+                label="Include meme designers"
+                hint="They make original memes that you approve and your pages post. Good when pages are busy or you want one look."
+                checked={wantDesigns}
+                onChange={(e) => setWantDesigns(e.target.checked)}
+              />
+            </div>
             {notes.length > 0 && (
               <div className="mb-4">
                 <Alert tone="info" title="About this suggestion">
@@ -641,7 +654,8 @@ function Planner({ templates, existing }: { templates: LaunchTemplates; existing
             <div className="flex flex-col gap-3">
               {d.lines.map((l, i) => {
                 const pages = Number(l.pages) || 0;
-                const lineTotal = pages * ((rupeesToPaise(l.base) ?? 0) + (noBonus ? 0 : rupeesToPaise(l.bonus) ?? 0));
+                const isDesign = l.account_type === "designer";
+                const lineTotal = pages * ((rupeesToPaise(l.base) ?? 0) + (noBonus || isDesign ? 0 : rupeesToPaise(l.bonus) ?? 0));
                 return (
                   <div key={l.key} className="rounded-2xl bg-cream p-3">
                     <div className="grid grid-cols-2 gap-3 xl:grid-cols-[1.2fr_1.3fr_0.6fr_0.8fr_0.8fr]">
@@ -653,13 +667,13 @@ function Planner({ templates, existing }: { templates: LaunchTemplates; existing
                         ))}
                       </SelectField>
                       <SelectField
-                        label="Pages"
+                        label="Pages or designers"
                         className="col-span-2 xl:col-span-1"
                         value={l.account_type}
                         onChange={(e) => {
                           const t = e.target.value as AccountType;
                           const def = templates.account_types.find((a) => a.value === t)!.default_base_paise;
-                          updateLine(i, { account_type: t, base: paiseToRupeesInput(def), bonus: paiseToRupeesInput(bonusForBase(def)) });
+                          updateLine(i, { account_type: t, base: paiseToRupeesInput(def), bonus: t === "designer" ? "0" : paiseToRupeesInput(bonusForBase(def)) });
                         }}
                       >
                         {ACCOUNT_TYPES.map((a) => (
@@ -668,19 +682,21 @@ function Planner({ templates, existing }: { templates: LaunchTemplates; existing
                           </option>
                         ))}
                       </SelectField>
-                      <TextField label="How many" inputMode="numeric" value={l.pages} onChange={(e) => updateLine(i, { pages: e.target.value })} />
-                      <TextField label="Base per page" prefix="₹" inputMode="decimal" value={l.base} onChange={(e) => updateLine(i, { base: e.target.value })} />
+                      <TextField label={isDesign ? "Designs" : "How many"} inputMode="numeric" value={l.pages} onChange={(e) => updateLine(i, { pages: e.target.value })} />
+                      <TextField label={isDesign ? "Fee per design" : "Base per page"} prefix="₹" inputMode="decimal" value={l.base} onChange={(e) => updateLine(i, { base: e.target.value })} />
                       <TextField
-                        label="Bonus per page"
+                        label={isDesign ? "Bonus" : "Bonus per page"}
                         prefix="₹"
                         inputMode="decimal"
-                        disabled={noBonus}
-                        value={noBonus ? "0" : l.bonus}
+                        disabled={noBonus || isDesign}
+                        value={noBonus || isDesign ? "0" : l.bonus}
                         onChange={(e) => updateLine(i, { bonus: e.target.value })}
                       />
                     </div>
                     <div className="mt-2 flex items-center justify-between text-sm">
-                      <span className="text-muted">Up to {formatINR(lineTotal)} for these pages</span>
+                      <span className="text-muted">
+                        Up to {formatINR(lineTotal)} for these {isDesign ? "designs, due before the wave starts" : "pages"}
+                      </span>
                       <Button variant="ghost" size="sm" onClick={() => set({ lines: d.lines.filter((_, j) => j !== i) })}>
                         Remove
                       </Button>

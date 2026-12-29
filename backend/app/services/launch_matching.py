@@ -14,7 +14,9 @@ from sqlalchemy.orm import Session
 
 from app.core.launch_matching_config import (
     VERIFIED_REACH_MIN_SAMPLES,
+    LaunchBreakdown,
     LaunchSignals,
+    designer_score,
     engagement_score,
     price_score,
     reach_score,
@@ -179,12 +181,92 @@ def ineligibility_reason(
     if page.ownership_verified_at is None:
         return "Hasn't confirmed they run this page yet."
     if page.account_type != line.account_type:
-        return "A different kind of page from this line."
+        return "A different kind of account from this line."
     if campaign.languages and not set(page.languages) & set(campaign.languages):
-        return "Doesn't post in the campaign's languages."
+        return "Doesn't work in the campaign's languages."
     if page.content_rating.value not in allowed_ratings(campaign.max_content_rating):
         return "Their content is edgier than this campaign allows."
     return None
+
+
+def _record_reason(rec: PageRecord, what: str) -> str:
+    if not (rec.delivered or rec.dropped):
+        return "new to Launch Campaigns"
+    text = f"{rec.delivered} {what}{'s' if rec.delivered != 1 else ''} delivered"
+    return text + (f", {rec.dropped} dropped" if rec.dropped else "")
+
+
+def _price_reason(line: LaunchLine, page: InfluencerProfile) -> str | None:
+    if not page.rate_post_paise:
+        return None
+    above = ", above this offer" if page.rate_post_paise > line.base_paise else ""
+    each = " per design" if line.is_design else ""
+    return f"usually charges {rupees(page.rate_post_paise)}{each}{above}"
+
+
+def _match_out(
+    p: InfluencerProfile,
+    rec: PageRecord,
+    breakdown: LaunchBreakdown,
+    reasons: list[str],
+    booking: LaunchBooking | None,
+    *,
+    reach: int | None = None,
+    reach_verified: bool = False,
+    portfolio: list[uuid.UUID] | None = None,
+) -> LaunchMatchOut:
+    return LaunchMatchOut(
+        influencer_id=p.id,
+        handle=p.handle,
+        display_name=p.display_name,
+        account_type=p.account_type,
+        follower_count=p.follower_count,
+        avatar_url=p.avatar_url,
+        languages=list(p.languages),
+        content_rating=p.content_rating,
+        median_reach=reach,
+        reach_verified=reach_verified,
+        rate_post_paise=p.rate_post_paise,
+        launches_delivered=rec.delivered,
+        portfolio=portfolio or [],
+        score=breakdown.total,
+        breakdown=LaunchMatchBreakdown.model_validate(breakdown, from_attributes=True),
+        reasons=reasons,
+        explanation=" · ".join(reasons),
+        booking_id=booking.id if booking else None,
+        booking_status=booking.status if booking else None,
+    )
+
+
+def _rank_designers(
+    campaign: LaunchCampaign,
+    line: LaunchLine,
+    designers: list[InfluencerProfile],
+    records: dict[uuid.UUID, PageRecord],
+    existing: dict[uuid.UUID, LaunchBooking],
+) -> list[LaunchMatchOut]:
+    """No audience to score: delivery record, price and portfolio decide."""
+    wanted_languages = set(campaign.languages)
+    results: list[LaunchMatchOut] = []
+    for p in designers:
+        rec = records[p.id]
+        pieces = [i.id for i in p.portfolio]
+        breakdown = designer_score(
+            track_score(rec.delivered, rec.dropped),
+            price_score(line.base_paise, p.rate_post_paise),
+            len(pieces),
+        )
+        reasons = [_record_reason(rec, "design")]
+        reasons.append(f"{len(pieces)} piece{'s' if len(pieces) != 1 else ''} in their portfolio")
+        shared = [lang.title() for lang in p.languages if lang in wanted_languages]
+        if shared:
+            reasons.append(join_words(shared))
+        price = _price_reason(line, p)
+        if price:
+            reasons.append(price)
+        results.append(_match_out(p, rec, breakdown, reasons, existing.get(p.id), portfolio=pieces))
+    results.sort(key=lambda r: (-r.score, r.handle))
+    return results
 
 
 def rank(
@@ -209,6 +291,9 @@ def rank(
     if not include_booked:
         profiles = [p for p in profiles if p.id not in existing]
     records = page_records(db, [p.id for p in profiles])
+    if line.is_design:
+        designers = _rank_designers(campaign, line, profiles, records, existing)
+        return designers[:limit] if limit is not None else designers
     targets = target_city_ids(db, campaign)
     area = area_label(db, campaign)
     brackets = set(campaign.target_age_brackets)
@@ -259,47 +344,19 @@ def rank(
             reasons.append("reach not shared yet")
         if per_1k is not None:
             reasons.append(f"{per_1k:.0f} shares per 1K reached")
-        if p.rate_post_paise:
-            if p.rate_post_paise <= line.base_paise:
-                reasons.append(f"usually charges {rupees(p.rate_post_paise)}")
-            else:
-                reasons.append(f"usually charges {rupees(p.rate_post_paise)}, above this offer")
-        if rec.delivered or rec.dropped:
-            reasons.append(
-                f"{rec.delivered} launch post{'s' if rec.delivered != 1 else ''} delivered"
-                + (f", {rec.dropped} dropped" if rec.dropped else "")
-            )
-        else:
-            reasons.append("new to Launch Campaigns")
-
-        booking = existing.get(p.id)
+        price = _price_reason(line, p)
+        if price:
+            reasons.append(price)
+        reasons.append(_record_reason(rec, "launch post"))
         results.append(
-            LaunchMatchOut(
-                influencer_id=p.id,
-                handle=p.handle,
-                display_name=p.display_name,
-                account_type=p.account_type,
-                follower_count=p.follower_count,
-                avatar_url=p.avatar_url,
-                languages=list(p.languages),
-                content_rating=p.content_rating,
-                median_reach=reach,
+            _match_out(
+                p,
+                rec,
+                breakdown,
+                reasons,
+                existing.get(p.id),
+                reach=reach,
                 reach_verified=reach_verified,
-                rate_post_paise=p.rate_post_paise,
-                launches_delivered=rec.delivered,
-                score=breakdown.total,
-                breakdown=LaunchMatchBreakdown(
-                    geo=breakdown.geo,
-                    age=breakdown.age,
-                    reach=breakdown.reach,
-                    engagement=breakdown.engagement,
-                    track_record=breakdown.track_record,
-                    price=breakdown.price,
-                ),
-                reasons=reasons,
-                explanation=" · ".join(reasons),
-                booking_id=booking.id if booking else None,
-                booking_status=booking.status if booking else None,
             )
         )
     results.sort(key=lambda r: (-r.score, -(r.median_reach or 0), r.handle))

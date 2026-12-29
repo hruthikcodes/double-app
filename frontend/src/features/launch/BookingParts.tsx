@@ -10,12 +10,13 @@ const SUBMISSION_TEXT: Record<Submission["status"], string> = {
   changes_requested: "Changes requested",
 };
 
-export function DraftView({ submission, compact }: { submission: Submission; compact?: boolean }) {
+export function DraftView({ submission, compact, isDesign }: { submission: Submission; compact?: boolean; isDesign?: boolean }) {
+  const what = isDesign ? "Design" : "Draft";
   return (
     <div className="rounded-2xl bg-cream p-4">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm font-bold">
-          Draft {submission.version} <span className="font-normal text-muted">· {formatDateTime(submission.created_at)}</span>
+          {what} {submission.version} <span className="font-normal text-muted">· {formatDateTime(submission.created_at)}</span>
         </p>
         <StatusBadge
           status={submission.status === "approved" ? "accepted" : submission.status === "pending" ? "pending" : "declined"}
@@ -26,12 +27,13 @@ export function DraftView({ submission, compact }: { submission: Submission; com
         <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
           {Array.from({ length: submission.media_count }, (_, i) => (
             <a key={i} href={submissionMediaUrl(submission.id, i)} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-xl border border-line bg-paper">
-              <img src={submissionMediaUrl(submission.id, i)} alt={`Draft ${submission.version}, image ${i + 1}`} className="aspect-square w-full object-cover" />
+              <img src={submissionMediaUrl(submission.id, i)} alt={`${what} ${submission.version}, image ${i + 1}`} className="aspect-square w-full object-cover" />
             </a>
           ))}
         </div>
       )}
-      <p className="whitespace-pre-line text-sm">{submission.caption}</p>
+      {submission.caption && <p className="whitespace-pre-line text-sm">{submission.caption}</p>}
+      {submission.designer_handle && <p className="mt-2 text-xs text-muted">Design by @{submission.designer_handle}, approved by the brand</p>}
       {submission.media_link && (
         <a href={submission.media_link} target="_blank" rel="noreferrer noopener" className="mt-2 block truncate text-sm text-forest underline">
           {submission.media_link}
@@ -67,10 +69,12 @@ export function Timeline({ entries }: { entries: BookingDetail["timeline"] }) {
 
 export function PaymentsList({
   payouts,
+  isDesign,
   onConfirm,
   confirmingId,
 }: {
   payouts: LaunchPayout[];
+  isDesign?: boolean;
   onConfirm?: (p: LaunchPayout) => void;
   confirmingId?: string | null;
 }) {
@@ -81,7 +85,7 @@ export function PaymentsList({
         <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
           <div>
             <p className="font-bold">
-              {formatINR(p.amount_paise)} <span className="font-normal text-muted">{p.kind === "base" ? "base fee" : "bonus"}</span>
+              {formatINR(p.amount_paise)} <span className="font-normal text-muted">{p.kind === "bonus" ? "bonus" : isDesign ? "design fee" : "base fee"}</span>
             </p>
             <p className="text-xs text-muted">
               Ref {p.reference} · {formatDateTime(p.paid_at)}

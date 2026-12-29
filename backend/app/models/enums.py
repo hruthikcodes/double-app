@@ -86,6 +86,8 @@ class AccountType(StrEnum):
     college_page = "college_page"  # campus and youth pages
     fashion_page = "fashion_page"  # fashion and beauty
     news_page = "news_page"  # news and entertainment
+    # Makes the memes; pages post them. Paid per approved design, in Launch Campaigns only.
+    designer = "designer"
 
 
 class Language(StrEnum):

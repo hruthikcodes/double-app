@@ -17,7 +17,7 @@ from app.models import (
     Redemption,
     User,
 )
-from app.models.enums import DealStatus, RedemptionStatus, VerificationStatus
+from app.models.enums import AccountType, DealStatus, RedemptionStatus, VerificationStatus
 from app.schemas.campaign import ExistingDeal, MatchBreakdown, MatchResult
 
 AGE_BOUNDS: dict[str, tuple[int, int | None]] = {
@@ -90,6 +90,7 @@ def find_matches(
         .join(User, User.id == InfluencerProfile.user_id)
         .where(
             InfluencerProfile.verification_status == VerificationStatus.verified,
+            InfluencerProfile.account_type != AccountType.designer,  # no audience to reach
             User.is_active.is_(True),
         )
     )

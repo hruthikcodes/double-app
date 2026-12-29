@@ -20,7 +20,7 @@ from app.core import storage
 from app.core.config import get_settings
 from app.core.errors import AppError, not_found
 from app.core.rate_limit import limiter
-from app.models import InfluencerProfile, LaunchBooking, LaunchSubmission, PageGroup
+from app.models import InfluencerProfile, LaunchBooking, PageGroup
 from app.models.enums import BookingStatus, LaunchStatus
 from app.schemas.common import Page, PageParams, page_params
 from app.schemas.launch import (
@@ -457,17 +457,31 @@ def submit_draft(
     booking_id: uuid.UUID,
     user: InfluencerUser,
     db: DbSession,
-    caption: Annotated[str, Form(max_length=2200)],
+    caption: Annotated[str, Form(max_length=2200)] = "",
     media_link: Annotated[str | None, Form(max_length=500)] = None,
     files: Annotated[list[UploadFile] | None, File()] = None,
+    design_id: Annotated[uuid.UUID | None, Form()] = None,
+    confirm_rights: Annotated[bool, Form()] = False,
 ) -> BookingDetail:
+    """A page's draft post (its own images, a link, or a designer's approved design), or a
+    designer's finished design."""
     booking = access.booking_for(db, user, booking_id, lock=True)
     limit = get_settings().max_upload_bytes
-    images = [f.file.read(limit + 1) for f in (files or []) if f.filename]
+    few = (files or [])[: bookings.MAX_DRAFT_IMAGES + 1]
+    images = [f.file.read(limit + 1) for f in few if f.filename]
     link = (media_link or "").strip() or None
     if link and not link.lower().startswith("https://"):
         raise AppError(422, "validation_error", "Draft links must start with https://")
-    bookings.submit_draft(db, booking, user, caption=caption, images=images, media_link=link)
+    bookings.submit_draft(
+        db,
+        booking,
+        user,
+        caption=caption,
+        images=images,
+        media_link=link,
+        design_id=design_id,
+        confirm_rights=confirm_rights,
+    )
     return _detail(db, booking, user)
 
 
@@ -488,10 +502,7 @@ def _private_file(path: str) -> FileResponse:
 def submission_media(
     submission_id: uuid.UUID, index: int, user: CurrentUser, db: DbSession
 ) -> FileResponse:
-    submission = db.get(LaunchSubmission, submission_id)
-    if submission is None:
-        raise not_found("Draft")
-    access.booking_for(db, user, submission.booking_id)
+    submission = access.submission_for(db, user, submission_id)
     if not 0 <= index < len(submission.media_paths):
         raise not_found("Image")
     return _private_file(submission.media_paths[index])

@@ -19,6 +19,7 @@ DEFAULT_BASE_PAISE: dict[AccountType, int] = {
     AccountType.college_page: 300_000,
     AccountType.fashion_page: 450_000,
     AccountType.news_page: 500_000,
+    AccountType.designer: 50_000,  # per design
 }
 
 ACCOUNT_TYPE_LABELS: dict[AccountType, str] = {
@@ -30,6 +31,7 @@ ACCOUNT_TYPE_LABELS: dict[AccountType, str] = {
     AccountType.college_page: "College pages",
     AccountType.fashion_page: "Fashion and beauty pages",
     AccountType.news_page: "News and entertainment pages",
+    AccountType.designer: "Meme designers",
 }
 
 ACCOUNT_TYPE_PROMOTES: dict[AccountType, str] = {
@@ -41,6 +43,7 @@ ACCOUNT_TYPE_PROMOTES: dict[AccountType, str] = {
     AccountType.college_page: "Youth-focused campaigns",
     AccountType.fashion_page: "Cosmetics and clothing",
     AccountType.news_page: "Sponsored announcements",
+    AccountType.designer: "Original memes for your pages to post",
 }
 
 DEFAULT_DELIVERABLES = (
@@ -50,6 +53,16 @@ DEFAULT_DELIVERABLES = (
 AD_DISCLOSURE_RULE = (
     "Label every post and Story as an ad (for example #ad or Paid partnership), as India's ASCI "
     "guidelines require."
+)
+
+
+DESIGN_DELIVERABLES = (
+    "One original design, ready to post (up to 4 images). Once it's approved, the campaign's pages "
+    "can post it."
+)
+DESIGN_RIGHTS_RULE = (
+    "Make it yourself. Only use photos, film stills, music and logos you made, have a licence for, "
+    "or were given by the brand."
 )
 
 

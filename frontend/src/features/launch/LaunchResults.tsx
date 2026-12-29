@@ -5,9 +5,10 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import { Alert, Button, Card, CardHeader, Stat, StatusBadge, TextField, useToast } from "@/components/ui";
 import { errorMessage } from "@/lib/api";
 import { formatINR, formatNumber } from "@/lib/format";
-import type { LaunchReport, PageResult } from "@/lib/types";
+import { planSize } from "@/lib/launchFees";
+import type { DesignResult, LaunchReport, PageResult } from "@/lib/types";
 
-import { BOOKING_STATUS_TEXT, BOOKING_TONE, useCreateGroup, useLaunchBase } from "./api";
+import { BOOKING_STATUS_TEXT, BOOKING_TONE, bookingStatus, useCreateGroup, useLaunchBase } from "./api";
 
 const SERIES = "#1f7a4f"; // --color-chart
 const GRID = "#e4e0d5"; // --color-line
@@ -69,6 +70,26 @@ function PageRow({ p, resultLabel }: { p: PageResult; resultLabel: string }) {
   );
 }
 
+function DesignRow({ d }: { d: DesignResult }) {
+  const base = useLaunchBase();
+  return (
+    <li className="flex flex-wrap items-center justify-between gap-3 py-2.5 text-sm">
+      <span>
+        <Link to={`${base}/bookings/${d.booking_id}`} className="font-semibold text-forest hover:underline">
+          @{d.page.handle}
+        </Link>{" "}
+        <span className="text-muted">
+          · {d.wave_name} · {d.used_by === 0 ? "not used yet" : `used by ${formatNumber(d.used_by)} ${d.used_by === 1 ? "page" : "pages"}`}
+        </span>
+      </span>
+      <span className="flex items-center gap-3">
+        <span className="font-bold tabular-nums">{formatINR(d.cost_paise)}</span>
+        <StatusBadge status={BOOKING_TONE[d.status] ?? d.status} label={bookingStatus({ ...d, is_design: true }, "brand")} />
+      </span>
+    </li>
+  );
+}
+
 export function LaunchResults({ report, canSaveGroup }: { report: LaunchReport; canSaveGroup: boolean }) {
   const createGroup = useCreateGroup();
   const toast = useToast();
@@ -95,8 +116,8 @@ export function LaunchResults({ report, canSaveGroup }: { report: LaunchReport; 
           <Stat label="Cost per result" value={report.cost_per_result_paise != null ? formatINR(report.cost_per_result_paise) : "—"} hint={report.cost_per_thousand_views_paise != null ? `${formatINR(report.cost_per_thousand_views_paise)} per 1,000 views` : undefined} />
           <Stat label="Spent so far" value={formatINR(spent)} hint={`incl. ${formatINR(report.spend.earned_fee_paise)} NextBanyan fee`} />
           <Stat label="Left of your budget" value={formatINR(report.remaining_budget_paise)} hint="After pages already booked" />
-          <Stat label="Paid to pages" value={formatINR(report.spend.paid_out_paise)} />
-          <Stat label="Cap" value={formatINR(report.plan.total_paise)} hint={`${formatNumber(report.plan.pages)} pages planned`} />
+          <Stat label={report.plan.designs ? "Paid to pages and designers" : "Paid to pages"} value={formatINR(report.spend.paid_out_paise)} />
+          <Stat label="Cap" value={formatINR(report.plan.total_paise)} hint={`${planSize(report.plan)} planned`} />
         </dl>
         <p className="mt-4 text-xs text-muted">{report.overlap_note}</p>
       </Card>
@@ -159,6 +180,17 @@ export function LaunchResults({ report, canSaveGroup }: { report: LaunchReport; 
                   {w.conversions ? ` · ${formatNumber(w.conversions)} results` : ""}
                 </span>
               </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
+      {report.designs.length > 0 && (
+        <Card>
+          <CardHeader title="Designs" description="Made by meme designers for this campaign's pages. The cost includes NextBanyan's fee." />
+          <ul className="-my-2 divide-y divide-line">
+            {report.designs.map((d) => (
+              <DesignRow key={d.booking_id} d={d} />
             ))}
           </ul>
         </Card>

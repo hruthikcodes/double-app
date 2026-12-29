@@ -6,6 +6,7 @@ from pathlib import Path
 
 from app.core.config import get_settings
 from app.core.errors import AppError
+from app.core.images import DamagedImage, strip_metadata
 
 IMAGE_TYPES: dict[str, tuple[str, str]] = {
     # magic-number detector -> (extension, media type)
@@ -34,7 +35,8 @@ def upload_root() -> Path:
 
 
 def save_image(data: bytes, folder: str) -> str:
-    """Validate and store an image. Returns its path relative to the upload root."""
+    """Check an image, remove hidden data such as its GPS position, and store it.
+    Returns its path relative to the upload root."""
     limit = get_settings().max_upload_bytes
     if len(data) > limit:
         raise AppError(
@@ -45,6 +47,14 @@ def save_image(data: bytes, folder: str) -> str:
     kind = detect_image(data[:16])
     if kind is None:
         raise AppError(415, "unsupported_file", "Upload a JPEG, PNG or WebP image.")
+    try:
+        data = strip_metadata(data, kind)
+    except DamagedImage as exc:
+        raise AppError(
+            422,
+            "damaged_image",
+            "That image looks damaged. Save it again, or upload a screenshot of it.",
+        ) from exc
     ext, _ = IMAGE_TYPES[kind]
     rel = Path(folder) / f"{uuid.uuid4().hex}.{ext}"
     target = upload_root() / rel

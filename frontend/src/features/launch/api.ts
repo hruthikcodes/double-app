@@ -86,6 +86,7 @@ export function useRecommend() {
       languages: Language[];
       max_content_rating: ContentRating;
       include_bonus: boolean;
+      include_designers: boolean;
     }) => api<Recommendation>("/launch/recommend", { method: "POST", body }),
   });
 }
@@ -302,13 +303,25 @@ export function useBookingAction(id: string) {
   });
 }
 
+export type DraftInput = {
+  caption: string;
+  files: File[];
+  mediaLink?: string;
+  /** Send a designer's approved design instead of files. */
+  designId?: string | null;
+  /** Designers: the work is theirs and may be posted. */
+  confirmRights?: boolean;
+};
+
 export function useSubmitDraft(id: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ caption, mediaLink, files }: { caption: string; mediaLink: string; files: File[] }) => {
+    mutationFn: ({ caption, mediaLink, files, designId, confirmRights }: DraftInput) => {
       const form = new FormData();
       form.append("caption", caption);
-      if (mediaLink.trim()) form.append("media_link", mediaLink.trim());
+      if (mediaLink?.trim()) form.append("media_link", mediaLink.trim());
+      if (designId) form.append("design_id", designId);
+      if (confirmRights) form.append("confirm_rights", "true");
       files.forEach((f) => form.append("files", f));
       return api<BookingDetail>(`/launch/bookings/${id}/submissions`, { method: "POST", body: form });
     },
@@ -373,7 +386,7 @@ export const LAUNCH_STATUS_TEXT: Record<LaunchStatus, string> = {
   cancelled: "Cancelled",
 };
 
-/** What a booking status means, in words for the brand (pages see `PAGE_STATUS_TEXT`). */
+/** What a booking status means to the brand, and below to the page (use `bookingStatus`). */
 export const BOOKING_STATUS_TEXT: Record<BookingStatus, string> = {
   offered: "Offer sent",
   declined: "Declined",
@@ -389,7 +402,7 @@ export const BOOKING_STATUS_TEXT: Record<BookingStatus, string> = {
   cancelled: "Cancelled",
 };
 
-export const PAGE_STATUS_TEXT: Record<BookingStatus, string> = {
+const PAGE_STATUS_TEXT: Record<BookingStatus, string> = {
   offered: "New offer",
   declined: "You declined",
   expired: "Expired",
@@ -403,6 +416,20 @@ export const PAGE_STATUS_TEXT: Record<BookingStatus, string> = {
   completed: "Done",
   cancelled: "Cancelled",
 };
+
+const DESIGN_STATUS_TEXT: Partial<Record<BookingStatus, string>> = { submitted: "Design to review", verified: "Approved", completed: "Approved" };
+const DESIGNER_STATUS_TEXT: Partial<Record<BookingStatus, string>> = {
+  accepted: "Send your design",
+  submitted: "Design sent",
+  verified: "Approved",
+  completed: "Approved",
+};
+
+/** A booking's status in words, for the brand or for the page or designer. */
+export function bookingStatus(b: { status: BookingStatus; is_design: boolean }, viewer: "brand" | "page"): string {
+  if (viewer === "page") return (b.is_design && DESIGNER_STATUS_TEXT[b.status]) || PAGE_STATUS_TEXT[b.status];
+  return (b.is_design && DESIGN_STATUS_TEXT[b.status]) || BOOKING_STATUS_TEXT[b.status];
+}
 
 export const BOOKING_TONE: Partial<Record<BookingStatus, string>> = {
   offered: "proposed",
