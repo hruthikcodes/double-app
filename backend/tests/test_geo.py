@@ -10,4 +10,6 @@ def test_geo_lookup_is_public(client: TestClient) -> None:
     locs = client.get("/api/v1/geo/localities", params={"city_id": hyd["id"]}).json()
     assert len(locs) == 20
     assert all(loc["city"]["name"] == "Hyderabad" for loc in locs)
-    assert locs == sorted(locs, key=lambda x: x["name"])
+    names = [loc["name"] for loc in locs]
+    # KPHB after Kondapur, whatever language the database sorts by.
+    assert names == sorted(names, key=str.lower)
