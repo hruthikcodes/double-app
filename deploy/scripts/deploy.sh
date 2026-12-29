@@ -93,7 +93,7 @@ rsync -a --exclude='/assets/' frontend/dist/ "$WEB_ROOT/"
 find "$WEB_ROOT/assets" -type f -mtime +7 -delete
 
 # 6. Check the whole path (Nginx → API → PostgreSQL) -----------------------------------------
-body=$(wait_for_health http://127.0.0.1/api/health 15) || die "The health check through Nginx failed."
+body=$(wait_for_site 15) || die "The health check through Nginx failed."
 log "Healthy through Nginx: $body"
 printf '%s %s\n' "$commit" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >"$APP_ROOT/DEPLOYED"
 log "Deployed $commit"

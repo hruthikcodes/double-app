@@ -2,8 +2,7 @@
 
 Source of truth for scope: [`docs/BRIEF.md`](BRIEF.md). This checklist is kept up to date at the
 end of every phase. **Resuming after a restart:** read `CLAUDE.md`, then this file, and continue
-from the first unchecked item. Phase 8 is the exception: it starts only when the human gives a
-domain that already points at the server, so skip it until then.
+from the first unchecked item.
 
 ## Pending manual steps (human)
 
@@ -32,6 +31,8 @@ domain that already points at the server, so skip it until then.
 - Production runs from `/opt/double` as the `double` system user (not from the checkout as
   `ubuntu`): the app cannot modify its own code, and PostgreSQL uses peer authentication over the
   local socket, so production has no database password. Development moved to `double_dev`.
+- HTTPS uses `certbot certonly --webroot`, not `certbot --nginx` as in the brief: the TLS config stays
+  in Git (`deploy/nginx/double.conf`), so `deploy.sh` cannot overwrite certbot's edits.
 - One Uvicorn worker (the brief allows up to two): exact in-memory rate limits, ~90 MB saved.
 - `deploy.sh` restarts the API right after migrations and builds the frontend afterwards (the brief
   lists build before restart): old API code never runs against a new schema for ~45 s.
@@ -140,8 +141,10 @@ domain that already points at the server, so skip it until then.
       violations); `docs/DEPLOYMENT.md`. The VM cannot reach its own public IP, so the outside
       check is the human's (see Pending manual steps)
 
-## Phase 8 — Domain and HTTPS (waits for a domain from the human)
-- [ ] Nginx `server_name`, certbot, `COOKIE_SECURE=true`, CORS origin, HTTP→HTTPS, renew dry-run, docs
+## Phase 8 — Domain and HTTPS
+- [x] Live at https://nextbanyan.in (2026-12-29): Let's Encrypt certificate for the domain and `www`;
+      HTTP, `www` and the bare IP redirect there; `COOKIE_SECURE=true`, public URL and CORS origin
+- [x] `certbot renew --dry-run` passes; `deploy.sh` and `bootstrap_server.sh` check health over HTTPS; docs
 
 ## Phase 9 — CI/CD
 - [x] `.github/workflows/ci.yml` on every push and PR: backend (ruff lint + format,

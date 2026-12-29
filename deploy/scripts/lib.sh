@@ -2,6 +2,7 @@
 # shellcheck shell=bash
 # shellcheck disable=SC2034  # the settings below are used by the scripts that source this file
 
+DOMAIN=nextbanyan.in                 # also in deploy/nginx/double.conf
 APP_ROOT=/opt/double                 # code the services run (owned by the deploy user)
 BACKEND_DIR=$APP_ROOT/backend        # synced from the repo; holds the production .env
 WEB_ROOT=/var/www/double             # built React app served by Nginx
@@ -71,15 +72,22 @@ sync_config() {
     fi
 }
 
-# wait_for_health URL [SECONDS]: poll until the health endpoint reports ok; prints the body.
+# wait_for_health URL SECONDS [CURL_ARGS...]: poll until the health endpoint reports ok; prints the body.
 wait_for_health() {
-    local url=$1 tries=${2:-30} body i
+    local url=$1 tries=$2 body i
+    shift 2
     for ((i = 0; i < tries; i++)); do
-        if body=$(curl -fsS --max-time 3 "$url" 2>/dev/null) && [[ $body == *'"status":"ok"'* ]]; then
+        if body=$(curl -fsS --max-time 3 "$@" "$url" 2>/dev/null) && [[ $body == *'"status":"ok"'* ]]; then
             printf '%s\n' "$body"
             return 0
         fi
         sleep 1
     done
     return 1
+}
+
+# wait_for_site SECONDS: the same check through Nginx over HTTPS, certificate included. The VM
+# cannot reach its own public IP, so the domain is resolved to this machine.
+wait_for_site() {
+    wait_for_health "https://$DOMAIN/api/health" "$1" --resolve "$DOMAIN:443:127.0.0.1"
 }

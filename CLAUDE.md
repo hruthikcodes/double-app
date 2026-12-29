@@ -4,8 +4,7 @@ Double connects local businesses with influencers whose followers live nearby, i
 offer codes, and tracks every verified sale. Full scope: `docs/BRIEF.md`. Progress: `docs/PLAN.md`.
 
 ## Resuming work
-1. Read this file, then `docs/PLAN.md`; continue from the first unchecked item (Phase 8, HTTPS,
-   waits until the human gives a domain).
+1. Read this file, then `docs/PLAN.md`; continue from the first unchecked item.
 2. Check "Pending manual steps" in `docs/PLAN.md` before pushing or deploying.
 3. At the end of each phase: lint + tests (+ frontend build if it changed) → update `docs/PLAN.md`
    → Conventional Commit → `git push origin main` → short summary incl. manual steps for the human.
@@ -17,7 +16,7 @@ offer codes, and tracks every verified sale. Full scope: `docs/BRIEF.md`. Progre
 - Build with `NODE_OPTIONS=--max-old-space-size=1024`. The API runs with 1 Uvicorn worker (≤ 2 allowed).
 - If something is OOM-killed: say so, retry with lower concurrency (e.g. `pytest -p no:cacheprovider`,
   `npm ci --maxsockets=2`).
-- **Live since Phase 7** at http://140.245.203.219. The services run from `/opt/double` (synced by
+- **Live** at https://nextbanyan.in (IP 140.245.203.219; HTTP redirects). The services run from `/opt/double` (synced by
   `deploy/scripts/deploy.sh`), not from this checkout. Runbook: `docs/DEPLOYMENT.md`.
 - Databases: `double` = **production** (services connect as the `double` system user over the local
   socket); `double_dev` = development (the checkout's `backend/.env`); `double_test` = pytest only.

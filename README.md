@@ -80,7 +80,7 @@ Tests and checks: `uv run pytest`, `uv run ruff check .` (backend); `npm run typ
 
 ## Deployment and CI
 
-- **Live** at <http://140.245.203.219> (HTTP until a domain is connected).
+- **Live** at <https://nextbanyan.in>.
 - **Server:** one Oracle VM, set up once with `deploy/scripts/bootstrap_server.sh`. Updates use
   `deploy/scripts/deploy.sh` (pull → migrate → restart → build → health check). The runbook (logs,
   backups, restore, demo accounts, firewall) is [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).

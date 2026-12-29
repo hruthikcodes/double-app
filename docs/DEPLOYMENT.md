@@ -4,10 +4,10 @@ Double runs on one small Oracle Cloud VM: `VM.Standard.E2.1.Micro` (x86_64, 1 GB
 Ubuntu 24.04). Everything runs natively under systemd, with no Docker: PostgreSQL 16, Nginx and
 the API (FastAPI on Uvicorn).
 
-**Live at:** <http://140.245.203.219> (HTTP only; HTTPS comes with a domain in Phase 8).
+**Live at:** <https://nextbanyan.in> (server IP 140.245.203.219). HTTP, `www` and the bare IP redirect there.
 
 ```
- browser ──► Nginx :80 ─┬─ /        → /var/www/double (built React app; unknown paths → index.html)
+ browser ──► Nginx :443 ┬─ /        → /var/www/double (built React app; unknown paths → index.html)
                         └─ /api/*   → 127.0.0.1:8000 double-api (Uvicorn, 1 worker, user `double`)
                                           └─► PostgreSQL 16 `double` (local socket, peer auth)
  timers: double-verify (hourly) · double-backup (nightly 02:30 IST → /var/backups/double, 7 days)
@@ -42,7 +42,8 @@ the deploy user, so the running app cannot modify itself.
 ## First-time setup
 
 Before you start, in the Oracle Cloud console: the subnet's security list (or the instance's
-network security group) needs **ingress rules for TCP 80 and 443 from 0.0.0.0/0**.
+network security group) needs **ingress rules for TCP 80 and 443 from 0.0.0.0/0**. The server also
+needs the domain's certificate first: see [HTTPS](#https) → A new server.
 
 ```bash
 cd ~/projects/double-app
@@ -56,7 +57,7 @@ deploy/scripts/bootstrap_server.sh --demo     # --demo is optional
 2. applies the low-memory PostgreSQL tuning and creates the `double` role and database;
 3. creates the `double` system user and the directories above;
 4. writes `/opt/double/backend/.env` with new random `SECRET_KEY` and `HASH_SECRET`, but only if
-   it does not exist (the public address is detected, or pass `--public-host HOST`);
+   it does not exist (the address is `DOMAIN` in `lib.sh`, or pass `--public-host HOST`);
 5. installs the systemd units, the Nginx site (replacing Nginx's default page) and `double-manage`;
 6. runs the first deploy (below), then enables the verification and backup timers;
 7. opens ports 80 and 443 in iptables just before Oracle's REJECT rule and saves them with
@@ -81,7 +82,7 @@ cat /opt/double/DEPLOYED             # what is running
 5. **restarts the API**;
 6. builds the frontend (`npm ci` only when the lockfile changed);
 7. publishes new assets before `index.html`;
-8. checks `/api/health` through Nginx.
+8. checks `/api/health` through Nginx over HTTPS, certificate included.
 
 The API restarts right after the migrations, so old code never runs against the new schema for
 long. The restart takes about 4 seconds. Meanwhile the API answers with a JSON 503 ("Double is
@@ -96,7 +97,8 @@ published. Fix the cause and run it again.
 
 | Task | Command |
 |---|---|
-| Is it up? | `curl http://127.0.0.1/api/health` → `{"status":"ok","db":"ok"}` |
+| Is it up? | `curl https://nextbanyan.in/api/health` from your computer → `{"status":"ok","db":"ok"}` |
+| Same, on the server | `curl --resolve nextbanyan.in:443:127.0.0.1 https://nextbanyan.in/api/health` |
 | Service status | `systemctl status double-api` · `systemctl list-timers 'double-*'` |
 | Follow API logs | `journalctl -u double-api -f` |
 | Recent errors | `journalctl -u double-api -p warning --since today` |
@@ -152,7 +154,7 @@ cd / && sudo -u double pg_restore --clean --if-exists --no-owner -d double \
     /var/backups/double/double-<stamp>.dump
 sudo tar -C /var/lib/double -xzf /var/backups/double/uploads-<stamp>.tar.gz
 sudo systemctl start double-api double-verify.timer
-curl http://127.0.0.1/api/health
+curl --resolve nextbanyan.in:443:127.0.0.1 https://nextbanyan.in/api/health
 ```
 
 ## Demo accounts
@@ -183,7 +185,7 @@ inserts `ACCEPT` rules for TCP 80 and 443 just before the `REJECT` rule and save
 sudo iptables -L INPUT -n -v --line-numbers   # 22, 80, 443 accepted before REJECT; pkts counts traffic
 ```
 
-If `curl http://127.0.0.1/api/health` works but the site does not load from outside, the Oracle
+If the health check works on the server (Everyday operations) but the site does not load from outside, the Oracle
 security list or network security group is not letting ports 80/443 in. The VM cannot reach its
 own public IP, so test from another machine.
 
@@ -211,8 +213,9 @@ own public IP, so test from another machine.
   127.0.0.1. Per-IP limits (5 codes per hour, logins) therefore cannot be dodged with a forged
   header.
 - `/api/docs` is visible to admins only (`DOCS_MODE=admin`).
-- Cookies are `HttpOnly` and `SameSite=Lax`. They become `Secure` when HTTPS is on (Phase 8).
-- Until HTTPS, browsers block the camera, so staff type codes instead of scanning QR codes.
+- Cookies are `HttpOnly` and `SameSite=Lax`. They are also `Secure` in production
+  (`COOKIE_SECURE=true`), so signing in works only over HTTPS.
+- Nginx accepts TLS 1.2 and 1.3 only.
 
 ## CI/CD (GitHub Actions)
 
@@ -253,7 +256,7 @@ read access to the repo (the GitHub deploy key in `docs/PLAN.md` → Pending man
 
    | Secret | Value |
    |---|---|
-   | `DEPLOY_HOST` | `140.245.203.219` (the domain after Phase 8) |
+   | `DEPLOY_HOST` | `140.245.203.219` (or `nextbanyan.in`) |
    | `DEPLOY_USER` | `ubuntu` |
    | `DEPLOY_SSH_KEY` | Everything in `double_deploy_key` (the private key, with its BEGIN/END lines) |
    | `DEPLOY_KNOWN_HOSTS` (optional, recommended) | `140.245.203.219 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILmHmDUfwOu8xSSMufdkLJMAAebi3lAcrOPS9DVvHpcx` |
@@ -261,21 +264,45 @@ read access to the repo (the GitHub deploy key in `docs/PLAN.md` → Pending man
    `DEPLOY_KNOWN_HOSTS` pins the server's SSH host key (fingerprint
    `SHA256:IK2Hek4nEBgrxldMNkrTVJAOGxjb1CHBgE8VxbIitrc`), so the workflow can't be tricked into
    deploying to another machine. Without it, the job trusts whatever key `ssh-keyscan` returns
-   and logs a warning. If `DEPLOY_HOST` later becomes the domain, start this line with the domain
+   and logs a warning. If `DEPLOY_HOST` is the domain, start this line with the domain
    instead of the IP.
 
 4. Delete `double_deploy_key` from your computer, or keep it in a password manager. To revoke the
    key, delete its line (comment `github-actions-deploy`) from `~/.ssh/authorized_keys` on the
    server.
 
-## HTTPS (Phase 8)
+## HTTPS
 
-When a domain points at 140.245.203.219:
-1. Set `server_name` in `deploy/nginx/double.conf` and run `certbot --nginx -d <domain> -d www.<domain>`.
-2. In `.env`, set `COOKIE_SECURE=true`, and `PUBLIC_BASE_URL` and `CORS_ORIGINS` to `https://<domain>`.
-3. Redirect HTTP to HTTPS, then check renewal with `sudo certbot renew --dry-run`.
+The domain is `nextbanyan.in`. Its DNS has two `A` records, `@` and `www`, both pointing to
+140.245.203.219. One Let's Encrypt certificate covers both names.
 
-This section will be completed in Phase 8.
+- **Nginx** (`deploy/nginx/double.conf`) holds the whole HTTPS setup, so a deploy never undoes it.
+  Certbot only renews the certificate files (`certonly`); it does not edit the Nginx config.
+- **Renewal is automatic.** `certbot.timer` checks twice a day, renews about 30 days before expiry
+  and reloads Nginx. Let's Encrypt checks `http://<name>/.well-known/acme-challenge/`, served from
+  `/var/www/html`, so port 80 must stay open.
+- The Let's Encrypt account has no email address, so nobody is told if renewal fails. Check
+  now and then:
+
+```bash
+sudo certbot certificates        # expiry date
+sudo certbot renew --dry-run     # test renewal
+systemctl list-timers certbot.timer
+```
+
+**Changing the domain:** point its DNS here and get its certificate (command below). Then change the
+name in `deploy/nginx/double.conf` and `DOMAIN` in `deploy/scripts/lib.sh`, change `PUBLIC_BASE_URL`
+and `CORS_ORIGINS` in the production `.env`, and deploy.
+
+**A new server:** Nginx cannot start this config without the certificate, so get it before running
+`bootstrap_server.sh`. Point the DNS at the new server, then:
+
+```bash
+sudo apt-get update && sudo apt-get install -y nginx certbot
+sudo iptables -I INPUT -p tcp -m state --state NEW -m tcp --dport 80 -j ACCEPT
+sudo certbot certonly --webroot -w /var/www/html -d nextbanyan.in -d www.nextbanyan.in \
+    --deploy-hook "systemctl reload nginx"
+```
 
 ## Troubleshooting
 

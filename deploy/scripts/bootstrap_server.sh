@@ -8,13 +8,13 @@
 #   deploy/scripts/bootstrap_server.sh [--demo] [--public-host HOST]
 #     --demo              also create the demo accounts; their logins are printed once and
 #                         saved to ~/double-demo-logins.txt (chmod 600)
-#     --public-host HOST  the address people type (default: this server's public IPv4)
+#     --public-host HOST  the address people type (default: DOMAIN in lib.sh)
 set -euo pipefail
 # shellcheck source=deploy/scripts/lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 demo=0
-public_host=${PUBLIC_HOST:-}
+public_host=${PUBLIC_HOST:-$DOMAIN}
 while [ $# -gt 0 ]; do
     case $1 in
         --demo) demo=1 ;;
@@ -32,6 +32,8 @@ while [ $# -gt 0 ]; do
 done
 
 require_deploy_user
+sudo test -f "/etc/letsencrypt/live/$DOMAIN/fullchain.pem" ||
+    die "No certificate for $DOMAIN yet: follow docs/DEPLOYMENT.md → HTTPS → A new server, then re-run."
 deploy_user=$(id -un)
 deploy_group=$(id -gn)
 # shellcheck source=/dev/null
@@ -41,7 +43,7 @@ deploy_group=$(id -gn)
 # 1. Packages -------------------------------------------------------------------------------
 log "Packages"
 missing=()
-for pkg in postgresql postgresql-contrib nginx python3.12-venv build-essential \
+for pkg in postgresql postgresql-contrib nginx certbot python3.12-venv build-essential \
     iptables-persistent rsync curl ca-certificates git; do
     dpkg -s "$pkg" >/dev/null 2>&1 || missing+=("$pkg")
 done
@@ -90,10 +92,7 @@ sudo install -d -m 0755 -o "$deploy_user" -g "$deploy_group" \
 sudo install -d -m 0750 -o "$SERVICE_USER" -g "$SERVICE_USER" "$DATA_DIR" "$UPLOAD_DIR" "$BACKUP_DIR"
 
 # 4. Production settings --------------------------------------------------------------------
-if [ -z "$public_host" ]; then
-    public_host=$(curl -fsS --max-time 5 https://checkip.amazonaws.com | tr -d '[:space:]') || true
-fi
-[[ $public_host =~ ^[A-Za-z0-9.-]+$ ]] || die "Could not work out the public address; pass --public-host."
+[[ $public_host =~ ^[A-Za-z0-9.-]+$ ]] || die "Not a valid host name: $public_host"
 env_file=$BACKEND_DIR/.env
 if sudo test -f "$env_file"; then
     log "Keeping the existing $env_file"
@@ -109,10 +108,9 @@ ENVIRONMENT=production
 DATABASE_URL=postgresql+psycopg://double@/double?host=/var/run/postgresql
 SECRET_KEY=$(secret)
 HASH_SECRET=$(secret)
-PUBLIC_BASE_URL=http://$public_host
-CORS_ORIGINS=http://$public_host
-# Phase 8 (HTTPS): set COOKIE_SECURE=true and use https:// above.
-COOKIE_SECURE=false
+PUBLIC_BASE_URL=https://$public_host
+CORS_ORIGINS=https://$public_host
+COOKIE_SECURE=true
 DOCS_MODE=admin
 UPLOAD_DIR=$UPLOAD_DIR
 EOF
@@ -164,10 +162,10 @@ if [ "$demo" = 1 ]; then
 fi
 
 # 9. Check ----------------------------------------------------------------------------------
-wait_for_health http://127.0.0.1/api/health 10 >/dev/null || die "Health check through Nginx failed."
-if body=$(curl -fsS --max-time 5 "http://$public_host/api/health" 2>/dev/null); then
-    log "http://$public_host/api/health → $body"
+wait_for_site 10 >/dev/null || die "Health check through Nginx failed."
+if body=$(curl -fsS --max-time 5 "https://$public_host/api/health" 2>/dev/null); then
+    log "https://$public_host/api/health → $body"
 else
-    warn "http://$public_host/api/health did not answer from the server itself; try it from your computer."
+    warn "https://$public_host/api/health did not answer from the server itself; try it from your computer."
 fi
-log "Double is live at http://$public_host"
+log "Double is live at https://$public_host"
