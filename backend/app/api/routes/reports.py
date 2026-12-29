@@ -45,6 +45,14 @@ def _rupees(paise: int) -> str:
     return f"{paise / 100:.2f}"
 
 
+_FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
+
+
+def _text_cell(value: str) -> str:
+    """Free text typed by users: a leading ' stops Excel/Sheets running it as a formula."""
+    return f"'{value}" if value.startswith(_FORMULA_START) else value
+
+
 @router.get("/business/redemptions.csv", response_class=Response)
 def redemptions_csv(
     user: OwnerOrAdmin,
@@ -96,11 +104,11 @@ def redemptions_csv(
             [
                 at.strftime("%Y-%m-%d"),
                 at.strftime("%H:%M"),
-                r.deal.campaign.title,
+                _text_cell(r.deal.campaign.title),
                 f"@{r.deal.influencer.handle}",
-                r.branch.name,
+                _text_cell(r.branch.name),
                 r.code.code,
-                r.bill_number,
+                _text_cell(r.bill_number),
                 _rupees(r.bill_amount_paise),
                 _rupees(r.commission_paise if counts else 0),
                 _rupees(r.double_fee_paise if counts else 0),

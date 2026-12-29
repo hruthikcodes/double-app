@@ -100,6 +100,17 @@ def test_csv_export(db: Session, make_user: MakeUser, client_for: ClientFor) -> 
     assert client_for(w.staff).get("/api/v1/reports/business/redemptions.csv").status_code == 403
 
 
+def test_csv_export_neutralises_formulas(
+    db: Session, make_user: MakeUser, client_for: ClientFor
+) -> None:
+    w = offer_world(db, make_user)
+    make_redemption(db, w.deal, w.branch, w.staff, status=V, bill_number="=HYPERLINK(1)")
+    r = client_for(w.owner).get("/api/v1/reports/business/redemptions.csv")
+    row = r.content.decode("utf-8-sig").strip().splitlines()[1]
+    assert "'=HYPERLINK(1)" in row
+    assert ",=HYPERLINK" not in row
+
+
 def test_influencer_report(db: Session, make_user: MakeUser, client_for: ClientFor) -> None:
     w = offer_world(db, make_user)
     make_code(db, w.deal, status=CodeStatus.expired)
