@@ -67,7 +67,7 @@ class SystemOut(BaseModel):
     problems: list[str]
     running_since: datetime
     job: JobOut
-    backup: BackupOut
+    backup: BackupOut | None  # None when we can't look into the backup folder
     disk_free_bytes: int
     disk_total_bytes: int
     memory_free_bytes: int | None

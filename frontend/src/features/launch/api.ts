@@ -91,12 +91,15 @@ export function useRecommend() {
   });
 }
 
-export function useLaunchCampaigns(params: { status?: LaunchStatus | ""; q?: string; page: number; pageSize?: number }, enabled = true) {
+export function useLaunchCampaigns(
+  params: { status?: LaunchStatus | ""; q?: string; businessId?: string; page: number; pageSize?: number },
+  enabled = true,
+) {
   return useQuery({
     queryKey: ["launch", "list", params],
     queryFn: () =>
       api<Page<LaunchCampaignListItem>>("/launch/campaigns", {
-        query: { status: params.status || undefined, q: params.q || undefined, page: params.page, page_size: params.pageSize },
+        query: { status: params.status, q: params.q, business_id: params.businessId, page: params.page, page_size: params.pageSize },
       }),
     placeholderData: keepPreviousData,
     enabled,
@@ -262,10 +265,19 @@ export function useDeleteGroup() {
 
 // ---- bookings --------------------------------------------------------------------------------
 
-export function useMyBookings(params: { view?: "offers" | "active" | "done"; page: number }) {
+export type BookingView = "offers" | "active" | "done";
+
+/** A page's own offers and bookings; for admins everybody's, with the other filters. */
+export function useBookings(params: {
+  view?: BookingView | "";
+  page: number;
+  q?: string;
+  business_id?: string;
+  influencer_id?: string;
+}) {
   return useQuery({
-    queryKey: ["launch", "mine", params],
-    queryFn: () => api<Page<Booking>>("/launch/bookings", { query: { view: params.view, page: params.page } }),
+    queryKey: ["launch", "bookings", params],
+    queryFn: () => api<Page<Booking>>("/launch/bookings", { query: params }),
     placeholderData: keepPreviousData,
   });
 }

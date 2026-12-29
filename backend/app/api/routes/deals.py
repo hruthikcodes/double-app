@@ -1,15 +1,15 @@
 import uuid
 from collections.abc import Callable
 
-from fastapi import APIRouter, Depends, Query, Request
-from sqlalchemy import or_, select
+from fastapi import APIRouter, Depends, Request
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import CurrentUser, DbSession, client_ip
 from app.core.errors import forbidden
 from app.models import Business, Campaign, Deal, InfluencerProfile, User
 from app.models.enums import DealStatus, Role
-from app.schemas.common import Page, PageParams, page_params, paginate
+from app.schemas.common import Page, PageParams, Search, mentions, page_params, paginate
 from app.schemas.deal import CounterIn, DealActionIn, DealDetail, DealOut
 from app.services import access
 from app.services import deals as svc
@@ -26,13 +26,14 @@ def list_deals(
     campaign_id: uuid.UUID | None = None,
     business_id: uuid.UUID | None = None,
     influencer_id: uuid.UUID | None = None,
-    q: str | None = Query(None, max_length=100),
+    q: Search = None,
 ) -> Page[DealOut]:
     stmt = (
         select(Deal)
         .join(InfluencerProfile, InfluencerProfile.id == Deal.influencer_id)
         .join(Campaign, Campaign.id == Deal.campaign_id)
         .join(Business, Business.id == Campaign.business_id)
+        .where(mentions(q, InfluencerProfile.handle, Campaign.title, Business.name))
         .order_by(Deal.updated_at.desc())
     )
     if user.role == Role.influencer:
@@ -41,9 +42,6 @@ def list_deals(
         stmt = stmt.where(Business.owner_user_id == user.id)
     elif user.role != Role.admin:
         raise forbidden("Your account type can't view deals.")
-    if q and (words := q.strip().lstrip("@")):
-        columns = (InfluencerProfile.handle, Campaign.title, Business.name)
-        stmt = stmt.where(or_(*(c.icontains(words, autoescape=True) for c in columns)))
     if business_id is not None:
         stmt = stmt.where(Campaign.business_id == business_id)
     if influencer_id is not None:

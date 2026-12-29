@@ -1,16 +1,31 @@
 import { useState } from "react";
 
-import { Button, Card, EmptyState, PageHeader, Pager, QueryState, SelectField, StatusBadge, TextAreaField, useToast } from "@/components/ui";
+import {
+  Button,
+  Card,
+  EmptyState,
+  PageHeader,
+  Pager,
+  QueryState,
+  SearchField,
+  SelectField,
+  StatusBadge,
+  Tabs,
+  TextAreaField,
+  useToast,
+} from "@/components/ui";
 import { useLeads, useUpdateLead } from "@/features/admin/api";
 import { errorMessage } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import type { Lead, LeadStatus } from "@/lib/types";
+import { useListParams } from "@/lib/useListParams";
 
-const FILTERS: { value: LeadStatus | ""; label: string }[] = [
+type Show = LeadStatus | "all";
+const TABS: { value: Show; label: string }[] = [
   { value: "new", label: "New" },
   { value: "contacted", label: "Contacted" },
   { value: "closed", label: "Closed" },
-  { value: "", label: "All" },
+  { value: "all", label: "All" },
 ];
 
 function LeadCard({ lead }: { lead: Lead }) {
@@ -20,7 +35,7 @@ function LeadCard({ lead }: { lead: Lead }) {
   const [notes, setNotes] = useState(lead.notes ?? "");
   const dirty = status !== lead.status || notes.trim() !== (lead.notes ?? "");
   return (
-    <li className="px-5 py-4 sm:px-6">
+    <li className="px-5 py-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="font-bold">
@@ -50,7 +65,7 @@ function LeadCard({ lead }: { lead: Lead }) {
           e.preventDefault();
           update.mutate(
             { id: lead.id, status, notes: notes.trim() || null },
-            { onSuccess: () => toast.success("Lead updated."), onError: (err) => toast.error(errorMessage(err)) },
+            { onSuccess: () => toast.success("Enquiry saved."), onError: (err) => toast.error(errorMessage(err)) },
           );
         }}
       >
@@ -69,36 +84,25 @@ function LeadCard({ lead }: { lead: Lead }) {
 }
 
 export default function AdminLeadsPage() {
-  const [status, setStatus] = useState<LeadStatus | "">("new");
-  const [page, setPage] = useState(1);
-  const leads = useLeads({ page, status });
+  const { get, set, page, setPage } = useListParams();
+  const q = get("q");
+  const show = (get("status") || "new") as Show;
+  const leads = useLeads({ page, q, status: show === "all" ? "" : show });
   return (
     <>
-      <PageHeader title="Leads" description="Businesses that asked NextBanyan to run a campaign for them, from the contact form." />
-      <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Filter by status">
-        {FILTERS.map((f) => (
-          <Button
-            key={f.value || "all"}
-            size="sm"
-            variant={status === f.value ? "primary" : "secondary"}
-            aria-pressed={status === f.value}
-            onClick={() => {
-              setStatus(f.value);
-              setPage(1);
-            }}
-          >
-            {f.label}
-          </Button>
-        ))}
+      <PageHeader title="Enquiries" description="Businesses that asked NextBanyan to run a campaign for them, from the contact form." />
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <Tabs label="Status" tabs={TABS} value={show} onChange={(value) => set({ status: value })} />
+        <SearchField label="Search enquiries" placeholder="Name, business or email" value={q} onChange={(value) => set({ q: value })} />
       </div>
       <Card>
         <QueryState query={leads}>
           {(data) =>
             data.items.length === 0 ? (
-              <EmptyState title="No leads here" description="Enquiries from the “Want us to run it for you?” form appear here." />
+              <EmptyState title="No enquiries here" description="Enquiries from the “Want us to run it for you?” form appear here." />
             ) : (
               <>
-                <ul className="-mx-5 divide-y divide-line sm:-mx-6">
+                <ul className="-mx-5 divide-y divide-line">
                   {data.items.map((l) => (
                     <LeadCard key={`${l.id}:${l.status}:${l.notes ?? ""}`} lead={l} />
                   ))}

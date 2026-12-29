@@ -47,6 +47,12 @@
     background: var(--color-lime);
     color: var(--color-ink);
   }
+  /* What QueryState still shows while newer results load. The delay keeps quick answers from
+     flickering. */
+  [data-outdated] ~ * {
+    opacity: 0.45;
+    transition: opacity 150ms 250ms;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

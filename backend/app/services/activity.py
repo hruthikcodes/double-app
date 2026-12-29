@@ -43,7 +43,7 @@ from app.models import (
 )
 from app.models.enums import Role
 from app.schemas.activity import ActivityDetail, ActivityEntry, Area
-from app.schemas.common import PageParams
+from app.schemas.common import PageParams, mentions
 from app.services.audit import ON_BEHALF_OF
 from app.services.launch_fees import rupees
 from app.services.matching import pct
@@ -151,8 +151,8 @@ TEXT = {
     "launch.line_updated": "changed the number of pages in {it}",
     "launch.funding_recorded": "recorded money received for {it}[: {amount}]",
     "launch.refund_recorded": "recorded money paid back for {it}[: {amount}]",
-    "launch.funding_removed": "removed {amount} received for {it}: a mistake",
-    "launch.refund_removed": "removed {amount} paid back for {it}: a mistake",
+    "launch.funding_removed": "undid {amount} received for {it}[: {reason}]",
+    "launch.refund_removed": "undid {amount} paid back for {it}[: {reason}]",
     "page_group.created": "saved the page group {it}",
     "page_group.deleted": "deleted the page group {it}",
     "launch_booking.offered": "offered {page} a place in {campaign}[ for {base}]",
@@ -179,8 +179,8 @@ TEXT = {
     "launch_booking.base_paid": "paid {page} for the work in {campaign}[: {amount}]",
     "launch_booking.bonus_paid": "paid {page} the bonus in {campaign}[: {amount}]",
     "launch_booking.payment_confirmed": "confirmed that {page} got the money for {campaign}",
-    "launch_booking.payment_removed": "removed the payment of {amount} to {page} for {campaign}: "
-    "a mistake",
+    "launch_booking.payment_removed": "undid the payment of {amount} to {page} for {campaign}"
+    "[: {reason}]",
     "launch_booking.cancelled": "cancelled {page}'s booking in {campaign}[: {reason}]",
     "launch_booking.cancelled_with_campaign": "cancelled {page}'s booking, because {campaign} was "
     "cancelled",
@@ -190,11 +190,11 @@ TEXT = {
     #
     "payout.recorded": "recorded what {business} paid {page}[: {amount}]",
     "payout.confirmed": "confirmed that {page} got the money from {business}[: {amount}]",
-    "payout.removed": "removed the payment of {amount} from {business} to {page}: a mistake",
+    "payout.removed": "undid the payment of {amount} from {business} to {page}[: {reason}]",
     "invoice.created": "made an invoice for {business}[: {total}]",
     "invoice.issued": "sent out {it} to {business}[: {total}]",
     "invoice.paid": "marked {it} of {business} as paid",
-    "invoice.unpaid": "marked {it} of {business} as not paid after all",
+    "invoice.unpaid": "undid the payment of {it} by {business}[: {reason}]",
     "invoice.void": "cancelled {it} of {business}",
     "payment.started": "started an online payment[ of {amount}][ for {for}]",
     "payment.received": "received an online payment[ of {amount}][ for {it}]",
@@ -347,7 +347,7 @@ def _subjects(db: Session, rows: Iterable[AuditLog]) -> dict[Key, Subject]:
         elif launch_id:
             add("online_payment", id_, f"/admin/launch/{launch_id}", title)
         else:
-            add("online_payment", id_, "/admin/settings", "a test")
+            add("online_payment", id_, "/admin/money?view=online", "a test")
     for id_, name in load("lead", select(Lead.id, Lead.name), Lead):
         add("lead", id_, "/admin/leads", name)
     for id_, name in load("page_group", select(PageGroup.id, PageGroup.name), PageGroup):
@@ -549,7 +549,7 @@ def _mentions(q: str) -> ColumnElement[bool]:
     """Names, emails, handles, titles, codes and invoice numbers, or anything that was stored."""
 
     def has(*columns: Any) -> ColumnElement[bool]:
-        return or_(*(c.icontains(q, autoescape=True) for c in columns))
+        return mentions(q, *columns)
 
     people = select(User.id).where(has(User.full_name, User.email, User.phone))
     pages = select(InfluencerProfile.id).where(has(InfluencerProfile.handle))
@@ -561,7 +561,7 @@ def _mentions(q: str) -> ColumnElement[bool]:
     bill = or_(has(Redemption.bill_number), Redemption.code_id.in_(codes))
     return or_(
         AuditLog.actor_user_id.in_(people),
-        cast(AuditLog.data, String).icontains(q, autoescape=True),
+        has(cast(AuditLog.data, String)),
         _about("user", User, User.id.in_(people)),
         _about("business", Business, has(Business.name)),
         _about("branch", Branch, has(Branch.name)),

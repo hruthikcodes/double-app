@@ -19,15 +19,16 @@ type FieldChrome = { label: ReactNode; hint?: ReactNode; error?: string; classNa
 function FieldShell({
   id,
   label,
+  hideLabel,
   hint,
   error,
   className,
   optional,
   children,
-}: FieldChrome & { id: string; children: ReactNode }) {
+}: FieldChrome & { id: string; hideLabel?: boolean; children: ReactNode }) {
   return (
     <div className={clsx("flex flex-col gap-1.5", className)}>
-      <label htmlFor={id} className="text-sm font-semibold text-ink">
+      <label htmlFor={id} className={clsx("text-sm font-semibold text-ink", hideLabel && "sr-only")}>
         {label}
         {optional && <span className="ml-1 font-normal text-muted">(optional)</span>}
       </label>
@@ -117,12 +118,13 @@ export const TextAreaField = forwardRef<
 
 export const SelectField = forwardRef<
   HTMLSelectElement,
-  FieldChrome & Omit<SelectHTMLAttributes<HTMLSelectElement>, "className">
->(function SelectField({ label, hint, error, className, optional, id, children, ...rest }, ref) {
+  /** `hideLabel`: for filters whose choices say what they're about. */
+  FieldChrome & { hideLabel?: boolean } & Omit<SelectHTMLAttributes<HTMLSelectElement>, "className">
+>(function SelectField({ label, hideLabel, hint, error, className, optional, id, children, ...rest }, ref) {
   const autoId = useId();
   const fieldId = id ?? autoId;
   return (
-    <FieldShell id={fieldId} label={label} hint={hint} error={error} className={className} optional={optional}>
+    <FieldShell id={fieldId} label={label} hideLabel={hideLabel} hint={hint} error={error} className={className} optional={optional}>
       <select
         ref={ref}
         id={fieldId}

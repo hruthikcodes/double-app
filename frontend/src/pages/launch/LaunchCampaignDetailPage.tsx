@@ -19,6 +19,7 @@ import {
   TextField,
   useToast,
 } from "@/components/ui";
+import { TeamLink } from "@/features/admin/TeamLink";
 import { useMe } from "@/features/auth/api";
 import { useCreateInvoice, useLaunchInvoices } from "@/features/invoices/api";
 import {
@@ -40,6 +41,7 @@ import {
 } from "@/features/launch/api";
 import { LaunchResults } from "@/features/launch/LaunchResults";
 import { PlanSummary } from "@/features/launch/PlanSummary";
+import { type RecordedPayment, UndoPaymentDialog } from "@/features/money/UndoPaymentDialog";
 import { PayAdvance } from "@/features/payments/PayAdvance";
 import { errorMessage } from "@/lib/api";
 import { formatBps, formatDate, formatDateTime, formatINR, formatNumber, paiseToRupeesInput, rupeesToPaise } from "@/lib/format";
@@ -447,12 +449,13 @@ function MoneyCard({ campaign, isAdmin }: { campaign: LaunchCampaign; isAdmin: b
   const [kind, setKind] = useState<"funding" | "refund">("funding");
   const [amount, setAmount] = useState("");
   const [reference, setReference] = useState("");
+  const [undoing, setUndoing] = useState<RecordedPayment | null>(null);
   const s = campaign.spend;
   return (
     <Card>
       <CardHeader
         title="Money"
-        description="You pay NextBanyan for the campaign; NextBanyan pays the pages and designers within 48 hours of finished work and returns what isn't used."
+        description={`${isAdmin ? "The brand pays" : "You pay"} NextBanyan for the campaign; NextBanyan pays the pages and designers within 48 hours of finished work and returns what isn't used.`}
       />
       <dl className="grid grid-cols-2 gap-3 md:grid-cols-3">
         <Stat
@@ -470,12 +473,27 @@ function MoneyCard({ campaign, isAdmin }: { campaign: LaunchCampaign; isAdmin: b
           entries.length > 0 ? (
             <ul className="mt-4 divide-y divide-line text-sm">
               {entries.map((e) => (
-                <li key={e.id} className="flex justify-between gap-3 py-2">
-                  <span>
+                <li key={e.id} className="flex items-center justify-between gap-3 py-2">
+                  <span className="min-w-0 flex-1 break-words">
                     {e.kind === "funding" ? "Payment received" : "Refund sent"} · {e.reference}
                     <span className="block text-xs text-muted">{formatDateTime(e.received_at)}</span>
                   </span>
                   <span className="font-bold tabular-nums">{formatINR(e.amount_paise)}</span>
+                  {isAdmin && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() =>
+                        setUndoing({
+                          kind: e.kind === "funding" ? "received" : "returned",
+                          id: e.id,
+                          what: `${formatINR(e.amount_paise)} ${e.kind === "funding" ? "from" : "back to"} ${campaign.business_name}`,
+                        })
+                      }
+                    >
+                      Undo
+                    </Button>
+                  )}
                 </li>
               ))}
             </ul>
@@ -517,6 +535,7 @@ function MoneyCard({ campaign, isAdmin }: { campaign: LaunchCampaign; isAdmin: b
           </Button>
         </form>
       )}
+      {undoing && <UndoPaymentDialog payment={undoing} onClose={() => setUndoing(null)} />}
     </Card>
   );
 }
@@ -585,7 +604,7 @@ export default function LaunchCampaignDetailPage() {
           <PageHeader
             eyebrow={
               <span className="flex flex-wrap items-center gap-2">
-                {c.business_name} · {INDUSTRY_LABEL[c.industry]}
+                <TeamLink to={`/admin/businesses/${c.business_id}`}>{c.business_name}</TeamLink> · {INDUSTRY_LABEL[c.industry]}
                 {c.is_managed && <Badge tone="dark">Managed by NextBanyan</Badge>}
               </span>
             }

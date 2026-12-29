@@ -5,11 +5,11 @@ import type {
   AdminBusinessListItem,
   AdminInfluencer,
   AdminInfluencerListItem,
-  AuditEntry,
   Branch,
   Business,
   BusinessStatus,
   Connection,
+  CreatorEarnings,
   Lead,
   LeadStatus,
   Page,
@@ -31,6 +31,14 @@ export function useAdminInfluencers(params: { status?: VerificationStatus | ""; 
 
 export function useAdminInfluencer(id: string) {
   return useQuery({ queryKey: ["admin", "influencer", id], queryFn: () => api<AdminInfluencer>(`/admin/influencers/${id}`) });
+}
+
+/** What a creator earned, as they see it themselves. */
+export function useCreatorEarnings(id: string) {
+  return useQuery({
+    queryKey: ["admin", "influencer", id, "earnings"],
+    queryFn: () => api<CreatorEarnings>(`/admin/influencers/${id}/earnings`),
+  });
 }
 
 function useDecision<Body extends object>(id: string, what: "verification" | "ownership") {
@@ -67,29 +75,26 @@ export function useAdminBusinesses(params: { q?: string; status?: BusinessStatus
   });
 }
 
-export function useAdminBusiness(id: string | null) {
-  return useQuery({
-    queryKey: ["admin", "business", id],
-    queryFn: () => api<Business>(`/businesses/${id}`),
-    enabled: !!id,
-  });
+function useBusinessChanged() {
+  const qc = useQueryClient();
+  return () => {
+    void qc.invalidateQueries({ queryKey: ["admin"] });
+    return qc.invalidateQueries({ queryKey: ["business"] });
+  };
 }
 
-export function useSetBusinessStatus() {
-  const qc = useQueryClient();
+export function useSetBusinessStatus(id: string) {
   return useMutation({
-    mutationFn: ({ id, status }: { id: string; status: BusinessStatus }) =>
-      api<Business>(`/admin/businesses/${id}/status`, { method: "PATCH", body: { status } }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin"] }),
+    mutationFn: (status: BusinessStatus) => api<Business>(`/admin/businesses/${id}/status`, { method: "PATCH", body: { status } }),
+    onSuccess: useBusinessChanged(),
   });
 }
 
 export function useSetPricingPlan() {
-  const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, pricing_plan }: { id: string; pricing_plan: PricingPlan }) =>
       api<Branch>(`/admin/branches/${id}/pricing-plan`, { method: "PATCH", body: { pricing_plan } }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin"] }),
+    onSuccess: useBusinessChanged(),
   });
 }
 
@@ -109,7 +114,7 @@ export function useAdminCreateBusiness() {
         method: "POST",
         body,
       }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin", "businesses"] }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin"] }),
   });
 }
 
@@ -143,26 +148,10 @@ export function useUpdateSettings() {
   });
 }
 
-export function useAuditLog(params: { page: number; action?: string; entityType?: string; entityId?: string }) {
-  return useQuery({
-    queryKey: ["admin", "audit", params],
-    queryFn: () =>
-      api<Page<AuditEntry>>("/admin/audit", {
-        query: {
-          page: params.page,
-          action: params.action || undefined,
-          entity_type: params.entityType || undefined,
-          entity_id: params.entityId || undefined,
-        },
-      }),
-    placeholderData: keepPreviousData,
-  });
-}
-
-export function useLeads(params: { page: number; status?: LeadStatus | "" }) {
+export function useLeads(params: { page: number; q?: string; status?: LeadStatus | "" }) {
   return useQuery({
     queryKey: ["admin", "leads", params],
-    queryFn: () => api<Page<Lead>>("/admin/leads", { query: { page: params.page, status: params.status || undefined } }),
+    queryFn: () => api<Page<Lead>>("/admin/leads", { query: params }),
     placeholderData: keepPreviousData,
   });
 }

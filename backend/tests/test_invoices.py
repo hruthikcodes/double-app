@@ -64,6 +64,9 @@ def test_invoice_lifecycle(db: Session, make_user: MakeUser, client_for: ClientF
 
     listing = admin.get("/api/v1/admin/invoices", params={"business_id": str(w.business.id)})
     assert listing.json()["total"] == 2
+    for words, found in {"-0002": 1, w.business.name.upper(): 2, "nobody": 0}.items():
+        search = admin.get("/api/v1/admin/invoices", params={"q": words}).json()
+        assert (words, search["total"]) == (words, found)
     assert owner.get("/api/v1/invoices").json()["total"] == 2
     assert client_for(w.owner).post("/api/v1/admin/invoices", json=body).status_code == 403
 

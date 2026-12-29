@@ -194,7 +194,8 @@ def test_undoing_a_payment_to_a_page(
     assert ops.post(url, json=right).status_code == 201
     assert _told(db, s["users"][0]) == ["₹350 paid to you for Movie night was recorded by mistake"]
     said = [e["text"] for e in ops.get("/api/v1/admin/activity").json()["items"]]
-    assert "removed the payment of ₹350 to @page0 for Movie night: a mistake" in said
+    why = OOPS["reason"]
+    assert f"undid the payment of ₹350 to @page0 for Movie night: {why}" in said
 
 
 def test_undoing_a_payment_to_a_creator(
@@ -227,11 +228,10 @@ def test_undoing_a_payment_to_a_creator(
     for about in ({"business_id": w.business.id}, {"creator_id": w.influencer.id}):
         rows = ops.get("/api/v1/admin/activity", params={"area": "money", **about}).json()["items"]
         assert [r["text"] for r in rows] == [
-            "removed the payment of ₹720 from Café Mocha to @foodieraj: a mistake",
+            f"undid the payment of ₹720 from Café Mocha to @foodieraj: {OOPS['reason']}",
             "confirmed that @foodieraj got the money from Café Mocha: ₹720",
             "recorded what Café Mocha paid @foodieraj: ₹720",
         ]
-    assert {"label": "Reason", "value": OOPS["reason"], "old": None} in rows[0]["details"]
 
 
 def test_undoing_money_for_a_campaign_reopens_its_invoice(

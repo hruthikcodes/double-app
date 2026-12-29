@@ -1,7 +1,7 @@
 # Connected services
 
 NextBanyan works without any of these. Each one switches on when its settings are filled in on the
-server; until then it's off and people don't see it. **Admin → Settings → Connections** shows which
+server; until then it's off and people don't see it. **Admin → System → Connections** shows which
 ones work.
 
 ## Entering settings
@@ -38,7 +38,7 @@ their address first; every email has an unsubscribe link.
    SMTP_FROM=NextBanyan <updates@nextbanyan.in>
    ```
 
-5. **Test it:** restart, then Admin → Settings → Connections → "Send me a test".
+5. **Test it:** restart, then Admin → System → Connections → "Send me a test".
 
 ## WhatsApp
 
@@ -98,7 +98,7 @@ themselves. Razorpay keeps a fee from each payment and sends the rest to your ba
    RAZORPAY_WEBHOOK_SECRET=…      (the text from step 3)
    ```
 
-5. **Test it:** restart, then Admin → Settings → Connections → "Make a test payment". With test keys
+5. **Test it:** restart, then Admin → System → Connections → "Make a test payment". With test keys
    no real money moves and brands don't see the payment buttons.
 6. **Go live:** once Razorpay approves the account, create a key and the same webhook in Live Mode,
    replace the three settings and restart. Brands now see "Pay online".

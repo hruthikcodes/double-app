@@ -10,7 +10,7 @@ import uuid
 from collections import defaultdict
 from datetime import datetime
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core import clock
@@ -38,7 +38,7 @@ from app.models.enums import (
     LedgerKind,
     Role,
 )
-from app.schemas.common import PageParams
+from app.schemas.common import PageParams, mentions
 from app.schemas.geo import CityOut
 from app.schemas.launch import (
     BookingCounts,
@@ -759,16 +759,17 @@ def list_campaigns(
     business_id: uuid.UUID | None,
     q: str | None,
 ) -> tuple[list[LaunchCampaignListItem], int]:
-    stmt = select(LaunchCampaign).join(Business, Business.id == LaunchCampaign.business_id)
+    stmt = (
+        select(LaunchCampaign)
+        .join(Business, Business.id == LaunchCampaign.business_id)
+        .where(mentions(q, LaunchCampaign.title, Business.name))
+    )
     if user.role != Role.admin:
         stmt = stmt.where(Business.owner_user_id == user.id)
     if business_id is not None:
         stmt = stmt.where(LaunchCampaign.business_id == business_id)
     if status is not None:
         stmt = stmt.where(LaunchCampaign.status == status)
-    if q:
-        like = f"%{q.strip()}%"
-        stmt = stmt.where(or_(LaunchCampaign.title.ilike(like), Business.name.ilike(like)))
     total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
     campaigns = list(
         db.scalars(

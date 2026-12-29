@@ -15,6 +15,7 @@ import {
   StatusBadge,
   useToast,
 } from "@/components/ui";
+import { TeamLink } from "@/features/admin/TeamLink";
 import {
   BLOCK_REASONS,
   type CampaignAction,
@@ -87,7 +88,8 @@ export default function CampaignDetailPage() {
             <PageHeader
               eyebrow={
                 <span className="flex items-center gap-2">
-                  {c.business_name} {c.is_managed && <Badge tone="dark">Managed by NextBanyan</Badge>}
+                  <TeamLink to={`/admin/businesses/${c.business_id}`}>{c.business_name}</TeamLink>{" "}
+                  {c.is_managed && <Badge tone="dark">Managed by NextBanyan</Badge>}
                 </span>
               }
               title={c.title}
@@ -148,7 +150,7 @@ export default function CampaignDetailPage() {
                         }
                       />
                     ) : (
-                      <ul className="-mx-5 divide-y divide-line sm:-mx-6">
+                      <ul className="-mx-5 divide-y divide-line">
                         {list.map((d) => (
                           <DealRow key={d.id} deal={d} perspective="business" />
                         ))}

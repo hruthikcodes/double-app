@@ -50,7 +50,7 @@ from app.models.enums import (
     PayoutKind,
     RedemptionStatus,
 )
-from app.schemas.common import PageParams
+from app.schemas.common import PageParams, mentions
 from app.schemas.money import MoneyKind, MoneyMovement, MoneyPage, OnlinePaymentRow, OwedRow
 from app.services import (
     access,
@@ -151,10 +151,8 @@ def movements(
         select(m, Business.name.label("business_name"), InfluencerProfile.handle)
         .join(Business, Business.id == m.c.business_id)
         .outerjoin(InfluencerProfile, InfluencerProfile.id == m.c.influencer_id)
+        .where(mentions(q, Business.name, InfluencerProfile.handle, m.c.about, m.c.reference))
     )
-    if q and (words := q.strip().lstrip("@")):
-        columns = (Business.name, InfluencerProfile.handle, m.c.about, m.c.reference)
-        stmt = stmt.where(or_(*(c.icontains(words, autoescape=True) for c in columns)))
     if start is not None:
         stmt = stmt.where(m.c.at >= clock.ist_midnight(start))
     if end is not None:

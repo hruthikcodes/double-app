@@ -5,6 +5,7 @@ import { Alert, Button, ConfirmDialog, QueryState, buttonClasses, useToast } fro
 import { useMe } from "@/features/auth/api";
 import { type InvoiceAction, useInvoice, useInvoiceAction } from "@/features/invoices/api";
 import { InvoiceDocument } from "@/features/invoices/InvoiceDocument";
+import { UndoPaymentDialog } from "@/features/money/UndoPaymentDialog";
 import { usePayInvoice } from "@/features/payments/api";
 import { errorMessage } from "@/lib/api";
 import { formatINR } from "@/lib/format";
@@ -62,6 +63,7 @@ export default function InvoiceDetailPage() {
   const act = useInvoiceAction();
   const toast = useToast();
   const [pending, setPending] = useState<InvoiceAction | null>(null);
+  const [undoing, setUndoing] = useState(false);
   const back = isAdmin ? "/admin/invoices" : "/app/invoices";
 
   return (
@@ -69,9 +71,16 @@ export default function InvoiceDetailPage() {
       {(inv) => (
         <>
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <Link to={back} className="text-sm font-semibold text-forest hover:underline">
-              ← Invoices
-            </Link>
+            <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm font-semibold text-forest">
+              <Link to={back} className="hover:underline">
+                ← Invoices
+              </Link>
+              {isAdmin && (
+                <Link to={`/admin/businesses/${inv.business_id}?tab=money`} className="hover:underline">
+                  Open {inv.business_name}
+                </Link>
+              )}
+            </div>
             <div className="flex flex-wrap gap-2">
               {isAdmin &&
                 actionsFor(inv).map((a) => (
@@ -84,6 +93,12 @@ export default function InvoiceDetailPage() {
                     {ACTIONS[a].label}
                   </Button>
                 ))}
+              {/* A launch campaign's payments are undone on the campaign. */}
+              {isAdmin && inv.status === "paid" && inv.kind !== "launch" && (
+                <Button size="sm" variant="ghost" onClick={() => setUndoing(true)}>
+                  Undo payment
+                </Button>
+              )}
               <a href={`/invoices/${inv.id}/print`} target="_blank" rel="noreferrer" className={buttonClasses("secondary", "sm")}>
                 Print or save as PDF
               </a>
@@ -103,6 +118,12 @@ export default function InvoiceDetailPage() {
             </div>
           )}
           <InvoiceDocument invoice={inv} />
+          {undoing && (
+            <UndoPaymentDialog
+              payment={{ kind: "invoice", id: inv.id, what: `${formatINR(inv.total_paise)} from ${inv.business_name} for invoice ${inv.number}` }}
+              onClose={() => setUndoing(false)}
+            />
+          )}
           <ConfirmDialog
             open={pending != null}
             title={pending ? `${ACTIONS[pending].label}?` : ""}

@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { Route, Routes } from "react-router";
+import { Navigate, Route, Routes } from "react-router";
 
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { AppShell } from "@/components/layout/AppShell";
@@ -31,6 +31,17 @@ const AdminOverviewPage = lazy(() => import("@/pages/admin/AdminOverviewPage"));
 const AdminVerificationPage = lazy(() => import("@/pages/admin/AdminVerificationPage"));
 const AdminInfluencerPage = lazy(() => import("@/pages/admin/AdminInfluencerPage"));
 const AdminBusinessesPage = lazy(() => import("@/pages/admin/AdminBusinessesPage"));
+const AdminBusinessPage = lazy(() => import("@/pages/admin/AdminBusinessPage"));
+const AdminAccountsPage = lazy(() => import("@/pages/admin/AdminAccountsPage"));
+const AdminAccountPage = lazy(() => import("@/pages/admin/AdminAccountPage"));
+const AdminActivityPage = lazy(() => import("@/pages/admin/AdminActivityPage"));
+const AdminInsightsPage = lazy(() => import("@/pages/admin/AdminInsightsPage"));
+const AdminCodesPage = lazy(() => import("@/pages/admin/AdminCodesPage"));
+const AdminBillsPage = lazy(() => import("@/pages/admin/AdminBillsPage"));
+const AdminBookingsPage = lazy(() => import("@/pages/admin/AdminBookingsPage"));
+const AdminMoneyPage = lazy(() => import("@/pages/admin/AdminMoneyPage"));
+const AdminPlacesPage = lazy(() => import("@/pages/admin/AdminPlacesPage"));
+const AdminSystemPage = lazy(() => import("@/pages/admin/AdminSystemPage"));
 const CampaignsPage = lazy(() => import("@/pages/campaigns/CampaignsPage"));
 const CampaignNewPage = lazy(() => import("@/pages/campaigns/CampaignNewPage"));
 const CampaignEditPage = lazy(() => import("@/pages/campaigns/CampaignEditPage"));
@@ -40,11 +51,9 @@ const DealsPage = lazy(() => import("@/pages/deals/DealsPage"));
 const DealDetailPage = lazy(() => import("@/pages/deals/DealDetailPage"));
 const OfferPage = lazy(() => import("@/pages/offer/OfferPage"));
 const RedeemPage = lazy(() => import("@/pages/redeem/RedeemPage"));
-const AdminFlagsPage = lazy(() => import("@/pages/admin/AdminFlagsPage"));
 const AdminInvoicesPage = lazy(() => import("@/pages/admin/AdminInvoicesPage"));
 const AdminLeadsPage = lazy(() => import("@/pages/admin/AdminLeadsPage"));
 const AdminSettingsPage = lazy(() => import("@/pages/admin/AdminSettingsPage"));
-const AdminAuditPage = lazy(() => import("@/pages/admin/AdminAuditPage"));
 const PaymentsPage = lazy(() => import("@/pages/settlements/PaymentsPage"));
 const InvoicesPage = lazy(() => import("@/pages/invoices/InvoicesPage"));
 const InvoiceDetailPage = lazy(() => import("@/pages/invoices/InvoiceDetailPage"));
@@ -147,15 +156,27 @@ export default function App() {
               <Route path="/admin" element={<AdminOverviewPage />} />
               <Route path="/admin/verification" element={<AdminVerificationPage />} />
               <Route path="/admin/verification/:id" element={<AdminInfluencerPage />} />
+              <Route path="/admin/users" element={<AdminAccountsPage />} />
+              <Route path="/admin/users/:id" element={<AdminAccountPage />} />
+              <Route path="/admin/activity" element={<AdminActivityPage />} />
+              <Route path="/admin/insights" element={<AdminInsightsPage />} />
               <Route path="/admin/businesses" element={<AdminBusinessesPage />} />
-              <Route path="/admin/flags" element={<AdminFlagsPage />} />
+              <Route path="/admin/businesses/:id" element={<AdminBusinessPage />} />
+              <Route path="/admin/codes" element={<AdminCodesPage />} />
+              <Route path="/admin/bills" element={<AdminBillsPage />} />
+              <Route path="/admin/money" element={<AdminMoneyPage />} />
               <Route path="/admin/invoices" element={<AdminInvoicesPage />} />
               <Route path="/admin/invoices/:id" element={<InvoiceDetailPage />} />
               <Route path="/admin/leads" element={<AdminLeadsPage />} />
+              <Route path="/admin/places" element={<AdminPlacesPage />} />
+              <Route path="/admin/system" element={<AdminSystemPage />} />
               <Route path="/admin/settings" element={<AdminSettingsPage />} />
-              <Route path="/admin/audit" element={<AdminAuditPage />} />
               {campaignRoutes("/admin/campaigns")}
+              <Route path="/admin/launch/bookings" element={<AdminBookingsPage />} />
               {launchRoutes("/admin/launch")}
+              {/* Where these pages used to be: older notifications still link there. */}
+              <Route path="/admin/flags" element={<Navigate to="/admin/bills?status=flagged" replace />} />
+              <Route path="/admin/audit" element={<Navigate to="/admin/activity" replace />} />
               <Route path="/admin/launch-queue" element={<AdminLaunchQueuePage />} />
             </Route>
           </Route>

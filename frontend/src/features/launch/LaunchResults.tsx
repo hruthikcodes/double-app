@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Link } from "react-router";
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis, type TooltipProps } from "recharts";
+import { Bar, BarChart, CartesianGrid, Tooltip, XAxis, YAxis, type TooltipProps } from "recharts";
 
+import { ChartFrame } from "@/components/ChartFrame";
 import { Alert, Button, Card, CardHeader, Stat, StatusBadge, TextField, useToast } from "@/components/ui";
 import { errorMessage } from "@/lib/api";
 import { formatINR, formatNumber } from "@/lib/format";
@@ -22,7 +23,9 @@ function ClicksTooltip({ active, payload }: TooltipProps<number, string>) {
   const p = payload[0].payload as { date: string; valid_clicks: number };
   return (
     <div className="rounded-xl border border-line bg-paper px-3 py-2 text-sm shadow-lg">
-      <p className="font-bold text-ink">{formatNumber(p.valid_clicks)} valid clicks</p>
+      <p className="font-bold text-ink">
+        {formatNumber(p.valid_clicks)} valid {p.valid_clicks === 1 ? "click" : "clicks"}
+      </p>
       <p className="text-muted">{DAY.format(asDay(p.date))}</p>
     </div>
   );
@@ -33,7 +36,7 @@ function ClicksChart({ daily }: { daily: LaunchReport["daily"] }) {
   if (total === 0) return <p className="rounded-2xl bg-cream px-4 py-6 text-center text-sm text-muted">No valid clicks yet. They show up as soon as posts go live.</p>;
   return (
     <figure>
-      <ResponsiveContainer width="100%" height={200}>
+      <ChartFrame height={200}>
         <BarChart data={daily} margin={{ top: 8, right: 4, bottom: 0, left: -12 }} barCategoryGap="20%" accessibilityLayer title="Valid clicks per day">
           <CartesianGrid vertical={false} stroke={GRID} strokeWidth={1} />
           <XAxis dataKey="date" tickFormatter={(v: string) => DAY.format(asDay(v))} tick={{ fill: AXIS_TEXT, fontSize: 12 }} tickLine={false} axisLine={{ stroke: GRID }} minTickGap={16} />
@@ -41,7 +44,7 @@ function ClicksChart({ daily }: { daily: LaunchReport["daily"] }) {
           <Tooltip content={<ClicksTooltip />} cursor={{ fill: HOVER_WASH }} />
           <Bar dataKey="valid_clicks" fill={SERIES} radius={[4, 4, 0, 0]} maxBarSize={24} />
         </BarChart>
-      </ResponsiveContainer>
+      </ChartFrame>
       <figcaption className="sr-only">Valid tracking-link clicks per day, {formatNumber(total)} in total.</figcaption>
     </figure>
   );
@@ -115,7 +118,7 @@ export function LaunchResults({ report, canSaveGroup }: { report: LaunchReport; 
           />
           <Stat label="Cost per result" value={report.cost_per_result_paise != null ? formatINR(report.cost_per_result_paise) : "—"} hint={report.cost_per_thousand_views_paise != null ? `${formatINR(report.cost_per_thousand_views_paise)} per 1,000 views` : undefined} />
           <Stat label="Spent so far" value={formatINR(spent)} hint={`incl. ${formatINR(report.spend.earned_fee_paise)} NextBanyan fee`} />
-          <Stat label="Left of your budget" value={formatINR(report.remaining_budget_paise)} hint="After pages already booked" />
+          <Stat label="Left of the budget" value={formatINR(report.remaining_budget_paise)} hint="After pages already booked" />
           <Stat label={report.plan.designs ? "Paid to pages and designers" : "Paid to pages"} value={formatINR(report.spend.paid_out_paise)} />
           <Stat label="Cap" value={formatINR(report.plan.total_paise)} hint={`${planSize(report.plan)} planned`} />
         </dl>

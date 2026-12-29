@@ -1,23 +1,23 @@
 import clsx from "clsx";
-import { useState } from "react";
 import { Link } from "react-router";
 
-import { ButtonLink, Card, EmptyState, PageHeader, Pager, QueryState, StatusBadge } from "@/components/ui";
+import { ButtonLink, Card, EmptyState, PageHeader, Pager, QueryState, StatusBadge, Tabs } from "@/components/ui";
 import { useMe } from "@/features/auth/api";
-import { BOOKING_TONE, bookingStatus, useMyBookings } from "@/features/launch/api";
+import { BOOKING_TONE, bookingStatus, type BookingView, useBookings } from "@/features/launch/api";
 import { formatDate, formatDateTime, formatINR } from "@/lib/format";
+import { useListParams } from "@/lib/useListParams";
 
-const TABS = [
+const TABS: { value: BookingView; label: string }[] = [
   { value: "offers", label: "New offers" },
   { value: "active", label: "In progress" },
   { value: "done", label: "Done" },
-] as const;
+];
 
 export default function OffersPage() {
   const isDesigner = useMe().data?.influencer?.account_type === "designer";
-  const [view, setView] = useState<(typeof TABS)[number]["value"]>("offers");
-  const [page, setPage] = useState(1);
-  const query = useMyBookings({ view, page });
+  const { get, set, page, setPage } = useListParams();
+  const view = (get("view") || "offers") as BookingView;
+  const query = useBookings({ view, page });
 
   return (
     <>
@@ -30,21 +30,8 @@ export default function OffersPage() {
             : "Fixed offers from brands, studios and agencies: a guaranteed fee for each verified post, plus a bonus when you hit the target."
         }
       />
-      <div role="tablist" aria-label="Offers" className="mb-4 flex w-fit flex-wrap gap-1 rounded-full bg-paper p-1 ring-1 ring-line">
-        {TABS.map((t) => (
-          <button
-            key={t.value}
-            role="tab"
-            aria-selected={view === t.value}
-            className={clsx("rounded-full px-3.5 py-1.5 text-sm font-semibold", view === t.value ? "bg-ink text-cream" : "text-ink hover:bg-mint/60")}
-            onClick={() => {
-              setView(t.value);
-              setPage(1);
-            }}
-          >
-            {t.label}
-          </button>
-        ))}
+      <div className="mb-4">
+        <Tabs label="Offers" tabs={TABS} value={view} onChange={(value) => set({ view: value })} />
       </div>
       <QueryState query={query}>
         {(data) =>

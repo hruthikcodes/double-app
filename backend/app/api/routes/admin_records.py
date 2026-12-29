@@ -1,15 +1,15 @@
 """Admin only: every code and every bill, with the power to correct them."""
 
 import uuid
-from typing import Annotated, Any
+from typing import Any
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Request
 from sqlalchemy import ColumnElement, or_, select
 
 from app.api.deps import AdminUser, DbSession, client_ip
 from app.models import Business, Campaign, Deal, InfluencerProfile, OfferCode, Redemption
 from app.models.enums import CodeStatus, RedemptionStatus
-from app.schemas.common import Page, PageParams, page_params, paginate
+from app.schemas.common import Page, PageParams, Search, mentions, page_params, paginate
 from app.schemas.records import BillCorrection, CodeOut, ReasonIn
 from app.schemas.redemption import RedemptionOut, ReviewIn
 from app.services import codes as code_svc
@@ -17,16 +17,12 @@ from app.services import redemptions as bill_svc
 
 router = APIRouter(prefix="/admin", tags=["admin: codes and bills"])
 
-Search = Annotated[str | None, Query(max_length=100)]
-
 
 def _mentions(q: str, *also: Any) -> ColumnElement[bool]:
     """Matches the code, the creator, the campaign, the business or one of the columns in `also`.
     Needs OfferCode, Campaign, Business and InfluencerProfile in the query."""
-    q = q.strip().lstrip("@")
     columns = (OfferCode.code, InfluencerProfile.handle, Campaign.title, Business.name, *also)
-    found = [c.icontains(q, autoescape=True) for c in columns]
-    return or_(*found, OfferCode.code == code_svc.normalize_code(q))
+    return or_(mentions(q, *columns), OfferCode.code == code_svc.normalize_code(q))
 
 
 @router.get("/codes", response_model=Page[CodeOut])

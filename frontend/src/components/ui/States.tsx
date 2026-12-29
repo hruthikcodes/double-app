@@ -42,7 +42,8 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
   );
 }
 
-/** Renders loading / error / data states for a TanStack query. */
+/** Renders loading / error / data states for a TanStack query. While a list loads another search,
+ * filter or page, what's still there is dimmed (styles/index.css): it isn't the answer yet. */
 export function QueryState<T>({
   query,
   children,
@@ -54,7 +55,16 @@ export function QueryState<T>({
 }) {
   if (query.isPending) return <>{loading ?? <PageSpinner />}</>;
   if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
-  return <>{children(query.data)}</>;
+  return (
+    <>
+      {query.isPlaceholderData && (
+        <span data-outdated role="status" className="sr-only">
+          Loading…
+        </span>
+      )}
+      {children(query.data)}
+    </>
+  );
 }
 
 export function Alert({ tone = "info", title, children }: { tone?: "info" | "warn" | "error" | "success"; title?: ReactNode; children?: ReactNode }) {

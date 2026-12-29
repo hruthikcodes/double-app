@@ -2,7 +2,7 @@
 
 import uuid
 
-from sqlalchemy import case, func, or_, select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from app.core import clock
@@ -17,7 +17,7 @@ from app.schemas.campaign import (
     CampaignUpdate,
     LocalityBrief,
 )
-from app.schemas.common import PageParams
+from app.schemas.common import PageParams, mentions
 from app.schemas.geo import CityOut
 from app.services import access, audit, platform_settings
 from app.services.deals import close_open_deals
@@ -279,6 +279,7 @@ def list_campaigns(
         select(Campaign, Business.name, accepted, open_)
         .join(Business, Business.id == Campaign.business_id)
         .outerjoin(Deal, Deal.campaign_id == Campaign.id)
+        .where(mentions(q, Campaign.title, Business.name))
         .group_by(Campaign.id, Business.name)
     )
     if actor.role != Role.admin:
@@ -289,9 +290,6 @@ def list_campaigns(
         stmt = stmt.where(Campaign.status == status)
     if managed is not None:
         stmt = stmt.where(Campaign.is_managed.is_(managed))
-    if q:
-        like = f"%{q.strip()}%"
-        stmt = stmt.where(or_(Campaign.title.ilike(like), Business.name.ilike(like)))
     total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
     rows = db.execute(
         stmt.order_by(Campaign.created_at.desc()).limit(params.page_size).offset(params.offset)

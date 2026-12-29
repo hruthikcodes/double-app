@@ -221,9 +221,9 @@ function TodayList({ branchId }: { branchId: string }) {
               {list.length === 0 ? (
                 <EmptyState title="No codes redeemed yet today" />
               ) : (
-                <ul className="-mx-5 divide-y divide-line sm:-mx-6">
+                <ul className="-mx-5 divide-y divide-line">
                   {list.map((r) => (
-                    <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-3 sm:px-6">
+                    <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-3">
                       {/* basis-56: on a phone the button wraps below instead of squeezing the text */}
                       <div className="min-w-0 flex-1 basis-56">
                         <p className="flex flex-wrap items-center gap-x-2 gap-y-1">

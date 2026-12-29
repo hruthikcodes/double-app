@@ -45,6 +45,9 @@ def test_leads(db: Session, make_user: MakeUser, client_for: ClientFor) -> None:
     admin = client_for(admin_user)
     leads = admin.get("/api/v1/admin/leads", params={"status": "new"}).json()
     assert leads["total"] == 1
+    for words, found in {"priya's bak": 1, "@bakery.in": 1, "PRIYA": 1, "%": 0, "_": 0}.items():
+        search = admin.get("/api/v1/admin/leads", params={"q": words}).json()
+        assert (words, search["total"]) == (words, found)
     lead_id = leads["items"][0]["id"]
     r = admin.patch(
         f"/api/v1/admin/leads/{lead_id}", json={"status": "contacted", "notes": "Called"}

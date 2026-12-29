@@ -230,6 +230,7 @@ def test_launch_sends_offers_to_the_best_eligible_pages(
         ).status_code
         == 422
     )
+    before = clock.now()
     res = c.post(f"/api/v1/launch/campaigns/{cid}/launch", json={"accept_declarations": True})
     assert res.status_code == 200, res.text
     body = res.json()
@@ -244,8 +245,7 @@ def test_launch_sends_offers_to_the_best_eligible_pages(
     assert local.id in offered and national.id in offered
     booking = offered[local.id]
     assert (booking.base_paise, booking.bonus_paise, booking.source) == (350_000, 50_000, "match")
-    expected = clock.now() + timedelta(hours=24)
-    assert abs((booking.offer_expires_at - expected).total_seconds()) < 60
+    assert before <= booking.offer_expires_at - timedelta(hours=24) <= clock.now()
     note = db.scalar(select(Notification).where(Notification.user_id == local.user_id))
     assert note is not None and note.type == "launch_offer"
     assert "₹3,500 + ₹500 bonus" in note.title

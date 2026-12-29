@@ -3,8 +3,9 @@
  * what is plotted. Bars: ≤24px, 4px rounded data-end, hairline solid grid, per-bar tooltip
  * (value first), keyboard-accessible, with a table view underneath.
  */
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis, type TooltipProps } from "recharts";
+import { Bar, BarChart, CartesianGrid, Tooltip, XAxis, YAxis, type TooltipProps } from "recharts";
 
+import { ChartFrame } from "@/components/ChartFrame";
 import { formatINR, formatNumber } from "@/lib/format";
 import type { DailyPoint } from "@/lib/types";
 
@@ -49,7 +50,7 @@ export default function DailyChart({ data }: { data: DailyPoint[] }) {
       <figcaption className="mb-3 text-sm text-muted">
         {bills(total)} in the last 30 days · busiest day {DAY.format(asDay(best.date))} ({formatNumber(best.verified_bills)})
       </figcaption>
-      <ResponsiveContainer width="100%" height={232}>
+      <ChartFrame height={232}>
         <BarChart
           data={data}
           margin={{ top: 8, right: 4, bottom: 0, left: -12 }}
@@ -85,7 +86,7 @@ export default function DailyChart({ data }: { data: DailyPoint[] }) {
             isAnimationActive={false}
           />
         </BarChart>
-      </ResponsiveContainer>
+      </ChartFrame>
       <details className="mt-3 text-sm">
         <summary className="cursor-pointer font-semibold text-forest">Show as a table</summary>
         <div className="mt-2 max-h-64 overflow-y-auto rounded-xl border border-line" tabIndex={0} role="region" aria-label="Verified bills per day, as a table">

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, ApiError } from "@/lib/api";
+import { rememberedPage, rememberPage, showing, switchedTo } from "@/lib/session";
 import type { Me, Role } from "@/lib/types";
 
 export const meKey = ["me"] as const;
@@ -11,10 +12,13 @@ export function useMe() {
     queryKey: meKey,
     queryFn: async () => {
       try {
-        return await api<Me>("/auth/me");
+        const me = await api<Me>("/auth/me");
+        showing(me.user.id);
+        return me;
       } catch (err) {
-        if (err instanceof ApiError && err.status === 401) return null;
-        throw err;
+        if (!(err instanceof ApiError && err.status === 401)) throw err;
+        showing(null);
+        return null;
       }
     },
     staleTime: 60_000,
@@ -26,6 +30,7 @@ function useSessionMutation<TBody>(path: string) {
   return useMutation({
     mutationFn: (body: TBody) => api<Me>(path, { method: "POST", body }),
     onSuccess: (me) => {
+      switchedTo(me.user.id);
       qc.clear();
       qc.setQueryData(meKey, me);
     },
@@ -43,8 +48,42 @@ export function useLogout() {
   return useMutation({
     mutationFn: () => api<void>("/auth/logout", { method: "POST" }),
     onSettled: () => {
+      switchedTo(null);
       qc.clear();
       qc.setQueryData(meKey, null);
+    },
+  });
+}
+
+/** For admins: this browser uses someone's account for a while. Starts at `then`, or their home. */
+export function useOpenAccount() {
+  return useMutation({
+    mutationFn: ({ id }: { id: string; then?: string }) => api<Me>(`/admin/users/${id}/open`, { method: "POST" }),
+    onSuccess: (me, { then }) => {
+      rememberPage();
+      switchedTo(me.user.id);
+      window.location.assign(then ?? homePath(me)); // a fresh page, so nothing of ours is left on it
+    },
+  });
+}
+
+/** Back to the admin's own account and the page they came from, or to the login page if they've been
+ * logged out meanwhile. */
+export function useCloseAccount() {
+  const opened = useMe().data?.user.id;
+  return useMutation({
+    mutationFn: async () => {
+      try {
+        return await api<Me>("/auth/refresh", { method: "POST" });
+      } catch (err) {
+        if (!(err instanceof ApiError && err.status === 401)) throw err;
+        await api<void>("/auth/logout", { method: "POST" });
+        return null;
+      }
+    },
+    onSuccess: (me) => {
+      switchedTo(me?.user.id ?? null);
+      window.location.assign(!me ? "/login" : (rememberedPage() ?? (opened ? `/admin/users/${opened}` : "/admin")));
     },
   });
 }

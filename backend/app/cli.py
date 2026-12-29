@@ -1,6 +1,6 @@
 """Command-line tools.
 
-uv run python -m app.cli seed                       # cities, localities, settings
+uv run python -m app.cli seed                       # the first cities and areas, settings
 uv run python -m app.cli create-admin --email a@b.c --name "Asha"
 uv run python -m app.cli reset-link --email a@b.c   # one-time link to choose a new password
 uv run python -m app.cli verify                     # run the verification job once
@@ -152,7 +152,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli", description="NextBanyan admin tools")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    sub.add_parser("seed", help="Seed cities, localities and platform settings (idempotent)")
+    sub.add_parser("seed", help="Add the first cities and areas, and missing settings")
 
     admin = sub.add_parser("create-admin", help="Create a NextBanyan admin user")
     admin.add_argument("--email", required=True)

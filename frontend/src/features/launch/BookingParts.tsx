@@ -72,11 +72,14 @@ export function PaymentsList({
   isDesign,
   onConfirm,
   confirmingId,
+  onUndo,
 }: {
   payouts: LaunchPayout[];
   isDesign?: boolean;
   onConfirm?: (p: LaunchPayout) => void;
   confirmingId?: string | null;
+  /** Only for the NextBanyan team. */
+  onUndo?: (p: LaunchPayout) => void;
 }) {
   if (payouts.length === 0) return <p className="text-sm text-muted">No payments yet.</p>;
   return (
@@ -91,15 +94,22 @@ export function PaymentsList({
               Ref {p.reference} · {formatDateTime(p.paid_at)}
             </p>
           </div>
-          {p.confirmed_at ? (
-            <Badge tone="green">Received</Badge>
-          ) : onConfirm ? (
-            <Button size="sm" variant="secondary" loading={confirmingId === p.id} onClick={() => onConfirm(p)}>
-              I received it
-            </Button>
-          ) : (
-            <Badge tone="warn">Not confirmed yet</Badge>
-          )}
+          <div className="flex items-center gap-2">
+            {p.confirmed_at ? (
+              <Badge tone="green">Received</Badge>
+            ) : onConfirm ? (
+              <Button size="sm" variant="secondary" loading={confirmingId === p.id} onClick={() => onConfirm(p)}>
+                I received it
+              </Button>
+            ) : (
+              <Badge tone="warn">Not confirmed yet</Badge>
+            )}
+            {onUndo && (
+              <Button size="sm" variant="ghost" onClick={() => onUndo(p)}>
+                Undo
+              </Button>
+            )}
+          </div>
         </li>
       ))}
     </ul>

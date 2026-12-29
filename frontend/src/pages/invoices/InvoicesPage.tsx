@@ -23,12 +23,12 @@ export default function InvoicesPage() {
               <EmptyState title="No invoices yet" description="NextBanyan invoices you for verified bills each month, and for finished work in launch campaigns." />
             ) : (
               <>
-                <ul className="-mx-5 divide-y divide-line sm:-mx-6">
+                <ul className="-mx-5 divide-y divide-line">
                   {data.items.map((inv) => (
                     <li key={inv.id}>
                       <Link
                         to={`/app/invoices/${inv.id}`}
-                        className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 hover:bg-cream sm:px-6"
+                        className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 hover:bg-cream"
                       >
                         <div>
                           <p className="font-bold">{inv.number}</p>

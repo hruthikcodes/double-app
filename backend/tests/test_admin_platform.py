@@ -3,7 +3,7 @@
 import os
 import time
 from collections.abc import Iterator
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -144,11 +144,12 @@ def backups(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     yield tmp_path
 
 
-def _backup(folder: Path, hours_ago: float) -> None:
+def _backup(folder: Path, hours_ago: float) -> datetime:
     file = folder / f"double-{hours_ago}.dump"
     file.write_bytes(b"x" * 1000)
     at = time.time() - hours_ago * 3600
     os.utime(file, (at, at))
+    return clock.to_ist(datetime.fromtimestamp(at, UTC))
 
 
 def test_a_healthy_server(db: Session, ops: TestClient, backups: Path) -> None:
@@ -167,25 +168,32 @@ def test_a_healthy_server(db: Session, ops: TestClient, backups: Path) -> None:
     assert data["database_bytes"] > 0
 
 
+def test_without_a_backup_folder(ops: TestClient, backups: Path) -> None:
+    assert ops.get(f"{ADMIN}/system").json()["problems"] == ["There's no backup yet."]
+    backups.rmdir()
+    data = ops.get(f"{ADMIN}/system").json()
+    assert (data["backup"], data["problems"]) == (None, [])  # we can't tell
+
+
 def test_problems_are_told_once_a_day(
     db: Session, make_user: MakeUser, client_for: ClientFor, backups: Path
 ) -> None:
     asha = make_user(Role.admin)
     make_user(Role.influencer)  # isn't told
-    _backup(backups, 72)
-    verify.main([])
-    verify.main([])
+    day = _backup(backups, 30)
+    problem = f"The last backup is from {day.day} {day:%B %Y}."
+    for _ in range(3):  # it gets older every hour, but it's still the same problem
+        verify.main([])
+        clock.advance(timedelta(hours=1))
     [note] = db.scalars(select(Notification)).all()
-    assert (note.type, note.title) == ("system_problem", "The last backup is 3 days old.")
-    clock.advance(timedelta(days=1, hours=1))
+    assert (note.type, note.title) == ("system_problem", problem)
+    clock.advance(timedelta(days=1))
     verify.main([])
-    titles = db.scalars(select(Notification.title).order_by(Notification.created_at)).all()
-    assert titles == ["The last backup is 3 days old.", "The last backup is 4 days old."]
-    overview = client_for(asha).get(f"{ADMIN}/overview").json()
-    assert overview["problems"] == ["The last backup is 4 days old."]
+    assert db.scalars(select(Notification.title)).all() == [problem, problem]
+    assert client_for(asha).get(f"{ADMIN}/overview").json()["problems"] == [problem]
 
 
-def test_a_job_that_stops(db: Session, ops: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_job_that_stops(db: Session, monkeypatch: pytest.MonkeyPatch) -> None:
     assert system.problems(db) == []  # a new server hasn't run it yet
     verify.main([])
     clock.advance(timedelta(hours=5))
@@ -202,7 +210,15 @@ def test_a_job_that_stops(db: Session, ops: TestClient, monkeypatch: pytest.Monk
     db.expire_all()
     run = db.scalars(select(JobRun).order_by(JobRun.created_at.desc())).first()
     assert run is not None and run.error == "RuntimeError: no such thing"
-    assert "stopped with an error" in system.problems(db)[0]
+    failed = ["The last hourly job didn't get done. The next one tries again."]
+    assert system.problems(db) == failed
+
+    clock.advance(timedelta(hours=1))
+    system.job_started(db)  # and this one is killed halfway
+    assert system.problems(db) == []
+    clock.advance(timedelta(hours=1))
+    assert system.problems(db) == failed
+    assert system.health(db).job.error == "It was stopped before it was done."
 
 
 def test_old_runs_are_dropped(db: Session) -> None:

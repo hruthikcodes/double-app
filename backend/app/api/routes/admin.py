@@ -41,7 +41,15 @@ from app.schemas.business import (
     BusinessStatusUpdate,
     PricingPlanUpdate,
 )
-from app.schemas.common import Message, Page, PageParams, page_params, paginate
+from app.schemas.common import (
+    Message,
+    Page,
+    PageParams,
+    Search,
+    mentions,
+    page_params,
+    paginate,
+)
 from app.schemas.finance import InvoiceCreate, InvoiceListItem, InvoiceOut
 from app.schemas.influencer import (
     AdminInfluencerListItem,
@@ -77,7 +85,7 @@ def list_influencers(
     db: DbSession,
     params: PageParams = Depends(page_params),
     status: VerificationStatus | None = None,
-    q: str | None = None,
+    q: Search = None,
     submitted: bool = False,
 ) -> Page[AdminInfluencerListItem]:
     items, total = influencer_svc.admin_list(db, params, status, q, submitted)
@@ -139,7 +147,7 @@ def list_businesses(
     _: AdminUser,
     db: DbSession,
     params: PageParams = Depends(page_params),
-    q: str | None = None,
+    q: Search = None,
     status: BusinessStatus | None = None,
 ) -> Page[AdminBusinessListItem]:
     items, total = business_svc.admin_list(db, params, q, status)
@@ -274,7 +282,7 @@ def send_test_email(request: Request, admin: AdminUser) -> Message:
                 subject="Email from NextBanyan works",
                 heading="Email works",
                 intro="People who confirm their address can now get updates by email.",
-                button=("Open settings", updates.site_url("/admin/settings")),
+                button=("Open System", updates.site_url("/admin/system")),
             )
         )
     except DeliveryError as exc:
@@ -300,9 +308,14 @@ def list_leads(
     _: AdminUser,
     db: DbSession,
     params: PageParams = Depends(page_params),
+    q: Search = None,
     status: LeadStatus | None = None,
 ) -> Page[LeadOut]:
-    stmt = select(Lead).order_by(Lead.created_at.desc())
+    stmt = (
+        select(Lead)
+        .where(mentions(q, Lead.name, Lead.business_name, Lead.email, Lead.phone))
+        .order_by(Lead.created_at.desc())
+    )
     if status is not None:
         stmt = stmt.where(Lead.status == status)
     rows, total = paginate(db, stmt, params)
@@ -351,6 +364,7 @@ def list_invoices(
     _: AdminUser,
     db: DbSession,
     params: PageParams = Depends(page_params),
+    q: Search = None,
     business_id: uuid.UUID | None = None,
     status: InvoiceStatus | None = None,
     launch_campaign_id: uuid.UUID | None = None,
@@ -358,6 +372,7 @@ def list_invoices(
     stmt = (
         select(Invoice, Business.name)
         .join(Business, Business.id == Invoice.business_id)
+        .where(mentions(q, Invoice.number, Business.name))
         .order_by(Invoice.created_at.desc())
     )
     if business_id is not None:

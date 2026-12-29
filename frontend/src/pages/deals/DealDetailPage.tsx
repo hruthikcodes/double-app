@@ -15,6 +15,8 @@ import {
   TextAreaField,
   useToast,
 } from "@/components/ui";
+import { OpenCreatorButton } from "@/features/accounts/OpenAccountButton";
+import { TeamLink } from "@/features/admin/TeamLink";
 import { useMe } from "@/features/auth/api";
 import { DEAL_STATUS_TEXT, type DealActionInput, useDeal, useDealAction } from "@/features/deals/api";
 import { CounterDialog } from "@/features/deals/CounterDialog";
@@ -141,13 +143,23 @@ export default function DealDetailPage() {
             <PageHeader
               eyebrow={
                 <span className="flex flex-wrap items-center gap-2">
-                  {d.campaign.business_name} × @{d.influencer.handle}
+                  <TeamLink to={`/admin/businesses/${d.campaign.business_id}`}>{d.campaign.business_name}</TeamLink> ×{" "}
+                  <TeamLink to={`/admin/verification/${d.influencer.id}`}>@{d.influencer.handle}</TeamLink>
                   {d.campaign.is_managed && <Badge tone="dark">Managed by NextBanyan</Badge>}
                 </span>
               }
               title={d.campaign.title}
               description={d.campaign.offer_text}
-              action={<StatusBadge status={d.status} label={DEAL_STATUS_TEXT[d.status]} />}
+              action={
+                <>
+                  <StatusBadge status={d.status} label={DEAL_STATUS_TEXT[d.status]} />
+                  {role === "admin" && (
+                    <OpenCreatorButton profileId={d.influencer.id} then={`/app/deals/${d.id}`}>
+                      {d.awaiting === "influencer" ? "Answer" : "Open"} as @{d.influencer.handle}
+                    </OpenCreatorButton>
+                  )}
+                </>
+              }
             />
             {myTurn && (
               <div className="mb-5">
@@ -214,7 +226,7 @@ export default function DealDetailPage() {
                   )}
                   {side === "business" && (
                     <p className="mt-4 text-xs text-muted">
-                      You pay the influencer directly. NextBanyan tracks what's owed from verified bills.
+                      {role === "admin" ? "The business pays" : "You pay"} the influencer directly. NextBanyan tracks what's owed from verified bills.
                     </p>
                   )}
                 </Card>

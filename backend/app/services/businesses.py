@@ -4,7 +4,7 @@ import secrets
 import uuid
 from typing import Any
 
-from sqlalchemy import delete, func, or_, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError, conflict, not_found
@@ -21,7 +21,7 @@ from app.schemas.business import (
     StaffOut,
     StaffUpdate,
 )
-from app.schemas.common import PageParams
+from app.schemas.common import PageParams, mentions
 from app.services import audit
 from app.services.auth import create_user, revoke_all_for_user, set_password
 
@@ -316,12 +316,11 @@ def admin_list(
         .where(Campaign.business_id == Business.id)
         .scalar_subquery()
     )
-    stmt = select(Business, User, branch_count, campaign_count).join(
-        User, User.id == Business.owner_user_id
+    stmt = (
+        select(Business, User, branch_count, campaign_count)
+        .join(User, User.id == Business.owner_user_id)
+        .where(mentions(q, Business.name, User.full_name, User.email))
     )
-    if q:
-        like = f"%{q.strip()}%"
-        stmt = stmt.where(or_(Business.name.ilike(like), User.email.ilike(like)))
     if status is not None:
         stmt = stmt.where(Business.status == status)
     total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0

@@ -14,7 +14,7 @@ from app.schemas.campaign import (
     CampaignUpdate,
     MatchResult,
 )
-from app.schemas.common import Page, PageParams, page_params
+from app.schemas.common import Page, PageParams, Search, page_params
 from app.schemas.deal import DealOut, ProposeIn
 from app.services import access, matching
 from app.services import campaigns as svc
@@ -39,7 +39,7 @@ def list_campaigns(
     params: PageParams = Depends(page_params),
     status: CampaignStatus | None = None,
     business_id: uuid.UUID | None = None,
-    q: str | None = Query(None, max_length=100),
+    q: Search = None,
     managed: bool | None = None,
 ) -> Page[CampaignListItem]:
     items, total = svc.list_campaigns(db, user, params, status, business_id, q, managed)

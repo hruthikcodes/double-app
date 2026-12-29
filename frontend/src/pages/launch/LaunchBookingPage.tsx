@@ -16,6 +16,8 @@ import {
   TextField,
   useToast,
 } from "@/components/ui";
+import { OpenCreatorButton } from "@/features/accounts/OpenAccountButton";
+import { TeamLink } from "@/features/admin/TeamLink";
 import { useMe } from "@/features/auth/api";
 import {
   BOOKING_TONE,
@@ -28,6 +30,7 @@ import {
   useRecordLaunchPayout,
 } from "@/features/launch/api";
 import { DraftView, MetricsLine, PaymentsList, Timeline } from "@/features/launch/BookingParts";
+import { type RecordedPayment, UndoPaymentDialog } from "@/features/money/UndoPaymentDialog";
 import { errorMessage } from "@/lib/api";
 import { formatDateTime, formatINR, formatNumber, paiseToRupeesInput, rupeesToPaise } from "@/lib/format";
 import { accountTypeLabel, type BookingDetail, type PayoutKind } from "@/lib/types";
@@ -306,6 +309,7 @@ export default function LaunchBookingPage() {
   const isAdmin = me.data?.user.role === "admin";
   const base = useLaunchBase();
   const booking = useBooking(id);
+  const [undoing, setUndoing] = useState<RecordedPayment | null>(null);
 
   return (
     <QueryState query={booking}>
@@ -319,13 +323,22 @@ export default function LaunchBookingPage() {
             </Link>
             <PageHeader
               eyebrow={`${accountTypeLabel(b.account_type)} · ${b.wave.name}`}
-              title={`@${b.page.handle}`}
+              title={<TeamLink to={`/admin/verification/${b.page.id}`}>@{b.page.handle}</TeamLink>}
               description={
                 b.is_design
                   ? `${b.page.display_name} · ${formatINR(b.base_paise)} for one design`
                   : `${b.page.display_name} · ${formatNumber(b.page.follower_count)} followers · ${formatINR(b.base_paise)} base${b.bonus_paise ? ` + ${formatINR(b.bonus_paise)} bonus` : ""}`
               }
-              action={<StatusBadge status={BOOKING_TONE[b.status] ?? b.status} label={bookingStatus(b, "brand")} />}
+              action={
+                <>
+                  <StatusBadge status={BOOKING_TONE[b.status] ?? b.status} label={bookingStatus(b, "brand")} />
+                  {isAdmin && (
+                    <OpenCreatorButton profileId={b.page.id} then={`/app/offers/${b.id}`}>
+                      {b.awaiting === "page" ? "Answer" : "Open"} as @{b.page.handle}
+                    </OpenCreatorButton>
+                  )}
+                </>
+              }
             />
             {b.next_step && (
               <div className="mb-5">
@@ -404,7 +417,16 @@ export default function LaunchBookingPage() {
               <div className="flex flex-col gap-5">
                 <Card>
                   <CardHeader title={b.is_design ? "Payments to the designer" : "Payments to the page"} />
-                  <PaymentsList payouts={b.payouts} isDesign={b.is_design} />
+                  <PaymentsList
+                    payouts={b.payouts}
+                    isDesign={b.is_design}
+                    onUndo={
+                      isAdmin
+                        ? (p) => setUndoing({ kind: "page", id: p.id, what: `${formatINR(p.amount_paise)} to @${b.page.handle}` })
+                        : undefined
+                    }
+                  />
+                  {undoing && <UndoPaymentDialog payment={undoing} onClose={() => setUndoing(null)} />}
                   {b.payout_due_at && !b.base_paid_paise && <p className="mt-2 text-sm text-muted">{b.is_design ? "Design fee" : "Base fee"} due by {formatDateTime(b.payout_due_at)}.</p>}
                 </Card>
                 <Card>

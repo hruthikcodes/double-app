@@ -1,6 +1,12 @@
 /** API types mirroring backend/app/schemas. Money is integer paise; percentages are basis points. */
 
 export type Role = "admin" | "business_owner" | "business_staff" | "influencer";
+export const ROLE_LABEL: Record<Role, string> = {
+  admin: "NextBanyan admin",
+  business_owner: "Business owner",
+  business_staff: "Counter staff",
+  influencer: "Creator",
+};
 export type BusinessCategory =
   | "cafe"
   | "restaurant"
@@ -171,6 +177,8 @@ export type Me = {
   staff_branches: { id: string; name: string; business_id: string; business_name: string; locality_name: string }[];
   unread_notifications: number;
   updates: Updates;
+  /** Set while an admin has this account open. */
+  opened_by: { name: string; until: string } | null;
 };
 
 export type City = { id: string; name: string; state: string };
@@ -586,6 +594,8 @@ export type AdminOverview = {
   influencers_waiting: number;
   flagged_redemptions: number;
   new_leads: number;
+  refunds_due: number;
+  problems: string[];
   draft_invoices: number;
   active_launch_campaigns: number;
   launch_actions: number;
@@ -748,6 +758,7 @@ export type OnlinePayment = {
   launch_campaign_id: string | null;
   page_url: string | null;
   is_refund_due: boolean;
+  refunded_at: string | null;
 };
 
 export type PlatformSetting = {
@@ -758,18 +769,6 @@ export type PlatformSetting = {
   maximum: number;
   label: string;
   help: string;
-};
-
-export type AuditEntry = {
-  id: string;
-  created_at: string;
-  actor_name: string | null;
-  actor_email: string | null;
-  action: string;
-  entity_type: string;
-  entity_id: string | null;
-  data: Record<string, unknown>;
-  ip: string | null;
 };
 
 export type LeadStatus = "new" | "contacted" | "closed";
@@ -1229,3 +1228,150 @@ export type LaunchEarnings = {
     due_at: string | null;
   }[];
 };
+
+// ---- For the NextBanyan team -------------------------------------------------------------------
+
+export type AccountListItem = User & {
+  /** Their business, @handle or the business they work for. */
+  belongs_to: string | null;
+};
+export type Account = AccountListItem & {
+  is_you: boolean;
+  email_confirmed: boolean;
+  email_updates: boolean;
+  whatsapp_updates: boolean;
+  login_paused_until: string | null;
+  devices: { name: string; since: string; last_used_at: string }[];
+  business: { id: string; name: string; status: BusinessStatus } | null;
+  creator: { id: string; handle: string; verification_status: VerificationStatus } | null;
+  branches: { id: string; name: string; business_id: string; business_name: string }[];
+};
+
+export type ActivityArea =
+  | "accounts"
+  | "businesses"
+  | "creators"
+  | "local"
+  | "bills"
+  | "launch"
+  | "money"
+  | "enquiries"
+  | "platform";
+/** `who` and `text` make a sentence: "Raj" + "accepted the deal of @foodieraj in Dinner". */
+export type ActivityEntry = {
+  id: string;
+  created_at: string;
+  who: string;
+  for_name: string | null;
+  actor_id: string | null;
+  by_team: boolean;
+  text: string;
+  link: string | null;
+  area: ActivityArea;
+  details: { label: string; value: string; old: string | null }[];
+  ip: string | null;
+};
+
+export type OfferCode = {
+  id: string;
+  code: string;
+  status: CodeStatus;
+  issued_at: string;
+  expires_at: string;
+  redeemed_at: string | null;
+  deal_id: string;
+  campaign_id: string;
+  campaign_title: string;
+  business_name: string;
+  influencer_handle: string;
+  bill_amount_paise: number | null;
+  bill_status: RedemptionStatus | null;
+};
+
+/** What was paid: `received` and `invoice` came to us, `returned` and `page` went out, and
+ * `creator` is what businesses paid creators themselves. */
+export type MoneyKind = "received" | "returned" | "invoice" | "page" | "creator";
+export type MoneyMovement = {
+  id: string;
+  kind: MoneyKind;
+  at: string;
+  amount_paise: number;
+  business_id: string;
+  business_name: string;
+  handle: string | null;
+  about: string;
+  reference: string | null;
+  confirmed_at: string | null;
+  link: string;
+};
+export type MoneyPage = Page<MoneyMovement> & { totals: Record<MoneyKind, number> };
+export type OwedRow = {
+  business_id: string;
+  business_name: string;
+  commission_paise: number;
+  invoices_paise: number;
+  unbilled_fees_paise: number;
+};
+export type OnlinePaymentRow = {
+  id: string;
+  created_at: string;
+  status: OnlinePayment["status"];
+  amount_paise: number;
+  is_test: boolean;
+  paid_by: string;
+  about: string;
+  link: string | null;
+  payment_id: string | null;
+  method: string | null;
+  paid_at: string | null;
+  problem: string | null;
+  refunded_at: string | null;
+  refund_reference: string | null;
+};
+export type CreatorEarnings = { local: InfluencerReport; launch: LaunchEarnings };
+
+export type Figure = {
+  key: string;
+  label: string;
+  group: "people" | "local" | "launch";
+  unit: "count" | "money";
+  now: number;
+  before: number;
+  series: number[];
+};
+export type TopRow = { id: string; name: string; count: number; paise: number | null };
+export type FeatureUse = {
+  key: string;
+  label: string;
+  now: number;
+  before: number;
+  people: number;
+  last_used_at: string | null;
+};
+export type Insights = {
+  start: string;
+  end: string;
+  days: number;
+  bucket: "day" | "week" | "month";
+  buckets: string[];
+  figures: Figure[];
+  top_businesses: TopRow[];
+  top_creators: TopRow[];
+  top_pages: TopRow[];
+  features: FeatureUse[];
+};
+export type SystemHealth = {
+  problems: string[];
+  running_since: string;
+  job: { started_at: string | null; finished_at: string | null; error: string | null; result: Record<string, number> };
+  backup: { last_at: string | null; size_bytes: number | null; kept: number } | null;
+  disk_free_bytes: number;
+  disk_total_bytes: number;
+  memory_free_bytes: number | null;
+  memory_total_bytes: number | null;
+  database_bytes: number;
+  uploads: number;
+};
+
+export type CityUse = City & { areas: number; branches: number; creators: number };
+export type AreaUse = { id: string; name: string; branches: number };

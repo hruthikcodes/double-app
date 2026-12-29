@@ -4,7 +4,7 @@ offers, drafts, posts and payments (pages)."""
 import uuid
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, Request, UploadFile, status
 from fastapi.responses import FileResponse
 from sqlalchemy import func, or_, select
 
@@ -22,7 +22,7 @@ from app.core.errors import AppError, forbidden, not_found
 from app.core.rate_limit import limiter
 from app.models import InfluencerProfile, LaunchBooking, LaunchCampaign, PageGroup
 from app.models.enums import BookingStatus, LaunchStatus, Role
-from app.schemas.common import Page, PageParams, page_params
+from app.schemas.common import Page, PageParams, Search, mentions, page_params
 from app.schemas.launch import (
     BonusDecisionIn,
     BookingDetail,
@@ -105,7 +105,7 @@ def list_campaigns(
     params: PageParams = Depends(page_params),
     status: LaunchStatus | None = None,
     business_id: uuid.UUID | None = None,
-    q: str | None = Query(None, max_length=100),
+    q: Search = None,
 ) -> Page[LaunchCampaignListItem]:
     items, total = svc.list_campaigns(db, user, params, status, business_id, q)
     return Page(items=items, total=total, page=params.page, page_size=params.page_size)
@@ -398,7 +398,7 @@ def list_bookings(
     status: BookingStatus | None = None,
     business_id: uuid.UUID | None = None,
     influencer_id: uuid.UUID | None = None,
-    q: str | None = Query(None, max_length=100),
+    q: Search = None,
 ) -> Page[BookingOut]:
     """A page's own offers and bookings; admins see everyone's. Brands see theirs in each
     campaign."""
@@ -408,13 +408,11 @@ def list_bookings(
         stmt = stmt.where(LaunchBooking.influencer_id == profile.id)
     elif user.role != Role.admin:
         raise forbidden("Open the campaign to see its bookings.")
-    if q and (words := q.strip().lstrip("@")):
+    if q:
         stmt = stmt.where(
             or_(
-                LaunchBooking.influencer.has(
-                    InfluencerProfile.handle.icontains(words, autoescape=True)
-                ),
-                LaunchBooking.campaign.has(LaunchCampaign.title.icontains(words, autoescape=True)),
+                LaunchBooking.influencer.has(mentions(q, InfluencerProfile.handle)),
+                LaunchBooking.campaign.has(mentions(q, LaunchCampaign.title)),
             )
         )
     if status is not None:

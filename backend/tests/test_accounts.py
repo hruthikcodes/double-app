@@ -68,6 +68,8 @@ def test_finding_people(db: Session, make_user: MakeUser, client_for: ClientFor)
     owner = make_user(Role.business_owner, email="mona@example.com", full_name="Mona")
     _, branch = make_business(db, owner, "Café Mocha")
     sam = assign_staff(db, make_user(Role.business_staff, full_name="Sam"), branch)
+    sam.phone = "9876543210"
+    db.commit()
     raj = make_user(Role.influencer, full_name="Raj")
     make_influencer(db, raj, "foodieraj")
     make_user(Role.influencer, full_name="Gone Girl", is_active=False)
@@ -80,6 +82,9 @@ def test_finding_people(db: Session, make_user: MakeUser, client_for: ClientFor)
     assert found(q="mocha") == [("Mona", "Café Mocha"), ("Sam", "Café Mocha")]
     assert found(q="@foodie") == [("Raj", "@foodieraj")]
     assert found(q="ASHA@") == [("Asha Admin", None)]
+    for number in ("9876543210", "+91 98765 43210", "919876543210", "098765-43210", "98765 43"):
+        assert found(q=number) == [("Sam", "Café Mocha")], number
+    assert found(q="98 765 999") == []
     assert found(role="influencer") == [("Gone Girl", None), ("Raj", "@foodieraj")]
     assert found(is_active=False) == [("Gone Girl", None)]
     assert admin.get(USERS, params={"page_size": 2}).json()["total"] == 5

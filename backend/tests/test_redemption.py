@@ -179,7 +179,7 @@ def test_fraud_flags(
     assert r.json()["status"] == "flagged"
     note = db.scalar(select(Notification).where(Notification.user_id == admin.id))
     assert note is not None and note.type == "redemption_flagged"
-    assert note.link == "/admin/flags"
+    assert note.link == "/admin/bills?status=flagged"
 
     # The same phone redeems again in the same campaign.
     again = _issue(client_for, w.slug, phone="9876543210")

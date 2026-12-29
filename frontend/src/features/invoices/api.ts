@@ -21,12 +21,12 @@ export function useInvoice(id: string) {
   return useQuery({ queryKey: ["invoices", "one", id], queryFn: () => api<Invoice>(`/invoices/${id}`) });
 }
 
-export function useAdminInvoices(params: { page: number; status?: InvoiceStatus | ""; businessId?: string }) {
+export function useAdminInvoices(params: { page: number; q?: string; status?: InvoiceStatus | ""; businessId?: string }) {
   return useQuery({
     queryKey: ["invoices", "admin", params],
     queryFn: () =>
       api<Page<InvoiceListItem>>("/admin/invoices", {
-        query: { page: params.page, status: params.status || undefined, business_id: params.businessId || undefined },
+        query: { page: params.page, q: params.q, status: params.status, business_id: params.businessId },
       }),
     placeholderData: keepPreviousData,
   });

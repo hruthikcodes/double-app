@@ -29,11 +29,14 @@ type Values = z.infer<typeof schema>;
 export function RecordPaymentDialog({
   balance,
   period,
+  businessId,
   onClose,
   onDone,
 }: {
   balance: InfluencerBalance;
   period: string;
+  /** Whose payment it is, when the NextBanyan team records it. */
+  businessId?: string;
   onClose: () => void;
   onDone: (amountPaise: number) => void;
 }) {
@@ -60,6 +63,7 @@ export function RecordPaymentDialog({
           const paise = rupeesToPaise(v.amount) ?? 0;
           record.mutate(
             {
+              business_id: businessId,
               influencer_id: balance.influencer_id,
               period: v.period,
               amount_paise: paise,
@@ -73,7 +77,7 @@ export function RecordPaymentDialog({
         })}
       >
         <p className="text-sm text-muted">
-          You pay influencers directly. Outstanding for @{balance.handle}:{" "}
+          {businessId ? "The business pays influencers directly." : "You pay influencers directly."} Outstanding for @{balance.handle}:{" "}
           <strong className="text-ink">{formatINR(balance.outstanding_paise)}</strong>. They'll be asked to confirm
           they received it.
         </p>

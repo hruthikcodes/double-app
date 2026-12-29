@@ -111,11 +111,12 @@ published. Fix the cause and run it again.
 | Migration status | `double-manage alembic current` |
 | Database shell | `cd / && sudo -u double psql double` |
 | Edit production settings | `sudoedit /opt/double/backend/.env`, then restart the API |
-| Help someone who forgot their password | `double-manage reset-link --email them@example.com`, then send them the link |
+| Help someone who forgot their password | Admin → Accounts → their name → "Create link". For an admin who can't log in: `double-manage reset-link --email them@example.com` |
+| Is everything working? | Admin → System: hourly job, backups, disk, memory, connections |
 | Turn on email, WhatsApp… | [`CONNECTIONS.md`](CONNECTIONS.md) |
 
 Once email is set up, "Forgot password?" emails the link itself. Until then admins get a note in the
-app and create the one-time link (valid 60 minutes) with the command above. Check that the person
+app and create the one-time link (valid 60 minutes) on the account's page. Check that the person
 asking really owns the account: whoever has the link can take it over. Links are never logged.
 
 ## Backups and restore

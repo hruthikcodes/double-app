@@ -142,8 +142,8 @@ export function UpdatesCard() {
 
 /** On the pages people open first: offers expire, so it matters that we can reach them. */
 export function ConfirmEmailNotice() {
-  const updates = useMe().data?.updates;
-  if (!updates?.email_available || updates.email_confirmed) return null;
+  const me = useMe().data;
+  if (!me?.updates.email_available || me.updates.email_confirmed || me.opened_by) return null;
   return (
     <div className="mb-5">
       <Alert tone="info">

@@ -26,6 +26,7 @@ log = logging.getLogger("double.system")
 HOURLY_JOB = "hourly"
 STARTED_AT = datetime.now(UTC)  # when this process did
 JOB_LATE_AFTER = timedelta(hours=2)
+JOB_STUCK_AFTER = timedelta(minutes=30)  # it takes seconds
 BACKUP_LATE_AFTER = timedelta(hours=26)  # it runs every night
 KEEP_RUNS = timedelta(days=30)
 DISK_LOW = 2 * 1024**3
@@ -50,6 +51,13 @@ def job_finished(
     run.result = result
     run.error = f"{type(error).__name__}: {error}"[:500] if error else None
     db.commit()
+
+
+def _error(run: JobRun) -> str | None:
+    """A run that was killed halfway, say because memory ran out, couldn't record that itself."""
+    if run.finished_at is None and clock.now() - run.created_at > JOB_STUCK_AFTER:
+        return "It was stopped before it was done."
+    return run.error
 
 
 def _last_run(db: Session) -> JobRun | None:
@@ -97,7 +105,8 @@ def _hours(age: timedelta) -> str:
 
 
 def problems(db: Session, *, by_the_job: bool = False) -> list[str]:
-    """`by_the_job`: the hourly job is asking, so it isn't late."""
+    """`by_the_job`: the hourly job is asking, so it isn't late. What it finds must read the same
+    an hour later, or `tell_admins` takes it for something new."""
     now = clock.now()
     found = []
     run = _last_run(db)
@@ -107,13 +116,14 @@ def problems(db: Session, *, by_the_job: bool = False) -> list[str]:
                 f"The hourly job hasn't run for {_hours(now - run.created_at)}. Bills aren't "
                 "verified and offers don't expire until it does."
             )
-        elif run.error:
-            found.append("The last hourly job stopped with an error. The next one tries again.")
+        elif _error(run):
+            found.append("The last hourly job didn't get done. The next one tries again.")
     if (backup := _backup()) is not None:
         if backup.last_at is None:
             found.append("There's no backup yet.")
         elif now - backup.last_at > BACKUP_LATE_AFTER:
-            found.append(f"The last backup is {_hours(now - backup.last_at)} old.")
+            day = clock.to_ist(backup.last_at)
+            found.append(f"The last backup is from {day.day} {day:%B %Y}.")
     if _disk()[0] < DISK_LOW:
         found.append("The server's disk is almost full.")
     return found
@@ -147,10 +157,10 @@ def health(db: Session) -> SystemOut:
         job=JobOut(
             started_at=run.created_at if run else None,
             finished_at=run.finished_at if run else None,
-            error=run.error if run else None,
+            error=_error(run) if run else None,
             result=run.result if run else {},
         ),
-        backup=_backup() or BackupOut(last_at=None, size_bytes=None, kept=0),
+        backup=_backup(),
         disk_free_bytes=disk_free,
         disk_total_bytes=disk_total,
         memory_free_bytes=memory_free,

@@ -219,3 +219,21 @@ Spec, decisions and what's deferred: [`LAUNCH_CAMPAIGNS.md`](LAUNCH_CAMPAIGNS.md
       database's language. Failing tests now show on the run's summary page
 - [x] Live on nextbanyan.in (2026-12-29, `ccd1722`), after a fresh backup; pages, headers, log and
       database version checked
+
+## Phase 12 — Admins see and do everything
+- [x] Accounts: everyone who can log in, with their devices; change details, disable, sign out, create
+      a password link, message one person or many, add accounts (admins too), delete unused ones.
+      An admin can open anyone's account and use it as they would, for up to an hour
+- [x] Activity: everything anyone does, in plain words, with what changed; filters, search, download.
+      It replaces the audit log page
+- [x] Every record on its own list: codes, bills, deals and bookings. Bills can be corrected or
+      cancelled after they were verified, codes can be cancelled
+- [x] One page per business (details, branches, staff, plans, campaigns, results, money, activity)
+      and per creator (checks, work, earnings, activity)
+- [x] Money: every payment in one list, who still owes what, online payments and refunds. A payment
+      recorded by mistake can be undone; both sides are told
+- [x] Insights: twelve figures over time, who does best, and how much each feature is used
+- [x] System: the hourly job, backups, disk, memory and connections; admins get a notice when
+      something stops working
+- [x] Cities and areas can be added, renamed and removed; a deploy no longer brings removed ones back
+- [ ] Live on nextbanyan.in

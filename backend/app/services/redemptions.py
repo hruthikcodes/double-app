@@ -245,7 +245,7 @@ def redeem(db: Session, user: User, data: RedeemIn, ip: str | None) -> Redemptio
             "redemption_flagged",
             f"Flagged redemption at {campaign.business.name}",
             f"{code.code}, bill {bill_number}: " + "; ".join(FLAG_LABELS.get(f, f) for f in flags),
-            "/admin/flags",
+            "/admin/bills?status=flagged",
         )
     return redemption
 

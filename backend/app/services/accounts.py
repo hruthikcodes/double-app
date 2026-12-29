@@ -50,7 +50,7 @@ from app.schemas.accounts import (
     DeviceOut,
     PasswordLink,
 )
-from app.schemas.common import PageParams
+from app.schemas.common import PageParams, mentions
 from app.services import audit, auth, mailer, notifications
 
 OPEN_FOR = timedelta(hours=1)
@@ -101,14 +101,13 @@ def _belongs_to() -> Any:
 
 def _find(q: str | None, role: Role | None, is_active: bool | None) -> Select[Any]:
     belongs_to = _belongs_to().label("belongs_to")
-    stmt = select(User, belongs_to)
+    stmt = select(User, belongs_to).where(
+        mentions(q, User.full_name, User.email, User.phone, _belongs_to())
+    )
     if role is not None:
         stmt = stmt.where(User.role == role)
     if is_active is not None:
         stmt = stmt.where(User.is_active.is_(is_active))
-    if q and (words := q.strip().lstrip("@")):
-        columns = (User.full_name, User.email, User.phone, _belongs_to())
-        stmt = stmt.where(or_(*(c.icontains(words, autoescape=True) for c in columns)))
     return stmt
 
 

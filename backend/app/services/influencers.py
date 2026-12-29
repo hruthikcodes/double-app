@@ -8,7 +8,7 @@ import uuid
 from typing import Any
 from urllib.parse import urlsplit
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -26,7 +26,7 @@ from app.models import (
     User,
 )
 from app.models.enums import AccountType, DealStatus, Platform, VerificationStatus
-from app.schemas.common import PageParams
+from app.schemas.common import PageParams, mentions
 from app.schemas.geo import CityOut
 from app.schemas.influencer import (
     AdminInfluencerListItem,
@@ -707,20 +707,16 @@ def admin_list(
     q: str | None,
     submitted_only: bool,
 ) -> tuple[list[AdminInfluencerListItem], int]:
-    stmt = select(InfluencerProfile, User.email).join(User, User.id == InfluencerProfile.user_id)
+    names = (InfluencerProfile.handle, InfluencerProfile.display_name, User.full_name, User.email)
+    stmt = (
+        select(InfluencerProfile, User.email)
+        .join(User, User.id == InfluencerProfile.user_id)
+        .where(mentions(q, *names))
+    )
     if status is not None:
         stmt = stmt.where(InfluencerProfile.verification_status == status)
     if submitted_only:
         stmt = stmt.where(InfluencerProfile.submitted_at.is_not(None))
-    if q:
-        like = f"%{q.strip().lstrip('@')}%"
-        stmt = stmt.where(
-            or_(
-                InfluencerProfile.handle.ilike(like),
-                InfluencerProfile.display_name.ilike(like),
-                User.email.ilike(like),
-            )
-        )
     total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
     order = (
         InfluencerProfile.submitted_at.asc().nulls_last()

@@ -3,13 +3,17 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { api } from "@/lib/api";
 import type { Deal, DealDetail, DealStatus, Page } from "@/lib/types";
 
-export function useDeals(params: { status?: DealStatus | ""; page: number; campaign_id?: string }) {
+export function useDeals(params: {
+  status?: DealStatus | "";
+  page: number;
+  campaign_id?: string;
+  q?: string;
+  business_id?: string;
+  influencer_id?: string;
+}) {
   return useQuery({
     queryKey: ["deals", "list", params],
-    queryFn: () =>
-      api<Page<Deal>>("/deals", {
-        query: { status: params.status || undefined, page: params.page, campaign_id: params.campaign_id },
-      }),
+    queryFn: () => api<Page<Deal>>("/deals", { query: params }),
     placeholderData: keepPreviousData,
   });
 }

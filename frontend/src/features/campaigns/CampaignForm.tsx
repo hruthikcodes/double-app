@@ -275,7 +275,10 @@ export function CampaignForm({
       </Card>
 
       <Card>
-        <CardHeader title="Money" description="You pay influencers directly. NextBanyan tracks what is owed." />
+        <CardHeader
+          title="Money"
+          description={`${isAdmin ? "The business pays" : "You pay"} influencers directly. NextBanyan tracks what is owed.`}
+        />
         <div className="grid gap-4 sm:grid-cols-2">
           <TextField
             label="Commission"

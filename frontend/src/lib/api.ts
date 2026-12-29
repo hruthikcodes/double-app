@@ -1,5 +1,7 @@
 /** Thin fetch wrapper for the NextBanyan API (cookie auth, error envelope, one silent refresh). */
 
+import { isSomeoneElse, switchedTo } from "./session";
+
 export type ApiErrorBody = {
   error: { code: string; message: string; details?: unknown };
 };
@@ -30,12 +32,13 @@ type Options = {
 const BASE = "/api/v1";
 const NO_REFRESH = ["/auth/login", "/auth/signup", "/auth/refresh", "/auth/logout"];
 
-let refreshing: Promise<boolean> | null = null;
+let refreshing: Promise<string | null> | null = null;
 
-function refreshSession(): Promise<boolean> {
+/** Resolves to the id of the account we're logged in to, or null when we aren't any more. */
+function refreshSession(): Promise<string | null> {
   refreshing ??= fetch(`${BASE}/auth/refresh`, { method: "POST", credentials: "include" })
-    .then((r) => r.ok)
-    .catch(() => false)
+    .then(async (r) => (r.ok ? ((await r.json()) as { user: { id: string } }).user.id : null))
+    .catch(() => null)
     .finally(() => {
       refreshing = null;
     });
@@ -86,8 +89,15 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
     throw new ApiError(0, "network_error", "Can't reach NextBanyan. Check your connection and try again.");
   }
 
-  if (res.status === 401 && !NO_REFRESH.includes(path) && (await refreshSession())) {
-    res = await fetch(buildUrl(path, query), init);
+  if (res.status === 401 && !NO_REFRESH.includes(path)) {
+    const account = await refreshSession();
+    if (account && isSomeoneElse(account)) {
+      // An admin's time in someone's account is over, and this was meant for that account.
+      switchedTo(account);
+      window.location.assign("/admin");
+      return new Promise<never>(() => {});
+    }
+    if (account) res = await fetch(buildUrl(path, query), init);
   }
   if (!res.ok) throw await toError(res);
   if (res.status === 204) return undefined as T;

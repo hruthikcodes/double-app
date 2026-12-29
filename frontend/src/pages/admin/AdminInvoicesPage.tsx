@@ -1,14 +1,29 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
 
-import { Alert, Button, Card, Dialog, EmptyState, PageHeader, Pager, QueryState, SelectField, StatusBadge, TextAreaField } from "@/components/ui";
+import {
+  Alert,
+  Button,
+  CardList,
+  Dialog,
+  EmptyState,
+  PageHeader,
+  Pager,
+  QueryState,
+  SearchField,
+  SelectField,
+  Tabs,
+  TextAreaField,
+} from "@/components/ui";
 import { useBusinessOptions } from "@/features/admin/api";
 import { useCampaigns } from "@/features/campaigns/api";
-import { invoiceScope, useAdminInvoices, useCreateInvoice } from "@/features/invoices/api";
+import { useAdminInvoices, useCreateInvoice } from "@/features/invoices/api";
+import { InvoiceRow } from "@/features/invoices/InvoiceRow";
 import { useLaunchCampaigns } from "@/features/launch/api";
 import { errorMessage } from "@/lib/api";
-import { formatDate, formatINR, formatPeriod, recentPeriods } from "@/lib/format";
+import { formatPeriod, recentPeriods } from "@/lib/format";
 import type { InvoiceStatus } from "@/lib/types";
+import { useListParams } from "@/lib/useListParams";
 
 const STATUSES: { value: InvoiceStatus | ""; label: string }[] = [
   { value: "", label: "All" },
@@ -129,10 +144,11 @@ function NewInvoiceDialog({ onClose }: { onClose: () => void }) {
 }
 
 export default function AdminInvoicesPage() {
-  const [status, setStatus] = useState<InvoiceStatus | "">("");
-  const [page, setPage] = useState(1);
+  const { get, set, page, setPage } = useListParams();
+  const q = get("q");
+  const status = get("status") as InvoiceStatus | "";
   const [creating, setCreating] = useState(false);
-  const invoices = useAdminInvoices({ page, status });
+  const invoices = useAdminInvoices({ page, q, status });
   return (
     <>
       <PageHeader
@@ -140,56 +156,29 @@ export default function AdminInvoicesPage() {
         description="Local promotions: per-bill fees, by month or campaign. Mark them paid when the money arrives. Launch campaigns: finished work, paid from the payments recorded on the campaign."
         action={<Button onClick={() => setCreating(true)}>New invoice</Button>}
       />
-      <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Filter by status">
-        {STATUSES.map((s) => (
-          <Button
-            key={s.value || "all"}
-            size="sm"
-            variant={status === s.value ? "primary" : "secondary"}
-            aria-pressed={status === s.value}
-            onClick={() => {
-              setStatus(s.value);
-              setPage(1);
-            }}
-          >
-            {s.label}
-          </Button>
-        ))}
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <Tabs label="Status" tabs={STATUSES} value={status} onChange={(value) => set({ status: value })} />
+        <SearchField label="Search invoices" placeholder="Number or business" value={q} onChange={(value) => set({ q: value })} />
       </div>
-      <Card>
-        <QueryState query={invoices}>
-          {(data) =>
-            data.items.length === 0 ? (
-              <EmptyState title="No invoices here" description="Create one from a business's verified bills or a launch campaign's finished work." />
-            ) : (
-              <>
-                <ul className="-mx-5 divide-y divide-line sm:-mx-6">
-                  {data.items.map((inv) => (
-                    <li key={inv.id}>
-                      <Link to={`/admin/invoices/${inv.id}`} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 hover:bg-cream sm:px-6">
-                        <div className="min-w-0">
-                          <p className="font-bold">
-                            {inv.number} <span className="font-normal text-muted">· {inv.business_name}</span>
-                          </p>
-                          <p className="text-sm text-muted">
-                            {invoiceScope(inv)} ·{" "}
-                            {inv.issued_at ? `issued ${formatDate(inv.issued_at)}` : `created ${formatDate(inv.created_at)}`}
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-3">
-                          <span className="font-extrabold">{formatINR(inv.total_paise)}</span>
-                          <StatusBadge status={inv.status} />
-                        </div>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-                <Pager page={data.page} pageSize={data.page_size} total={data.total} onChange={setPage} />
-              </>
-            )
-          }
-        </QueryState>
-      </Card>
+      <QueryState query={invoices}>
+        {(data) =>
+          data.items.length === 0 ? (
+            <EmptyState
+              title={q || status ? "No invoices found" : "No invoices yet"}
+              description={q || status ? undefined : "Create one from a business's verified bills or a launch campaign's finished work."}
+            />
+          ) : (
+            <>
+              <CardList>
+                {data.items.map((inv) => (
+                  <InvoiceRow key={inv.id} invoice={inv} />
+                ))}
+              </CardList>
+              <Pager page={data.page} pageSize={data.page_size} total={data.total} onChange={setPage} />
+            </>
+          )
+        }
+      </QueryState>
       {creating && <NewInvoiceDialog onClose={() => setCreating(false)} />}
     </>
   );

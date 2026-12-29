@@ -9,7 +9,7 @@ import { DealRow } from "@/features/deals/DealRow";
 import { useMyProfile } from "@/features/influencer/api";
 import { AudienceSummary } from "@/features/influencer/AudienceSummary";
 import { PortfolioGrid } from "@/features/influencer/PortfolioEditor";
-import { LAUNCH_STATUS_TEXT, useLaunchCampaigns, useMyBookings } from "@/features/launch/api";
+import { LAUNCH_STATUS_TEXT, useLaunchCampaigns, useBookings } from "@/features/launch/api";
 import { VerificationBanner } from "@/features/influencer/VerificationBanner";
 import { useInfluencerReport } from "@/features/reports/api";
 import { BusinessResults } from "@/features/reports/BusinessResults";
@@ -46,7 +46,7 @@ function DealList({
           data.items.length === 0 ? (
             <p className="text-sm text-muted">{empty}</p>
           ) : (
-            <ul className="-mx-5 divide-y divide-line sm:-mx-6">
+            <ul className="-mx-5 divide-y divide-line">
               {data.items.slice(0, 5).map((d) => (
                 <DealRow key={d.id} deal={d} perspective={perspective} />
               ))}
@@ -279,8 +279,8 @@ function InfluencerHome() {
 }
 
 function NewOffers({ isDesigner = false }: { isDesigner?: boolean }) {
-  const offers = useMyBookings({ view: "offers", page: 1 });
-  const active = useMyBookings({ view: "active", page: 1 });
+  const offers = useBookings({ view: "offers", page: 1 });
+  const active = useBookings({ view: "active", page: 1 });
   const todo = (active.data?.items ?? []).filter((b) => b.awaiting === "page");
   const items = [...(offers.data?.items ?? []), ...todo];
   return (

@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "@/lib/api";
-import type { CodeLookup, Page, RedeemBranch, Redemption, RedemptionStatus } from "@/lib/types";
+import type { CodeLookup, CodeStatus, OfferCode, Page, RedeemBranch, Redemption, RedemptionStatus } from "@/lib/types";
 
 export function useRedeemBranches() {
   return useQuery({ queryKey: ["redeem", "branches"], queryFn: () => api<RedeemBranch[]>("/redeem/branches") });
@@ -40,23 +40,40 @@ export function useRefund() {
   });
 }
 
-export function useAdminRedemptions(params: { status: RedemptionStatus | ""; page: number }) {
+// ---- for the NextBanyan team -----------------------------------------------------------------
+
+type Filters<Status> = { q?: string; status?: Status | ""; business_id?: string; influencer_id?: string; page: number };
+
+export function useBills(params: Filters<RedemptionStatus>) {
   return useQuery({
-    queryKey: ["admin", "redemptions", params],
-    queryFn: () =>
-      api<Page<Redemption>>("/admin/redemptions", { query: { status: params.status || undefined, page: params.page } }),
+    queryKey: ["admin", "bills", params],
+    queryFn: () => api<Page<Redemption>>("/admin/redemptions", { query: params }),
     placeholderData: keepPreviousData,
   });
 }
 
-export function useReview() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: ({ id, decision, note }: { id: string; decision: "approve" | "reject"; note?: string | null }) =>
-      api<Redemption>(`/admin/redemptions/${id}/review`, { method: "POST", body: { decision, note: note ?? null } }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin", "redemptions"] }),
+export function useCodes(params: Filters<CodeStatus>) {
+  return useQuery({
+    queryKey: ["admin", "codes", params],
+    queryFn: () => api<Page<OfferCode>>("/admin/codes", { query: params }),
+    placeholderData: keepPreviousData,
   });
 }
+
+/** Bills change totals, balances and reports, so everything on screen is asked for again. */
+function useCorrection<Body, Result = Redemption>(what: "redemptions" | "codes", action: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...body }: Body & { id: string }) => api<Result>(`/admin/${what}/${id}/${action}`, { method: "POST", body }),
+    onSuccess: () => qc.invalidateQueries(),
+  });
+}
+
+export const useReview = () => useCorrection<{ decision: "approve" | "reject"; note: string | null }>("redemptions", "review");
+export const useCorrectBill = () =>
+  useCorrection<{ bill_number?: string; bill_amount_paise?: number; reason: string }>("redemptions", "correct");
+export const useCancelBill = () => useCorrection<{ reason: string }>("redemptions", "cancel");
+export const useCancelCode = () => useCorrection<{ reason: string }, OfferCode>("codes", "cancel");
 
 export function useRunVerification() {
   const qc = useQueryClient();

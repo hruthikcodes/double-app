@@ -1,180 +1,89 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import clsx from "clsx";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
+import { Link } from "react-router";
 import { z } from "zod";
 
 import {
   Alert,
-  Badge,
   Button,
-  Card,
-  CardHeader,
+  CardList,
   Dialog,
   EmptyState,
-  inputClasses,
   PageHeader,
   Pager,
   QueryState,
+  SearchField,
   SelectField,
   StatusBadge,
+  Tabs,
   TextField,
-  useToast,
 } from "@/components/ui";
-import {
-  useAdminBusiness,
-  useAdminBusinesses,
-  useAdminCreateBusiness,
-  useSetBusinessStatus,
-  useSetPricingPlan,
-} from "@/features/admin/api";
+import { useAdminBusinesses, useAdminCreateBusiness } from "@/features/admin/api";
 import { useCities, useLocalities } from "@/features/geo/api";
 import { errorMessage } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { CATEGORIES, type BusinessStatus } from "@/lib/types";
+import { useListParams } from "@/lib/useListParams";
+
+const TABS: { value: BusinessStatus | ""; label: string }[] = [
+  { value: "", label: "All" },
+  { value: "active", label: "Active" },
+  { value: "suspended", label: "Suspended" },
+];
+
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 export default function AdminBusinessesPage() {
-  const [q, setQ] = useState("");
-  const [status, setStatus] = useState<BusinessStatus | "">("");
-  const [page, setPage] = useState(1);
-  const [selected, setSelected] = useState<string | null>(null);
+  const { get, set, page, setPage } = useListParams();
+  const q = get("q");
+  const status = get("status") as BusinessStatus | "";
   const [creating, setCreating] = useState(false);
-  const query = useAdminBusinesses({ q: q || undefined, status, page });
+  const query = useAdminBusinesses({ q, status, page });
 
   return (
     <>
       <PageHeader
         title="Businesses"
-        description="Suspend businesses, switch branch pricing plans, or set up a business for a managed campaign."
+        description="Open one to change its details, branches, staff and plan, and to see its campaigns, results and money."
         action={<Button onClick={() => setCreating(true)}>Set up a business</Button>}
       />
-      <div className="mb-4 flex flex-wrap gap-3">
-        <input
-          type="search"
-          className={clsx(inputClasses, "max-w-xs")}
-          placeholder="Search name or owner email"
-          aria-label="Search businesses"
-          value={q}
-          onChange={(e) => {
-            setQ(e.target.value);
-            setPage(1);
-          }}
-        />
-        <select
-          className={clsx(inputClasses, "max-w-[12rem]")}
-          aria-label="Filter by status"
-          value={status}
-          onChange={(e) => setStatus(e.target.value as BusinessStatus | "")}
-        >
-          <option value="">All statuses</option>
-          <option value="active">Active</option>
-          <option value="suspended">Suspended</option>
-        </select>
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <Tabs label="Status" tabs={TABS} value={status} onChange={(value) => set({ status: value })} />
+        <SearchField label="Search businesses" placeholder="Name or owner's email" value={q} onChange={(value) => set({ q: value })} />
       </div>
-      <div className="grid gap-5 lg:grid-cols-[1.3fr_1fr]">
-        <QueryState query={query}>
-          {(data) =>
-            data.items.length === 0 ? (
-              <EmptyState title="No businesses yet" />
-            ) : (
-              <div>
-                <Card className="p-0">
-                  <ul className="divide-y divide-line">
-                    {data.items.map((b) => (
-                      <li key={b.id}>
-                        <button
-                          type="button"
-                          onClick={() => setSelected(b.id)}
-                          aria-pressed={selected === b.id}
-                          className={clsx("flex w-full flex-wrap items-center gap-3 px-5 py-4 text-left hover:bg-cream", selected === b.id && "bg-mint/50")}
-                        >
-                          <div className="min-w-0 flex-1">
-                            <p className="font-bold">{b.name}</p>
-                            <p className="truncate text-sm text-muted">
-                              {b.owner_name} · {b.owner_email}
-                            </p>
-                            <p className="text-xs text-muted">
-                              {b.branch_count} branches · {b.campaign_count} campaigns · joined {formatDate(b.created_at)}
-                            </p>
-                          </div>
-                          <StatusBadge status={b.status} />
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </Card>
-                <Pager page={page} pageSize={data.page_size} total={data.total} onChange={setPage} />
-              </div>
-            )
-          }
-        </QueryState>
-        {selected ? <BusinessDetail id={selected} /> : <EmptyState title="Select a business" description="Its branches and plans appear here." />}
-      </div>
+      <QueryState query={query}>
+        {(data) =>
+          data.items.length === 0 ? (
+            <EmptyState title={q || status ? "No businesses found" : "No businesses yet"} />
+          ) : (
+            <>
+              <CardList>
+                {data.items.map((b) => (
+                  <li key={b.id}>
+                    <Link to={`/admin/businesses/${b.id}`} className="flex flex-wrap items-center gap-3 px-5 py-4 hover:bg-cream">
+                      <div className="min-w-0 flex-1">
+                        <p className="font-bold">{b.name}</p>
+                        <p className="truncate text-sm text-muted">
+                          {b.owner_name} · {b.owner_email}
+                        </p>
+                        <p className="text-xs text-muted">
+                          {count(b.branch_count, "branch", "branches")} · {count(b.campaign_count, "campaign", "campaigns")} · joined{" "}
+                          {formatDate(b.created_at)}
+                        </p>
+                      </div>
+                      <StatusBadge status={b.status} />
+                    </Link>
+                  </li>
+                ))}
+              </CardList>
+              <Pager page={data.page} pageSize={data.page_size} total={data.total} onChange={setPage} />
+            </>
+          )
+        }
+      </QueryState>
       {creating && <CreateBusinessDialog onClose={() => setCreating(false)} />}
     </>
-  );
-}
-
-function BusinessDetail({ id }: { id: string }) {
-  const query = useAdminBusiness(id);
-  const setStatus = useSetBusinessStatus();
-  const setPlan = useSetPricingPlan();
-  const toast = useToast();
-  return (
-    <QueryState query={query}>
-      {(b) => (
-        <Card>
-          <CardHeader
-            title={b.name}
-            description={CATEGORIES.find((c) => c.value === b.category)?.label}
-            action={
-              <Button
-                size="sm"
-                variant={b.status === "active" ? "danger" : "primary"}
-                loading={setStatus.isPending}
-                onClick={() =>
-                  setStatus.mutate(
-                    { id: b.id, status: b.status === "active" ? "suspended" : "active" },
-                    { onSuccess: () => toast.success(b.status === "active" ? "Business suspended." : "Business reactivated.") },
-                  )
-                }
-              >
-                {b.status === "active" ? "Suspend" : "Reactivate"}
-              </Button>
-            }
-          />
-          <h3 className="mb-2 text-sm font-bold">Branches and pricing plans</h3>
-          <ul className="flex flex-col gap-3">
-            {b.branches.map((br) => (
-              <li key={br.id} className="rounded-2xl border border-line p-3">
-                <p className="font-semibold">
-                  {br.name} {!br.is_active && <Badge tone="coral">Inactive</Badge>}
-                </p>
-                <p className="text-sm text-muted">
-                  {br.locality.name}, {br.locality.city.name}
-                </p>
-                <label className="mt-2 flex items-center gap-2 text-sm">
-                  <span className="font-semibold">Plan</span>
-                  <select
-                    className={clsx(inputClasses, "py-1.5")}
-                    value={br.pricing_plan}
-                    onChange={(e) =>
-                      setPlan.mutate(
-                        { id: br.id, pricing_plan: e.target.value as "per_bill" | "subscription" },
-                        { onSuccess: () => toast.success("Plan updated. New bills use it from now on.") },
-                      )
-                    }
-                  >
-                    <option value="per_bill">Per verified bill (₹30, capped)</option>
-                    <option value="subscription">Monthly subscription (₹0 per bill)</option>
-                  </select>
-                </label>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      )}
-    </QueryState>
   );
 }
 
@@ -206,7 +115,13 @@ function CreateBusinessDialog({ onClose }: { onClose: () => void }) {
           Share the owner's login: <strong>{create.data.owner_email}</strong> / temporary password{" "}
           <code className="rounded bg-cream px-1.5 py-0.5 font-mono">{create.data.temporary_password}</code>. It is shown only once.
         </p>
-        <p className="mt-2">You can now create a managed campaign for {create.data.business.name}.</p>
+        <p className="mt-2">
+          You can now create a managed campaign for{" "}
+          <Link to={`/admin/businesses/${create.data.business.id}`} className="font-semibold text-forest underline">
+            {create.data.business.name}
+          </Link>
+          .
+        </p>
       </Dialog>
     );
   }

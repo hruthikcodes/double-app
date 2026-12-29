@@ -81,7 +81,11 @@ so tests must not rely on `backend/.env`), frontend typecheck + lint + build, an
   `{"error": {"code", "message", "details"}}`.
 - Lists are paginated: `?page=&page_size=` → `{items, total, page, page_size}`.
 - Every state change on deals, redemptions, payouts, invoices, verification and settings writes an
-  `audit_log` row via `app/services/audit.py`.
+  `audit_log` row via `app/services/audit.py`. A new action needs a sentence in
+  `app/services/activity.py` (`TEXT`): admins read it under Activity. A new feature also goes in
+  `FEATURES` in `app/services/insights.py`, so its use is counted.
+- Admins can open anyone's account (`app/core/acting.py`). Endpoints for what only the person
+  themselves may do (password, phone, connected logins) take `AccountHolder`, not `CurrentUser`.
 - **Launch Campaigns** (`docs/LAUNCH_CAMPAIGNS.md`): all fee maths lives in
   `app/services/launch_fees.py` and is mirrored exactly in `frontend/src/lib/launchFees.ts`; change
   both together. Booking state changes go through `app/services/launch_bookings.py` (audit rows

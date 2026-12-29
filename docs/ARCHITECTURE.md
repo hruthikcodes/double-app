@@ -145,7 +145,7 @@ serialise the result. Services own transactions and write audit-log rows for sta
   receipt card, CTAs). Prices come from `GET /api/v1/public/pricing` (the current platform
   settings, pilot defaults as fallback), so the site never disagrees with what new campaigns pay.
 - **Leads:** the contact form posts `POST /api/v1/leads` (5/hour per IP); admins get a notification
-  and work the lead under Admin → Leads.
+  and work the lead under Admin → Enquiries.
 - **Failure handling:** `ErrorBoundary` wraps the app. A failed lazy-chunk import (a tab left open
   across a deploy) shows "NextBanyan has been updated" with a reload button; any other render error
   shows a short apology and a way home. Query errors render inline through `QueryState` with
@@ -206,7 +206,7 @@ sends each person one message with everything new and unread since `sent_until`:
 10 minutes and one WhatsApp in 30, and WhatsApp only for what needs an answer or is about money.
 The channel's row is locked while sending, so nothing goes out twice. A refused address is retried
 with growing pauses; when the service itself fails, everyone waits a minute and the admin sees the
-error under Settings → Connections. Web addresses inside other people's words are left out.
+error under System → Connections. Web addresses inside other people's words are left out.
 Setting the services up: [`CONNECTIONS.md`](CONNECTIONS.md).
 
 ## Online payments
@@ -259,7 +259,7 @@ proves ownership without a bio code. One Instagram account can stand behind one 
 - Every password change goes through `set_password`: it revokes all refresh tokens and reset links,
   and `sessions_valid_from` ends access tokens at once. Logging in, refreshing and changing a
   password lock the user's row, so no session slips through in between. Reset links are emailed
-  (three an hour at most); until email is set up, admins create them with `double-manage reset-link`.
+  (three an hour at most); until email is set up, admins create them on the person's account page.
   Links carry their token after a `#`, so it never reaches a server log.
 - Rate limits (slowapi, per process): signup, login, refresh, forgot/reset password; code issuing
   and redeeming get DB-backed limits too.
@@ -279,6 +279,32 @@ Two layers, both required on every endpoint:
 1. **Role** — dependencies in `app/api/deps.py` (`AdminUser`, `OwnerOrAdmin`, `Redeemer`, …).
 2. **Ownership** — `app/services/access.py` (`business_for`, `campaign_for`, `deal_for`,
    `assert_can_redeem_at`, …): 404 if it doesn't exist, 403 if it isn't yours. Admins pass.
+
+## What admins can do
+
+Admins pass every ownership check, so they use the same endpoints and screens as everyone else. On
+top of that:
+
+- **Opening an account** (`core/acting.py`, `services/accounts.py::open_account`): the admin gets an
+  access token for that person with their own id in the `act` claim, valid for an hour. The request
+  then runs as that person, with exactly their rights. `services/audit.py` records the admin as the
+  one who did it and the person under `on_behalf_of`, the app shows a bar on every screen, and the
+  person gets a notice (once a day at most). The admin's own login stays underneath in the refresh
+  cookie: "Back to admin", or the hour ending, brings it back. What belongs to the person alone
+  (password, email and WhatsApp updates, connecting Instagram) is refused through `AccountHolder`.
+  Admin accounts can't be opened, and nobody can disable or delete themselves, so one always stays.
+- **Their own password again** (`your_password`) is needed for what can't be taken back or gives
+  someone access: password links, a new login email, new admins, deleting, messages to many people.
+- **Activity** (`services/activity.py`): one sentence for each kind of audit row; a test fails when an
+  action has none. Rows are found by person, business or creator, or by any name, code or number.
+- **Corrections:** a bill can be corrected or cancelled until it's on an invoice; commission and fees
+  are worked out again. A payment can be undone (`services/money.py`) unless it was really paid
+  online; what it paid for is due again. Both need a reason, which both sides see.
+- **Insights** (`services/insights.py`) counts from the same tables and the audit log; nothing extra is
+  collected about anyone.
+- **System** (`services/system.py`): each hourly run is kept in `job_runs` for a month. The job tells
+  admins, once a day, when backups or the disk need attention. The API only reads the time and size
+  of the backup files.
 
 ## Testing
 
