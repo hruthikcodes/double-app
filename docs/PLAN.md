@@ -27,6 +27,10 @@ from the first unchecked item.
       you can create): `docs/CONNECTIONS.md`, step by step.
 - [ ] **Restart the server once** (`sudo reboot`; the site is away for a minute or two): security
       updates are installed but some only take effect after a restart.
+- [ ] **Public or private code?** The GitHub repository is public, so anyone can read the code. It
+      holds no passwords or keys (checked, history included), but a business usually keeps it
+      private: GitHub → the repository → Settings → General → Danger Zone → Change visibility.
+      Pushing, the checks and deploying keep working.
 - [ ] **Backups outside this server.** The nightly ones are kept on the same machine, so losing the
       machine loses them too (`docs/DEPLOYMENT.md` → Backups).
 
@@ -209,3 +213,9 @@ Spec, decisions and what's deferred: [`LAUNCH_CAMPAIGNS.md`](LAUNCH_CAMPAIGNS.md
       verified pages that swap their handle or numbers; click floods; formulas in CSV exports; login
       redirects; browser security headers; pinned API-docs scripts. Dependency scans are clean; ports,
       file rights, secrets and Git history checked. What only the owner can do is listed above
+- [x] Admin approvals only count for what was on the admin's screen, so a page can't swap its handle
+      or numbers just before the button is pressed
+- [x] GitHub's checks pass; they had failed since Phase 9 on one test that depended on the
+      database's language. Failing tests now show on the run's summary page
+- [ ] Live on nextbanyan.in: everything above except the new name is committed but not deployed yet.
+      `deploy/scripts/deploy.sh`, once the owner says so
