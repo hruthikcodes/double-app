@@ -236,4 +236,4 @@ Spec, decisions and what's deferred: [`LAUNCH_CAMPAIGNS.md`](LAUNCH_CAMPAIGNS.md
 - [x] System: the hourly job, backups, disk, memory and connections; admins get a notice when
       something stops working
 - [x] Cities and areas can be added, renamed and removed; a deploy no longer brings removed ones back
-- [ ] Live on nextbanyan.in
+- [x] Live on nextbanyan.in (2026-12-29); demo accounts there switched off
