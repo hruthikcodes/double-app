@@ -689,6 +689,7 @@ export type Invoice = {
   line_items: InvoiceLine[];
   launch_lines: LaunchInvoiceLine[];
   amount_due_paise: number;
+  can_pay_online: boolean;
   subtotal_paise: number;
   tax_bps: number;
   tax_paise: number;
@@ -720,7 +721,24 @@ export type InvoiceListItem = Pick<
 >;
 
 /** An outside service the platform can use. */
-export type Connection = { key: "email" | "whatsapp"; is_on: boolean; problem: string | null };
+export type Connection = {
+  key: "email" | "whatsapp" | "razorpay";
+  is_on: boolean;
+  is_test: boolean;
+  problem: string | null;
+};
+
+/** A payment page opened at Razorpay. */
+export type OnlinePayment = {
+  id: string;
+  status: "open" | "paid" | "cancelled" | "expired";
+  amount_paise: number;
+  is_test: boolean;
+  invoice_id: string | null;
+  launch_campaign_id: string | null;
+  page_url: string | null;
+  is_refund_due: boolean;
+};
 
 export type PlatformSetting = {
   key: string;
@@ -910,6 +928,7 @@ export type LaunchCampaign = {
   plan: Plan;
   tax_bps: number;
   spend: Spend;
+  payable_online_paise: number;
   counts: BookingCounts;
 };
 export type LaunchCampaignListItem = {

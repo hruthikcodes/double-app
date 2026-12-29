@@ -216,6 +216,15 @@ class BonusMetric(StrEnum):
     conversions = "conversions"  # results the brand confirms (purchases, test drives, installs)
 
 
+class PaymentStatus(StrEnum):
+    """An online payment page at Razorpay."""
+
+    open = "open"
+    paid = "paid"
+    cancelled = "cancelled"
+    expired = "expired"
+
+
 class LaunchStatus(StrEnum):
     draft = "draft"
     active = "active"

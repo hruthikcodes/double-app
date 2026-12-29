@@ -74,3 +74,34 @@ messages, so only what needs an answer or is about money is sent, at most one ev
    URL `https://nextbanyan.in/api/v1/webhooks/whatsapp` and the same verify token, and subscribe to
    `messages`.
 6. **Test it:** your account page → "Connect WhatsApp", and send the message it prepares.
+
+## Razorpay (online payments)
+
+Brands pay invoices, or pay in advance for a Launch Campaign, by UPI, card or net banking. They pay
+on Razorpay's own page, so card details never reach NextBanyan. Paid invoices are marked paid by
+themselves. Razorpay keeps a fee from each payment and sends the rest to your bank account.
+
+1. **Create an account** at <https://razorpay.com> with your business details and bank account.
+   Before approving live payments, Razorpay checks that the website has contact, terms, privacy and
+   refund pages.
+2. **Start with test keys:** switch the dashboard to Test Mode, then create an API key under
+   Account & Settings → API Keys (the secret is shown once).
+3. **Add a webhook** in the same mode, under Webhooks:
+   - URL `https://nextbanyan.in/api/v1/webhooks/razorpay`
+   - Secret: make up a long random text
+   - Events: `payment_link.paid`, `payment_link.cancelled`, `payment_link.expired`
+4. **Enter the settings:**
+
+   ```
+   RAZORPAY_KEY_ID=rzp_test_…
+   RAZORPAY_KEY_SECRET=…
+   RAZORPAY_WEBHOOK_SECRET=…      (the text from step 3)
+   ```
+
+5. **Test it:** restart, then Admin → Settings → Connections → "Make a test payment". With test keys
+   no real money moves and brands don't see the payment buttons.
+6. **Go live:** once Razorpay approves the account, create a key and the same webhook in Live Mode,
+   replace the three settings and restart. Brands now see "Pay online".
+
+Refunds stay in your hands: refund in the Razorpay dashboard, then record the refund on the campaign.
+If someone pays an invoice that was already paid another way, you get a "Refund needed" notice.

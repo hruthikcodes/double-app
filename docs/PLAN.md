@@ -21,7 +21,8 @@ from the first unchecked item.
       pages with an accountant; decide how brands pay (advance vs. on delivery). See
       `docs/LAUNCH_CAMPAIGNS.md` → Not built yet.
 
-- [ ] **Optional: switch on email and WhatsApp** (accounts and keys only you can create):
+- [ ] **Optional: switch on email, WhatsApp and online payments** (accounts and keys only you can
+      create):
       `docs/CONNECTIONS.md`, step by step.
 
 ## Decisions and deviations from the brief
@@ -194,6 +195,7 @@ Spec, decisions and what's deferred: [`LAUNCH_CAMPAIGNS.md`](LAUNCH_CAMPAIGNS.md
 - [x] Uploaded images lose hidden data such as the GPS position before they're stored
 - [x] Email and WhatsApp updates, off until set up (`CONNECTIONS.md`): confirmed addresses, numbers
       linked by a code, grouped messages, one-tap unsubscribe and STOP, reset links by email
-- [ ] Online payments with Razorpay (off until the keys are set)
+- [x] Online payments with Razorpay, off until the keys are set (`CONNECTIONS.md`): invoices and
+      campaign advances on Razorpay's own page, booked once, with test mode and refund notices
 - [ ] Instagram connection (off until the Meta app is approved)
 - [ ] Security review from top to bottom, with fixes

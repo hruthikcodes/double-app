@@ -342,6 +342,7 @@ class LaunchCampaignOut(BaseModel):
     plan: PlanOut
     tax_bps: int  # today's invoice tax rate; the cap is quoted before tax
     spend: SpendOut
+    payable_online_paise: int  # the most that can be paid online now; 0 while that's off
     counts: BookingCounts
 
 
@@ -624,6 +625,10 @@ class LedgerIn(BaseModel):
     reference: Reference
     received_at: AwareDatetime | None = None
     note: Note = None
+
+
+class PayAdvanceIn(BaseModel):
+    amount_paise: Annotated[int, Field(ge=100, le=10_000_000_000)]
 
 
 class LedgerOut(BaseModel):

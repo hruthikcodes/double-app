@@ -11,7 +11,7 @@ from fastapi.responses import PlainTextResponse
 from app.api.deps import DbSession
 from app.core.config import get_settings
 from app.core.errors import AppError, forbidden, not_found
-from app.services import updates, whatsapp
+from app.services import payments, razorpay, updates, whatsapp
 
 log = logging.getLogger("double.webhooks")
 router = APIRouter(prefix="/webhooks", tags=["webhooks"])
@@ -70,4 +70,17 @@ def receive_whatsapp(
         db.commit()
         if reply:
             background.add_task(whatsapp.reply_quietly, message.sender, reply)
+    return {"ok": True}
+
+
+@router.post("/razorpay", include_in_schema=False)
+def receive_razorpay(
+    request: Request, body: RawBody, background: BackgroundTasks
+) -> dict[str, bool]:
+    if not razorpay.enabled():
+        raise not_found("Page")
+    if not razorpay.valid_signature(body, request.headers.get("x-razorpay-signature")):
+        raise forbidden("Wrong signature.")
+    if link_id := razorpay.link_in(_json(body)):
+        background.add_task(payments.sync_link, link_id)  # they want an answer within 5 seconds
     return {"ok": True}

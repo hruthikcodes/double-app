@@ -7,6 +7,7 @@
 - Deletes sessions and reset links that expired over a week ago.
 - Launch Campaigns: expires unanswered offers (their slots go to the next best pages), decides
   bonuses whose results window has closed, and reminds approved pages when their window opens.
+- Then asks Razorpay about payment pages still open, in case a payment's message got lost.
 
 Run it by hand with:  uv run python -m app.jobs.verify
 """
@@ -25,7 +26,7 @@ from app.core.db import session_factory
 from app.models import Campaign, OfferCode, Redemption
 from app.models.enums import CodeStatus, RedemptionStatus
 from app.schemas.redemption import VerifyResult
-from app.services import audit, auth, launch_bookings
+from app.services import audit, auth, launch_bookings, payments
 from app.services.redemptions import recompute_campaign_fees
 
 log = logging.getLogger("double.jobs.verify")
@@ -94,6 +95,8 @@ def main(argv: list[str] | None = None) -> int:
             log.warning("Another verification run is in progress; skipping.")
             return 0
         db.commit()
+        if paid := payments.check_open(db, clock.now()):
+            log.info("booked %s online payments nobody had told us about", paid)
     print(json.dumps(result.model_dump()))
     log.info("verified=%s expired_codes=%s", result.verified, result.expired_codes)
     return 0

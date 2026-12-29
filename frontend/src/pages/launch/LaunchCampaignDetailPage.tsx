@@ -40,6 +40,7 @@ import {
 } from "@/features/launch/api";
 import { LaunchResults } from "@/features/launch/LaunchResults";
 import { PlanSummary } from "@/features/launch/PlanSummary";
+import { PayAdvance } from "@/features/payments/PayAdvance";
 import { errorMessage } from "@/lib/api";
 import { formatBps, formatDate, formatDateTime, formatINR, formatNumber, paiseToRupeesInput, rupeesToPaise } from "@/lib/format";
 import { bonusForBase, planSize } from "@/lib/launchFees";
@@ -483,6 +484,7 @@ function MoneyCard({ campaign, isAdmin }: { campaign: LaunchCampaign; isAdmin: b
           )
         }
       </QueryState>
+      {!isAdmin && campaign.payable_online_paise > 0 && <PayAdvance campaign={campaign} />}
       <InvoicesSection campaign={campaign} isAdmin={isAdmin} />
       {isAdmin && (
         <form

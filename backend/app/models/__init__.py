@@ -25,6 +25,7 @@ from app.models.launch import (
     PageGroup,
 )
 from app.models.misc import AuditLog, Lead, Notification, PlatformSetting
+from app.models.payments import OnlinePayment
 from app.models.updates import UpdateChannel
 from app.models.user import PasswordResetToken, RefreshToken, User
 
@@ -57,6 +58,7 @@ __all__ = [
     "Locality",
     "Notification",
     "OfferCode",
+    "OnlinePayment",
     "PageGroup",
     "PasswordResetToken",
     "PlatformSetting",

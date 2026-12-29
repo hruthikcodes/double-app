@@ -20,6 +20,7 @@ const UnsubscribePage = lazy(() => import("@/pages/auth/EmailLinkPages").then((m
 const DashboardPage = lazy(() => import("@/pages/app/DashboardPage"));
 const AccountPage = lazy(() => import("@/pages/app/AccountPage"));
 const NotificationsPage = lazy(() => import("@/pages/app/NotificationsPage"));
+const PaymentPage = lazy(() => import("@/pages/payments/PaymentPage"));
 const BusinessOnboardingPage = lazy(() => import("@/pages/business/BusinessOnboardingPage"));
 const BusinessSettingsPage = lazy(() => import("@/pages/business/BusinessSettingsPage"));
 const InfluencerOnboardingPage = lazy(() => import("@/pages/influencer/InfluencerOnboardingPage"));
@@ -116,6 +117,7 @@ export default function App() {
             <Route path="/app/dashboard" element={<DashboardPage />} />
             <Route path="/app/account" element={<AccountPage />} />
             <Route path="/app/notifications" element={<NotificationsPage />} />
+            <Route path="/payments/:id" element={<PaymentPage />} />
             <Route element={<RequireRole roles={["business_owner"]} />}>
               <Route path="/app/business" element={<BusinessSettingsPage />} />
               <Route path="/app/payments" element={<PaymentsPage />} />

@@ -114,7 +114,8 @@ safeguards and pricing. The home page introduces the three products.
 4. **Manual where the brief says manual.** Ownership, delivery and insights are checked by the
    NextBanyan team ("initially, handle approvals and verification manually"). No Instagram API calls.
 5. **Money flows through NextBanyan.** The brand pays NextBanyan (recorded in the campaign ledger), NextBanyan
-   pays the pages (recorded per booking) and refunds what is unused. No payment gateway yet.
+   pays the pages (recorded per booking) and refunds what is unused. Brands can pay online with
+   Razorpay once it's set up (`CONNECTIONS.md`); paying pages and refunds are done by hand.
 6. **Clicks are treated as weak evidence.** UTM tags let brands check bookings in their own
    analytics; conversions are preferred where the brand can confirm them.
 7. **Fee and offer expiry are settings** (`launch_fee_bps` 20%, `launch_offer_expiry_hours` 24),
@@ -123,8 +124,8 @@ safeguards and pricing. The home page introduces the three products.
 ## Not built yet (and why)
 
 - **Instagram Graph API** for publishing and insights: needs a Meta app and review.
-- **Payment gateway and automated payouts** (e.g. RazorpayX): talk to a CA first about GST on the
-  full invoice and TDS on page payouts; collect PAN when payouts cross the TDS threshold.
+- **Automated payouts to pages** (e.g. RazorpayX): talk to a CA first about GST on the full invoice
+  and TDS on page payouts; collect PAN when payouts cross the TDS threshold.
 
 ## Running it locally
 

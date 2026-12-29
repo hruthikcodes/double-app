@@ -61,6 +61,7 @@ from app.services import (
     launch_invoices,
     notifications,
     platform_settings,
+    razorpay,
 )
 from app.services.launch_fees import PlanLine, charge_for, plan_totals, rupees
 from app.services.launch_templates import (
@@ -487,6 +488,13 @@ def add_ledger_entry(
                 f"Only {rupees(max(spend.balance_paise, 0))} of the brand's payment is unspent.",
                 code="refund_too_large",
             )
+    return record_entry(db, campaign, data, actor, ip)
+
+
+def record_entry(
+    db: Session, campaign: LaunchCampaign, data: LedgerIn, actor: User, ip: str | None
+) -> LaunchLedgerEntry:
+    """Books money on the campaign, tells the brand, and marks invoices paid that it covers."""
     entry = LaunchLedgerEntry(
         campaign_id=campaign.id,
         kind=data.kind,
@@ -553,6 +561,14 @@ def cap_with_tax(db: Session, campaign: LaunchCampaign) -> int:
     """The most the brand can pay for this campaign: the plan's cap plus tax at today's rate."""
     cap = _plan(campaign).total_paise
     return cap + launch_invoices.tax_on(cap, _tax_bps(db))
+
+
+def payable_paise(db: Session, campaign: LaunchCampaign) -> int:
+    """The most the brand can pay online now: the rest of the plan while the campaign is open, or
+    what it owes for finished work, whichever is more."""
+    spend = spend_out(db, campaign)
+    rest = cap_with_tax(db, campaign) - spend.funded_paise if campaign.status in OPEN else 0
+    return max(rest, -spend.balance_paise, 0)
 
 
 def earned_creator_paise(booking: LaunchBooking) -> int:
@@ -726,6 +742,7 @@ def campaign_out(db: Session, campaign: LaunchCampaign) -> LaunchCampaignOut:
         plan=_plan(campaign),
         tax_bps=_tax_bps(db),
         spend=spend_out(db, campaign),
+        payable_online_paise=payable_paise(db, campaign) if razorpay.takes_payments() else 0,
         counts=counts,
     )
 

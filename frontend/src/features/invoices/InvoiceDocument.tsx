@@ -143,7 +143,8 @@ export function InvoiceDocument({ invoice }: { invoice: Invoice }) {
             Influencer commission is paid by you directly to each influencer and is not part of this invoice.
           </p>
         )}
-        <p>{invoice.tax_note}</p>
+        {/* Advice for the NextBanyan team; customers never see drafts. */}
+        {invoice.status === "draft" && <p>{invoice.tax_note}</p>}
         {invoice.notes && <p>Note: {invoice.notes}</p>}
         <p>Please quote {invoice.number} with your payment.</p>
       </footer>

@@ -228,9 +228,7 @@ def test_the_refund_window_cannot_grow_after_a_sale(
     owner = client_for(w.owner)
     url = f"/api/v1/campaigns/{w.campaign.id}"
     assert owner.patch(url, json={"refund_window_days": 5}).status_code == 200
-    code = client_for(None).post(
-        f"/api/v1/offers/{w.slug}/codes", json={"phone": "9876543210"}
-    )
+    code = client_for(None).post(f"/api/v1/offers/{w.slug}/codes", json={"phone": "9876543210"})
     assert code.status_code in (200, 201), code.text
     res = client_for(w.staff).post(
         "/api/v1/redeem",

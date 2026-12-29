@@ -33,7 +33,7 @@ from app.schemas.finance import (
     launch_lines_from_json,
     lines_from_json,
 )
-from app.services import audit, launch_invoices, notifications, platform_settings
+from app.services import audit, launch_invoices, notifications, platform_settings, razorpay
 from app.services.launch_fees import rupees
 
 TAX_NOTE = (
@@ -244,6 +244,36 @@ def issue(db: Session, admin: User, invoice: Invoice, ip: str | None) -> Invoice
     return invoice
 
 
+def paid_online(db: Session, invoice: Invoice, reference: str) -> None:
+    """A per-bill invoice was paid at Razorpay. The caller locked it and checked it's issued."""
+    invoice.status = InvoiceStatus.paid
+    invoice.paid_at = clock.now()
+    audit.record(
+        db,
+        actor_id=None,
+        action="invoice.paid",
+        entity_type="invoice",
+        entity_id=invoice.id,
+        data={"number": invoice.number, "from": "online payment", "reference": reference},
+    )
+    business = db.get(Business, invoice.business_id)
+    assert business is not None
+    notifications.notify(
+        db,
+        business.owner_user_id,
+        "invoice_paid",
+        f"NextBanyan received {rupees(invoice.total_paise)}",
+        f"Invoice {invoice.number} is paid. Ref {reference}",
+        f"/app/invoices/{invoice.id}",
+    )
+
+
+def amount_due(db: Session, invoice: Invoice) -> int:
+    if invoice.launch_campaign_id is not None:
+        return launch_invoices.amount_due(db, invoice)
+    return invoice.total_paise if invoice.status == InvoiceStatus.issued else 0
+
+
 def mark_paid(db: Session, admin: User, invoice: Invoice, ip: str | None) -> Invoice:
     if invoice.launch_campaign_id is not None:
         raise AppError(
@@ -278,10 +308,7 @@ def invoice_out(db: Session, invoice: Invoice) -> InvoiceOut:
     business = db.get(Business, invoice.business_id)
     assert business is not None
     launch = invoice.launch_campaign_id is not None
-    if launch:
-        due = launch_invoices.amount_due(db, invoice)
-    else:
-        due = invoice.total_paise if invoice.status == InvoiceStatus.issued else 0
+    due = amount_due(db, invoice)
     return InvoiceOut(
         id=invoice.id,
         number=invoice.number,
@@ -298,6 +325,7 @@ def invoice_out(db: Session, invoice: Invoice) -> InvoiceOut:
         line_items=[] if launch else lines_from_json(invoice.line_items),
         launch_lines=launch_lines_from_json(invoice.line_items) if launch else [],
         amount_due_paise=due,
+        can_pay_online=due > 0 and razorpay.takes_payments(),
         subtotal_paise=invoice.subtotal_paise,
         tax_bps=invoice.tax_bps,
         tax_paise=invoice.tax_paise,

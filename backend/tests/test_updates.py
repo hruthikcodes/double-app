@@ -175,7 +175,7 @@ def test_everything_is_off_until_set_up(
     assert stranger.post(HOOK, content=b"{}").status_code == 404
     assert deliver.start() is None and deliver.run_once() == 0
     ops = client_for(make_user(Role.admin))
-    assert [c["is_on"] for c in ops.get("/api/v1/admin/connections").json()] == [False, False]
+    assert not any(c["is_on"] for c in ops.get("/api/v1/admin/connections").json())
     assert ops.post("/api/v1/admin/connections/email/test").status_code == 409
 
     # The team can still help someone who forgot their password, on the server.

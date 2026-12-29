@@ -5,6 +5,7 @@ import { Alert, Button, ConfirmDialog, QueryState, buttonClasses, useToast } fro
 import { useMe } from "@/features/auth/api";
 import { type InvoiceAction, useInvoice, useInvoiceAction } from "@/features/invoices/api";
 import { InvoiceDocument } from "@/features/invoices/InvoiceDocument";
+import { usePayInvoice } from "@/features/payments/api";
 import { errorMessage } from "@/lib/api";
 import { formatINR } from "@/lib/format";
 import type { Invoice } from "@/lib/types";
@@ -36,6 +37,22 @@ function confirmText(inv: Invoice, action: InvoiceAction): string {
   if (inv.kind === "launch" && action === "void")
     return "Void this invoice? Its posts and bonuses can then go on a new one, and payments stay on the campaign. The number is kept for the record.";
   return ACTIONS[action].confirm;
+}
+
+function PayInvoice({ invoice }: { invoice: Invoice }) {
+  const pay = usePayInvoice(invoice.id);
+  const toast = useToast();
+  return (
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-mint p-4">
+      <div>
+        <p className="font-bold">{formatINR(invoice.amount_due_paise)} to pay</p>
+        <p className="text-sm text-muted">By UPI, card or net banking. The invoice is marked paid by itself.</p>
+      </div>
+      <Button loading={pay.isPending} onClick={() => pay.mutate(undefined, { onError: (err) => toast.error(errorMessage(err)) })}>
+        Pay online
+      </Button>
+    </div>
+  );
 }
 
 export default function InvoiceDetailPage() {
@@ -72,7 +89,8 @@ export default function InvoiceDetailPage() {
               </a>
             </div>
           </div>
-          {inv.kind === "launch" && inv.status === "issued" && (
+          {!isAdmin && inv.can_pay_online && <PayInvoice invoice={inv} />}
+          {inv.kind === "launch" && inv.status === "issued" && (isAdmin || !inv.can_pay_online) && (
             <div className="mb-4">
               <Alert tone="info" title={`${formatINR(inv.amount_due_paise)} still to pay`}>
                 {isAdmin

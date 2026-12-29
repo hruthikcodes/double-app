@@ -65,6 +65,11 @@ class Settings(BaseSettings):
     whatsapp_template: str = "account_update"
     whatsapp_language: str = "en"
 
+    # Razorpay: online payments (app/services/razorpay.py)
+    razorpay_key_id: str = ""  # rzp_test_… or rzp_live_…
+    razorpay_key_secret: str = ""
+    razorpay_webhook_secret: str = ""
+
     # Fraud checks
     staff_velocity_limit: int = 10  # flag when one staff user redeems more than N codes in 10 min
     fast_redeem_seconds: int = 60

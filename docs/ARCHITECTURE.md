@@ -209,6 +209,17 @@ with growing pauses; when the service itself fails, everyone waits a minute and 
 error under Settings → Connections. Web addresses inside other people's words are left out.
 Setting the services up: [`CONNECTIONS.md`](CONNECTIONS.md).
 
+## Online payments
+
+`services/payments.py` opens a Razorpay payment page for an invoice or an advance on a Launch
+Campaign and sends the person there (`online_payments`, one open page per invoice or campaign,
+valid for an hour). The amount always comes from us. Whether it was paid only ever comes from
+Razorpay's API: the person coming back, the signed webhook and the hourly job each just make us ask.
+The campaign or invoice and then the payment are locked while booking, so money is booked once.
+Campaign money goes on `launch_ledger`, which settles that campaign's invoices. Money that no longer
+fits (the invoice was paid another way) isn't booked; admins are asked to refund it. Test keys move
+no real money, so only admins can use them and nothing is booked.
+
 ## Auth and sessions
 
 - Passwords: argon2id (m=19 MiB, t=2, p=1 — OWASP baseline, sized for a 1 GB server). Unknown

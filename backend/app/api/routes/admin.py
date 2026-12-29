@@ -57,7 +57,15 @@ from app.schemas.influencer import (
 from app.schemas.launch import LaunchQueue
 from app.schemas.redemption import RedemptionOut, ReviewIn, VerifyResult
 from app.schemas.report import AdminOverview
-from app.services import audit, launch_reports, mailer, platform_settings, reports, updates
+from app.services import (
+    audit,
+    launch_reports,
+    mailer,
+    platform_settings,
+    razorpay,
+    reports,
+    updates,
+)
 from app.services import businesses as business_svc
 from app.services import influencers as influencer_svc
 from app.services import invoices as invoice_svc
@@ -274,6 +282,13 @@ def connections(_: AdminUser) -> list[ConnectionOut]:
     return [
         ConnectionOut(key=kind.value, is_on=is_on(), problem=deliver.problems.get(kind))
         for kind, is_on in deliver.SERVICES.items()
+    ] + [
+        ConnectionOut(
+            key="razorpay",
+            is_on=razorpay.enabled(),
+            is_test=razorpay.is_test(),
+            problem=razorpay.last_problem,
+        )
     ]
 
 

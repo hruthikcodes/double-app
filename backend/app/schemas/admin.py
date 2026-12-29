@@ -24,6 +24,7 @@ class ConnectionOut(BaseModel):
 
     key: str
     is_on: bool
+    is_test: bool = False  # set up with test keys, which move no real money
     problem: str | None = None  # the last error, until it works again
 
 

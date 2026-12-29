@@ -4,7 +4,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import AwareDatetime, BaseModel, Field, StringConstraints, model_validator
 
-from app.models.enums import InvoiceStatus
+from app.models.enums import InvoiceStatus, PaymentStatus
 
 Period = Annotated[str, StringConstraints(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")]
 
@@ -124,6 +124,7 @@ class InvoiceOut(BaseModel):
     line_items: list[InvoiceLine]  # per-bill fees
     launch_lines: list[LaunchInvoiceLine]  # Launch Campaign work, bonuses and fee
     amount_due_paise: int  # still to pay: 0 once paid; Launch payments already made count
+    can_pay_online: bool
     subtotal_paise: int
     tax_bps: int
     tax_paise: int
@@ -135,6 +136,21 @@ class InvoiceOut(BaseModel):
     notes: str | None
     tax_note: str
     created_at: datetime
+
+
+class PayPage(BaseModel):
+    url: str  # Razorpay's payment page
+
+
+class OnlinePaymentOut(BaseModel):
+    id: uuid.UUID
+    status: PaymentStatus
+    amount_paise: int
+    is_test: bool
+    invoice_id: uuid.UUID | None
+    launch_campaign_id: uuid.UUID | None
+    page_url: str | None  # to finish paying, while the page is open
+    is_refund_due: bool  # paid, but there was nothing left to pay
 
 
 class InvoiceListItem(BaseModel):

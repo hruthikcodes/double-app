@@ -1,5 +1,6 @@
 import { Badge, Button, Card, CardHeader, QueryState, useToast } from "@/components/ui";
 import { useConnections, useSendTestEmail } from "@/features/admin/api";
+import { useTestPayment } from "@/features/payments/api";
 import { errorMessage } from "@/lib/api";
 import type { Connection } from "@/lib/types";
 
@@ -14,7 +15,33 @@ const TEXT: Record<Connection["key"], { name: string; on: string; off: string }>
     on: "People who connect their number get offers and payments on WhatsApp.",
     off: "Nobody can connect a WhatsApp number yet.",
   },
+  razorpay: {
+    name: "Online payments (Razorpay)",
+    on: "Brands can pay invoices and campaigns by UPI, card or net banking.",
+    off: "Brands pay by bank transfer or UPI, and you record it yourself.",
+  },
 };
+
+function State({ connection: c }: { connection: Connection }) {
+  if (!c.is_on) return <Badge>Not set up</Badge>;
+  if (c.problem) return <Badge tone="coral">Not working</Badge>;
+  return c.is_test ? <Badge tone="warn">Test mode</Badge> : <Badge tone="green">On</Badge>;
+}
+
+function TestPayment() {
+  const pay = useTestPayment();
+  const toast = useToast();
+  return (
+    <Button
+      variant="secondary"
+      size="sm"
+      loading={pay.isPending}
+      onClick={() => pay.mutate(undefined, { onError: (e) => toast.error(errorMessage(e)) })}
+    >
+      Make a test payment
+    </Button>
+  );
+}
 
 function Row({ connection }: { connection: Connection }) {
   const test = useSendTestEmail();
@@ -25,9 +52,11 @@ function Row({ connection }: { connection: Connection }) {
       <div className="min-w-0 max-w-xl">
         <p className="flex items-center gap-2 font-bold">
           {name}
-          {connection.is_on ? connection.problem ? <Badge tone="coral">Not working</Badge> : <Badge tone="green">On</Badge> : <Badge>Not set up</Badge>}
+          <State connection={connection} />
         </p>
-        <p className="text-sm text-muted">{connection.is_on ? on : off}</p>
+        <p className="text-sm text-muted">
+          {connection.is_on && connection.is_test ? "Set up with test keys: brands can't pay yet. Try it, then switch to live keys." : connection.is_on ? on : off}
+        </p>
         {connection.problem && <p className="mt-1 break-words text-sm text-danger">{connection.problem}</p>}
       </div>
       {connection.key === "email" && connection.is_on && (
@@ -40,6 +69,7 @@ function Row({ connection }: { connection: Connection }) {
           Send me a test
         </Button>
       )}
+      {connection.key === "razorpay" && connection.is_on && connection.is_test && <TestPayment />}
     </li>
   );
 }
