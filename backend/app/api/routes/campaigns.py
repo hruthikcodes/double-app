@@ -59,7 +59,7 @@ def update_campaign(
     user: OwnerOrAdmin,
     db: DbSession,
 ) -> CampaignOut:
-    campaign = access.campaign_for(db, user, campaign_id)
+    campaign = access.campaign_for(db, user, campaign_id, lock=True)
     svc.update_campaign(db, campaign, body, user, client_ip(request))
     db.commit()
     return svc.campaign_out(db, campaign)
@@ -73,7 +73,7 @@ def change_status(
     user: OwnerOrAdmin,
     db: DbSession,
 ) -> CampaignOut:
-    campaign = access.campaign_for(db, user, campaign_id)
+    campaign = access.campaign_for(db, user, campaign_id, lock=True)
     svc.change_status(db, campaign, body.action, user, client_ip(request))
     db.commit()
     return svc.campaign_out(db, campaign)
@@ -115,7 +115,7 @@ def propose_deal(
     user: OwnerOrAdmin,
     db: DbSession,
 ) -> DealOut:
-    campaign = access.campaign_for(db, user, campaign_id)
+    campaign = access.campaign_for(db, user, campaign_id, lock=True)
     deal = deal_svc.propose(db, campaign, body, user, client_ip(request))
     db.commit()
     return deal_svc.deal_out(db, deal)

@@ -2,20 +2,22 @@
 
 import logging
 import uuid
-from datetime import timedelta
+from datetime import datetime, timedelta
 
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core import clock
+from app.core import clock, passwords
 from app.core.config import get_settings
 from app.core.errors import AppError, conflict
 from app.core.security import (
     create_access_token,
+    create_link_token,
     hash_password,
     needs_rehash,
     new_opaque_token,
+    read_link_token,
     sha256_hex,
     verify_password,
 )
@@ -45,6 +47,13 @@ logger = logging.getLogger("double.auth")
 # (two tabs refreshing at once) rather than token theft.
 REFRESH_REUSE_GRACE = timedelta(seconds=20)
 RESET_EMAILS_PER_HOUR = 3  # so nobody can flood someone else's inbox
+# Wrong passwords in a row before an account's logins pause: 1 minute, then 2, 4… up to 15. This
+# stops guessing from many addresses at once, which limits per address can't. Devices that logged in
+# to the account before skip the pause, so nobody can lock the owner out by guessing on purpose.
+FREE_ATTEMPTS = 10
+KNOWN_DEVICE_FOR = timedelta(days=365)
+MAX_PAUSE = timedelta(minutes=15)
+KEEP_EXPIRED = timedelta(days=7)
 
 
 def _unauthorized(message: str = "Your session has expired. Please log in again.") -> AppError:
@@ -61,6 +70,7 @@ def create_user(
     phone: str | None = None,
 ) -> User:
     email = email.strip().lower()
+    passwords.check(password, email=email, full_name=full_name)
     if db.scalar(select(User.id).where(User.email == email)) is not None:
         raise conflict("An account with this email already exists.", code="email_taken")
     user = User(
@@ -90,11 +100,54 @@ def signup(db: Session, data: SignupIn) -> User:
     )
 
 
-def authenticate(db: Session, email: str, password: str) -> User:
+def _lock_user(db: Session, user_id: uuid.UUID) -> User | None:
+    """Logging in, refreshing a session and changing the password take turns per account, so a
+    session can't slip through while the password changes."""
+    db.flush()  # reading the row again would drop changes that aren't written yet
+    return db.scalar(
+        select(User)
+        .where(User.id == user_id)
+        .with_for_update(key_share=True)
+        .execution_options(populate_existing=True)
+    )
+
+
+def _wrong_password(db: Session, user: User) -> None:
+    user.failed_logins += 1
+    over = user.failed_logins - FREE_ATTEMPTS
+    if over >= 0:
+        pause = min(timedelta(minutes=2 ** min(over, 10)), MAX_PAUSE)
+        user.login_paused_until = clock.now() + pause
+        logger.warning("Logins for user %s paused after repeated wrong passwords", user.id)
+    db.commit()
+
+
+def device_token(user: User) -> str:
+    """Kept in a cookie: "this device has logged in to this account before"."""
+    return create_link_token("device", str(user.id), KNOWN_DEVICE_FOR)
+
+
+def authenticate(db: Session, email: str, password: str, device: str | None = None) -> User:
     user = db.scalar(select(User).where(User.email == email.strip().lower()))
-    valid = verify_password(user.password_hash if user else None, password)
-    if user is None or not valid:
+    checked = user.password_hash if user else None
+    db.commit()  # don't hold a database connection while waiting for the password check
+    valid = verify_password(checked, password)
+    if user is not None:
+        user = _lock_user(db, user.id)
+    known = bool(user and device and read_link_token(device, "device") == str(user.id))
+    paused = user is not None and (user.login_paused_until or clock.now()) > clock.now()
+    if paused and not known:
+        raise AppError(
+            429,
+            "too_many_attempts",
+            "Too many wrong passwords for this account. Wait a few minutes, or reset your "
+            "password.",
+        )
+    if user is not None and not valid and not known:
+        _wrong_password(db, user)
+    if user is None or not valid or user.password_hash != checked:
         raise AppError(401, "invalid_credentials", "Email or password is incorrect.")
+    user.failed_logins, user.login_paused_until = 0, None
     if not user.is_active:
         raise AppError(
             403, "account_disabled", "This account has been disabled. Contact NextBanyan support."
@@ -144,14 +197,26 @@ def revoke_all_for_user(db: Session, user_id: uuid.UUID) -> None:
 
 
 def rotate_refresh(db: Session, raw: str, user_agent: str | None) -> tuple[User, str, str]:
-    row = db.scalar(
-        select(RefreshToken).where(RefreshToken.token_hash == sha256_hex(raw)).with_for_update()
-    )
+    this_token = select(RefreshToken).where(RefreshToken.token_hash == sha256_hex(raw))
+    row = db.scalar(this_token)
+    if row is None:
+        raise _unauthorized()
+    _lock_user(db, row.user_id)
+    row = db.scalar(this_token.execution_options(populate_existing=True))
     if row is None:
         raise _unauthorized()
     now = clock.now()
     if row.revoked_at is not None:
-        benign_race = row.replaced_by_id is not None and now - row.revoked_at < REFRESH_REUSE_GRACE
+        still_logged_in = db.scalar(
+            select(RefreshToken.id)
+            .where(RefreshToken.family_id == row.family_id, RefreshToken.revoked_at.is_(None))
+            .limit(1)
+        )
+        benign_race = (
+            row.replaced_by_id is not None
+            and now - row.revoked_at < REFRESH_REUSE_GRACE
+            and still_logged_in is not None
+        )
         if not benign_race:
             logger.warning("Refresh token reuse detected; revoking family %s", row.family_id)
             revoke_family(db, row.family_id)
@@ -177,15 +242,42 @@ def logout(db: Session, raw_refresh: str | None) -> None:
         return
     row = db.scalar(select(RefreshToken).where(RefreshToken.token_hash == sha256_hex(raw_refresh)))
     if row is not None:
+        _lock_user(db, row.user_id)
         revoke_family(db, row.family_id)
         db.commit()
+
+
+def set_password(db: Session, user: User, new: str) -> None:
+    """Every way of changing a password ends here: all sessions and reset links stop working."""
+    passwords.check(new, email=user.email, full_name=user.full_name)
+    hashed = hash_password(new)
+    _lock_user(db, user.id)
+    now = clock.now()
+    user.password_hash = hashed
+    user.failed_logins, user.login_paused_until = 0, None
+    # Whole seconds, like a token's own start time, so the session that continues isn't cut off.
+    user.sessions_valid_from = now.replace(microsecond=0)
+    revoke_all_for_user(db, user.id)
+    db.execute(
+        update(PasswordResetToken)
+        .where(PasswordResetToken.user_id == user.id, PasswordResetToken.used_at.is_(None))
+        .values(used_at=now)
+    )
 
 
 def change_password(db: Session, user: User, current: str, new: str) -> None:
     if not verify_password(user.password_hash, current):
         raise AppError(400, "wrong_password", "Your current password is incorrect.")
-    user.password_hash = hash_password(new)
-    revoke_all_for_user(db, user.id)
+    set_password(db, user, new)
+
+
+def purge_expired(db: Session, now: datetime) -> int:
+    """Expired sessions and reset links have no use; keep a week of them for questions."""
+    removed = 0
+    for table in (RefreshToken, PasswordResetToken):
+        result = db.execute(delete(table).where(table.expires_at < now - KEEP_EXPIRED))
+        removed += int(getattr(result, "rowcount", 0) or 0)
+    return removed
 
 
 def create_reset_link(db: Session, user: User) -> str:
@@ -255,9 +347,8 @@ def reset_password(db: Session, raw: str, new_password: str) -> None:
     user = db.get(User, row.user_id)
     if user is None or not user.is_active:
         raise AppError(400, "invalid_token", "This reset link is invalid or has expired.")
-    user.password_hash = hash_password(new_password)
     row.used_at = clock.now()
-    revoke_all_for_user(db, user.id)
+    set_password(db, user, new_password)
     db.commit()
 
 

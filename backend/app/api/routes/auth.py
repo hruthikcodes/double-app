@@ -4,6 +4,7 @@ from app.api.deps import ACCESS_COOKIE, REFRESH_COOKIE, CurrentUser, DbSession, 
 from app.core.config import get_settings
 from app.core.errors import AppError
 from app.core.rate_limit import limiter
+from app.models import User
 from app.schemas.auth import (
     ChangePasswordIn,
     ForgotPasswordIn,
@@ -20,6 +21,7 @@ from app.services import mailer, updates
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
+DEVICE_COOKIE = "double_device"
 ACCESS_PATH = "/api"
 REFRESH_PATH = "/api/v1/auth"
 
@@ -41,6 +43,20 @@ def set_session_cookies(response: Response, access: str, refresh: str) -> None:
         max_age=s.refresh_token_days * 86400,
         path=REFRESH_PATH,
         **common,
+    )
+
+
+def remember_device(response: Response, user: User) -> None:
+    s = get_settings()
+    response.set_cookie(
+        DEVICE_COOKIE,
+        auth_service.device_token(user),
+        max_age=int(auth_service.KNOWN_DEVICE_FOR.total_seconds()),
+        path=REFRESH_PATH,
+        httponly=True,
+        secure=s.cookie_secure,
+        samesite="lax",
+        domain=s.cookie_domain,
     )
 
 
@@ -83,10 +99,13 @@ def signup(
 @router.post("/login", response_model=MeOut)
 @limiter.limit("10/minute;100/hour")
 def login(request: Request, response: Response, body: LoginIn, db: DbSession) -> MeOut:
-    user = auth_service.authenticate(db, body.email, body.password)
+    user = auth_service.authenticate(
+        db, body.email, body.password, device=request.cookies.get(DEVICE_COOKIE)
+    )
     access, refresh, _ = auth_service.issue_tokens(db, user, user_agent=_ua(request))
     db.commit()
     set_session_cookies(response, access, refresh)
+    remember_device(response, user)
     return auth_service.build_me(db, user)
 
 

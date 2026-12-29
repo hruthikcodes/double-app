@@ -174,8 +174,7 @@ def add_staff(db: Session, business: Business, data: StaffIn) -> StaffOut:
 
 
 def update_staff(db: Session, business: Business, user: User, data: StaffUpdate) -> StaffOut:
-    from app.core.security import hash_password
-    from app.services.auth import revoke_all_for_user
+    from app.services.auth import revoke_all_for_user, set_password
 
     if data.full_name is not None:
         user.full_name = data.full_name
@@ -184,8 +183,7 @@ def update_staff(db: Session, business: Business, user: User, data: StaffUpdate)
         if not data.is_active:
             revoke_all_for_user(db, user.id)
     if data.password is not None:
-        user.password_hash = hash_password(data.password)
-        revoke_all_for_user(db, user.id)
+        set_password(db, user, data.password)
     if data.branch_ids is not None:
         _validate_branches(db, business, data.branch_ids)
         db.execute(
@@ -219,8 +217,6 @@ def remove_staff(db: Session, business: Business, user: User) -> None:
 def admin_create_business(
     db: Session, data: AdminBusinessCreate, actor: User, ip: str | None
 ) -> tuple[Business, User, str]:
-    from app.core.validators import normalize_indian_phone
-
     password = secrets.token_urlsafe(10)
     owner = create_user(
         db,
@@ -228,7 +224,7 @@ def admin_create_business(
         password=password,
         full_name=data.owner_name,
         role=Role.business_owner,
-        phone=normalize_indian_phone(data.owner_phone) if data.owner_phone else None,
+        phone=data.owner_phone,
     )
     business = create_business(db, owner, data.business)
     add_branch(db, business, data.branch)

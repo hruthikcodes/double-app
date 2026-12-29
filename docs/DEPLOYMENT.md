@@ -214,7 +214,10 @@ own public IP, so test from another machine.
 - Nginx sets `X-Forwarded-For` to the real client address, and Uvicorn trusts it only from
   127.0.0.1. Per-IP limits (5 codes per hour, logins) therefore cannot be dodged with a forged
   header.
-- `/api/docs` is visible to admins only (`DOCS_MODE=admin`).
+- `/api/docs` is visible to admins only (`DOCS_MODE=admin`). Its scripts come from a public CDN,
+  pinned to an exact version and fingerprint in `app/main.py`; a new version needs both updated.
+- Browsers remember for 180 days to use HTTPS only (`Strict-Transport-Security`), so keep the
+  certificate renewing.
 - Cookies are `HttpOnly` and `SameSite=Lax`. They are also `Secure` in production
   (`COOKIE_SECURE=true`), so signing in works only over HTTPS.
 - Nginx accepts TLS 1.2 and 1.3 only.

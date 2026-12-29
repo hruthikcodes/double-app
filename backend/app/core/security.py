@@ -4,7 +4,10 @@ import hashlib
 import hmac
 import math
 import secrets
+import threading
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime, timedelta
 from functools import lru_cache
 from typing import Any
@@ -15,8 +18,15 @@ from argon2.exceptions import InvalidHashError, VerificationError
 
 from app.core import clock
 from app.core.config import get_settings
+from app.core.errors import AppError
 
 JWT_ALGORITHM = "HS256"
+
+# Checking a password takes 19 MB and about a tenth of a second, on purpose. Only a few run at a
+# time, so a flood of logins can't use up a 1 GB server; the rest wait a moment.
+MAX_HASHING = 3
+HASHING_WAIT_SECONDS = 5.0
+_hashing = threading.BoundedSemaphore(MAX_HASHING)
 
 
 @lru_cache
@@ -32,16 +42,32 @@ def _dummy_hash() -> str:
     return _hasher().hash(secrets.token_urlsafe(16))
 
 
+@contextmanager
+def _hashing_turn() -> Iterator[None]:
+    if not _hashing.acquire(timeout=HASHING_WAIT_SECONDS):
+        raise AppError(
+            503, "busy", "Many people are logging in right now. Try again in a few seconds."
+        )
+    try:
+        yield
+    finally:
+        _hashing.release()
+
+
 def hash_password(password: str) -> str:
-    return _hasher().hash(password)
+    with _hashing_turn():
+        return _hasher().hash(password)
 
 
 def verify_password(password_hash: str | None, password: str) -> bool:
     """Constant-ish time: hashes against a dummy when the user doesn't exist."""
-    try:
-        return _hasher().verify(password_hash or _dummy_hash(), password) and bool(password_hash)
-    except (VerificationError, InvalidHashError):
-        return False
+    with _hashing_turn():
+        try:
+            return _hasher().verify(password_hash or _dummy_hash(), password) and bool(
+                password_hash
+            )
+        except (VerificationError, InvalidHashError):
+            return False
 
 
 def needs_rehash(password_hash: str) -> bool:

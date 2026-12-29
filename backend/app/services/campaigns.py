@@ -6,8 +6,8 @@ from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core import clock
-from app.core.errors import AppError, forbidden
-from app.models import Branch, Business, Campaign, City, Deal, Locality, User
+from app.core.errors import AppError, conflict, forbidden
+from app.models import Branch, Business, Campaign, City, Deal, Locality, Redemption, User
 from app.models.enums import BusinessStatus, CampaignStatus, DealStatus, Role
 from app.schemas.campaign import (
     BranchBrief,
@@ -138,6 +138,14 @@ def update_campaign(
     ends = changes.get("ends_at", campaign.ends_at)
     if ends <= starts:
         raise AppError(422, "validation_error", "The end date must be after the start date.")
+    if changes.get("refund_window_days", 0) > campaign.refund_window_days and db.scalar(
+        select(Redemption.id).where(Redemption.campaign_id == campaign.id).limit(1)
+    ):
+        raise conflict(
+            "Bills were already recorded with the current refund window, so it can't be made "
+            "longer.",
+            code="refund_window_fixed",
+        )
     for key in ("target_age_brackets", "niches"):
         if key in changes:
             changes[key] = [getattr(v, "value", v) for v in dict.fromkeys(changes[key])]

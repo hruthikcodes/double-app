@@ -205,6 +205,8 @@ def update_profile(
     if "home_city_id" in changes:
         _check_city(db, changes["home_city_id"])
     old_handle, old_type = profile.handle, profile.account_type
+    old_account = (profile.handle, profile.platform, profile.profile_url)
+    approved = profile.approved_numbers or _numbers(profile)
     required = {
         "display_name",
         "handle",
@@ -221,8 +223,9 @@ def update_profile(
         if field in ("niches", "languages"):
             value = list(dict.fromkeys(v.value if hasattr(v, "value") else v for v in value))
         setattr(profile, field, value)
-    if profile.handle != old_handle and profile.ownership_verified_at is not None:
-        # The bio code was checked on the old handle; check it again on the new one.
+    moved = (profile.handle, profile.platform, profile.profile_url) != old_account
+    if moved and profile.ownership_verified_at is not None:
+        # The bio code was checked on the old account; check it again on the new one.
         profile.ownership_verified_at = None
         audit.record(
             db,
@@ -234,7 +237,49 @@ def update_profile(
         )
     if profile.account_type != old_type:
         _account_type_changed(db, profile, old_type, actor)
+    if profile.verification_status == VerificationStatus.verified:
+        profile.approved_numbers = approved
+        if moved:
+            _send_back_for_review(
+                db,
+                profile,
+                actor,
+                "Your handle, platform or profile link changed; waiting for the NextBanyan team "
+                "to re-check.",
+                "account",
+            )
+        elif risen := _risen_numbers(profile, approved):
+            _send_back_for_review(
+                db,
+                profile,
+                actor,
+                f"Your {' and '.join(risen)} went up a lot. Upload a new insights screenshot; the "
+                "NextBanyan team will re-check.",
+                "numbers",
+            )
     return profile
+
+
+# Brands choose and pay by these, so "verified" has to mean the team saw them.
+CHECKED_NUMBERS = {
+    "follower_count": "follower count",
+    "median_reach": "reach",
+    "avg_shares": "shares per post",
+}
+NORMAL_GROWTH = 1.25
+
+
+def _numbers(profile: InfluencerProfile) -> dict[str, int]:
+    return {field: getattr(profile, field) or 0 for field in CHECKED_NUMBERS}
+
+
+def _risen_numbers(profile: InfluencerProfile, approved: dict[str, int]) -> list[str]:
+    """Which numbers are now far above what the team approved. Growing a little is normal."""
+    return [
+        CHECKED_NUMBERS[field]
+        for field, value in _numbers(profile).items()
+        if value > approved.get(field, 0) * NORMAL_GROWTH
+    ]
 
 
 def _has_evidence(profile: InfluencerProfile) -> bool:
@@ -500,6 +545,8 @@ def decide_verification(
     profile.verification_status = VerificationStatus(decision.status)
     profile.verification_note = decision.note
     profile.verified_at = clock.now() if decision.status == "verified" else None
+    if decision.status == "verified":
+        profile.approved_numbers = _numbers(profile)
     audit.record(
         db,
         actor_id=actor.id,

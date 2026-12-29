@@ -19,6 +19,11 @@ class User(IdMixin, TimestampMixin, Base):
     is_active: Mapped[bool] = mapped_column(default=True, server_default=true())
     last_login_at: Mapped[datetime | None]
     email_verified_at: Mapped[datetime | None]  # when they used the link we emailed
+    # Wrong passwords since the last good one, and until when logging in is paused because of them.
+    failed_logins: Mapped[int] = mapped_column(default=0, server_default="0")
+    login_paused_until: Mapped[datetime | None]
+    # Sessions started before this don't count any more (set when the password changes).
+    sessions_valid_from: Mapped[datetime | None]
 
 
 class RefreshToken(IdMixin, TimestampMixin, Base):

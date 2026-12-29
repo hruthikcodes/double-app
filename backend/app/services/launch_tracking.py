@@ -37,6 +37,7 @@ VISITOR_COOKIE = "dbl_vid"
 TRACKING_CODE_LENGTH = 8
 DEDUPE_WINDOW = timedelta(hours=24)
 BURST_PER_MINUTE = 20
+KEPT_INVALID_PER_HOUR = 100  # from one IP on one link, so a flood can't fill the disk
 LIVE_STATUSES = (BookingStatus.published, BookingStatus.verified, BookingStatus.completed)
 BOT_UA = re.compile(
     r"bot|crawl|spider|slurp|preview|facebookexternalhit|whatsapp|telegram|discord|slack"
@@ -99,7 +100,8 @@ def record_click(
     ip: str | None,
     user_agent: str | None,
     visitor_id: str | None,
-) -> LaunchClick:
+) -> LaunchClick | None:
+    """The stored click, or None when this address already has plenty of clicks that don't count."""
     now = clock.now()
     ip_h = hmac_hash(ip, "launch_ip") if ip else None
     ua_h = hmac_hash(user_agent, "launch_ua") if user_agent else None
@@ -140,6 +142,19 @@ def record_click(
             )
             if (recent or 0) >= BURST_PER_MINUTE:
                 reason = "burst"
+    if reason is not None:
+        kept = db.scalar(
+            select(func.count())
+            .select_from(LaunchClick)
+            .where(
+                LaunchClick.booking_id == booking.id,
+                LaunchClick.ip_hash == ip_h,
+                LaunchClick.valid.is_(False),
+                LaunchClick.created_at >= now - timedelta(hours=1),
+            )
+        )
+        if (kept or 0) >= KEPT_INVALID_PER_HOUR:
+            return None
     click = LaunchClick(
         booking_id=booking.id,
         valid=reason is None,

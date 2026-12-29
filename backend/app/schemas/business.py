@@ -6,7 +6,7 @@ from typing import Annotated
 from pydantic import AfterValidator, BaseModel, Field, StringConstraints
 
 from app.models.enums import BusinessCategory, BusinessStatus, PricingPlan
-from app.schemas.auth import Email, Name, Password
+from app.schemas.auth import Email, Name, OptionalPhone, Password
 from app.schemas.common import ORMModel
 from app.schemas.geo import LocalityOut
 
@@ -119,7 +119,7 @@ class AdminBusinessCreate(BaseModel):
 
     owner_email: Email
     owner_name: Name
-    owner_phone: str | None = None
+    owner_phone: OptionalPhone = None
     business: BusinessIn
     branch: BranchIn
 

@@ -41,6 +41,8 @@ def get_optional_user(request: Request, db: DbSession) -> User | None:
     user = db.get(User, user_id)
     if user is None or not user.is_active:
         return None
+    if user.sessions_valid_from and claims.get("iat", 0) < user.sessions_valid_from.timestamp():
+        return None  # from before the password changed
     return user
 
 

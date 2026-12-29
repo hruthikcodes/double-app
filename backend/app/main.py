@@ -6,7 +6,6 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.responses import HTMLResponse, JSONResponse
 from slowapi.errors import RateLimitExceeded
 
@@ -38,6 +37,25 @@ async def _lifespan(_: FastAPI) -> AsyncIterator[None]:
     yield
     if stop_updates is not None:
         stop_updates()
+
+
+# The browser refuses these files if they ever differ from the ones checked here (`integrity`).
+SWAGGER = "https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.36.0"
+DOCS_PAGE = f"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>NextBanyan API docs</title>
+<link rel="stylesheet" href="{SWAGGER}/swagger-ui.css" crossorigin="anonymous"
+  integrity="sha384-z/AtSaOHGn5MJ5auAHXUypohywlIWLBZo1jeGmhdpVIbCnFhxAH92cwdV41oyINc">
+</head>
+<body>
+<div id="swagger-ui"></div>
+<script src="{SWAGGER}/swagger-ui-bundle.js" crossorigin="anonymous"
+  integrity="sha384-fUpRgC19yPykTqzdrUbdAg8NTiu16NEKf9U12J+IJWCg8/1mEI8f2+PEIz60Wyd+"></script>
+<script>SwaggerUIBundle({{ url: "/api/openapi.json", dom_id: "#swagger-ui" }});</script>
+</body>
+</html>"""
 
 
 def create_app() -> FastAPI:
@@ -77,7 +95,7 @@ def create_app() -> FastAPI:
     def docs(request: Request) -> HTMLResponse:
         if not _docs_allowed(request):
             raise AppError(404, "not_found", "Not found.")
-        return get_swagger_ui_html(openapi_url="/api/openapi.json", title="NextBanyan API docs")
+        return HTMLResponse(DOCS_PAGE)
 
     return app
 

@@ -135,7 +135,7 @@ def test_account_type_change_sends_verified_page_back_to_queue(
 
     res = c.patch(
         "/api/v1/influencers/me",
-        json={"languages": ["telugu"], "median_reach": 40000, "content_rating": "mature"},
+        json={"languages": ["telugu"], "content_rating": "mature"},
     )
     assert res.json()["verification_status"] == "verified"
 

@@ -212,18 +212,32 @@ Setting the services up: [`CONNECTIONS.md`](CONNECTIONS.md).
 ## Auth and sessions
 
 - Passwords: argon2id (m=19 MiB, t=2, p=1 — OWASP baseline, sized for a 1 GB server). Unknown
-  emails still run a dummy verification so response timing doesn't reveal accounts.
+  emails still run a dummy verification so response timing doesn't reveal accounts. Three checks run
+  at a time; the rest queue, so a flood of logins can't use up the memory. `core/passwords.py`
+  refuses the obvious ones ("Welcome@123", the person's own name).
+- Guessing: after 10 wrong passwords in a row an account's logins pause for 1 to 15 minutes. Devices
+  that logged in before carry a signed cookie (`double_device`) and skip the pause, so nobody can
+  lock an owner out on purpose.
 - **Access token:** HS256 JWT (15 min) in the httpOnly cookie `double_access` (`Path=/api`,
   `SameSite=Lax`, `Secure` once HTTPS is on). Expiry is checked against `app.core.clock`.
 - **Refresh token:** opaque random string in `double_refresh` (`Path=/api/v1/auth`, 30 days);
   only its SHA-256 is stored. Every refresh rotates it. Presenting a rotated token again revokes the
   whole token family (theft detection), except within a 20-second grace window that covers two
   tabs refreshing at once.
-- Change/reset password revokes all refresh tokens. Reset links are emailed (three an hour at
+- Every password change goes through `set_password`: it revokes all refresh tokens and reset links,
+  and `sessions_valid_from` ends access tokens at once. Logging in, refreshing and changing a
+  password lock the user's row, so no session slips through in between. Reset links are emailed (three an hour at
   most); until email is set up, admins create them with `double-manage reset-link`. Links carry
   their token after a `#`, so it never reaches a server log.
 - Rate limits (slowapi, per process): signup, login, refresh, forgot/reset password; code issuing
   and redeeming get DB-backed limits too.
+
+## What "verified" promises
+
+Brands choose and pay by a creator's handle and numbers, so the badge covers exactly what the team
+saw. A new handle, platform or profile link needs a new check (ownership too). So do audience
+changes, and follower, reach or share numbers more than 25% above the last approved ones
+(`approved_numbers`), however small the steps.
 
 ## Authorisation
 

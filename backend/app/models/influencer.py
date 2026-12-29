@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import BigInteger, CheckConstraint, ForeignKey, String, Text, UniqueConstraint, text
 from sqlalchemy.dialects.postgresql import ARRAY
@@ -87,6 +88,8 @@ class InfluencerProfile(IdMixin, TimestampMixin, Base):
     insights_screenshot_path: Mapped[str | None] = mapped_column(String(300))
     submitted_at: Mapped[datetime | None]  # set when the insights screenshot is uploaded
     verified_at: Mapped[datetime | None]
+    # The self-reported numbers when the team last approved them; large rises are checked again.
+    approved_numbers: Mapped[dict[str, Any] | None]
 
     city_shares: Mapped[list["AudienceCityShare"]] = relationship(
         cascade="all, delete-orphan", lazy="selectin"
