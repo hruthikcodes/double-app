@@ -50,7 +50,8 @@ def test_phone_rejects_invalid(raw: str) -> None:
 def test_handles_and_slugs() -> None:
     assert normalize_handle("@FoodieRaj") == "foodieraj"
     assert normalize_handle("hyd.eats_99") == "hyd.eats_99"
-    for bad in ["ab", "_raj", "raj.", "raj kumar", "x" * 31]:
+    assert normalize_handle("_raj_") == "_raj_"  # common on Instagram
+    for bad in ["ab", ".raj", "raj.", "raj kumar", "x" * 31]:
         with pytest.raises(ValueError):
             normalize_handle(bad)
     assert slugify("Café Mocha") == "cafe-mocha"

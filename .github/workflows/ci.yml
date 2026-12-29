@@ -1,4 +1,4 @@
-# CI for Double: backend (ruff, migrations, pytest on PostgreSQL 16), frontend (typecheck, lint,
+# CI for NextBanyan: backend (ruff, migrations, pytest on PostgreSQL 16), frontend (typecheck, lint,
 # build) and the deploy scripts (shellcheck) on every push and pull request.
 # Deploying is manual: Actions → CI → "Run workflow" on main (with "Deploy to the server" ticked)
 # runs the checks, then SSHes into the server and runs deploy/scripts/deploy.sh.
@@ -69,7 +69,15 @@ jobs:
           uv run alembic upgrade head
           uv run alembic check
       - name: Tests
-        run: uv run pytest
+        id: tests
+        shell: bash  # with pipefail, so a failure isn't hidden by tee
+        run: uv run pytest -rfE --tb=short | tee "$RUNNER_TEMP/pytest.log"
+      - name: Show the failures on the run's summary page
+        if: failure() && steps.tests.conclusion == 'failure'
+        run: |
+          list=$(grep -E '^(FAILED|ERROR|E  )' "$RUNNER_TEMP/pytest.log" | cut -c1-300 | tail -60 |
+            sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+          echo "::error title=Failing tests::$list"
 
   frontend:
     name: Frontend (typecheck, lint, build)
