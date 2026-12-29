@@ -210,7 +210,7 @@ own public IP, so test from another machine.
 - Nginx sends a strict Content-Security-Policy, `X-Frame-Options: DENY`, `nosniff`, a referrer
   policy, a permissions policy (camera only for this site, used by the QR scanner) and COOP. It
   limits `/api` to 20 requests/s per IP (burst 40) and request bodies to 6 MB; the app allows
-  5 MB uploads.
+  5 MB uploads. Hidden files (`.env`, `.git`) are never served.
 - Nginx sets `X-Forwarded-For` to the real client address, and Uvicorn trusts it only from
   127.0.0.1. Per-IP limits (5 codes per hour, logins) therefore cannot be dodged with a forged
   header.
