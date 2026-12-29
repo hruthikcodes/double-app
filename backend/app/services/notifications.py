@@ -1,12 +1,10 @@
 """In-app notifications.
 
-Every notification is stored as a row (the in-app channel). Extra delivery channels such as
-email (Oracle Email Delivery) can be added later by registering an object with a
-`deliver(notification, user)` method in `CHANNELS`; nothing else needs to change.
+Every notification is stored as a row. People who turned on email or WhatsApp updates get the new,
+unread ones there too: `app.jobs.deliver` picks them up, so nothing here waits for a mail server.
 """
 
 import uuid
-from typing import Protocol
 
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
@@ -15,12 +13,7 @@ from app.core import clock
 from app.models import Notification, User
 from app.models.enums import Role
 
-
-class NotificationChannel(Protocol):
-    def deliver(self, notification: Notification, user: User) -> None: ...
-
-
-CHANNELS: list[NotificationChannel] = []
+TITLE_LENGTH = 140  # the column's length; titles often hold a campaign's own title
 
 
 def notify(
@@ -31,13 +24,10 @@ def notify(
     body: str = "",
     link: str | None = None,
 ) -> Notification:
+    if len(title) > TITLE_LENGTH:
+        title = title[: TITLE_LENGTH - 1].rstrip() + "…"
     n = Notification(user_id=user_id, type=type_, title=title, body=body, link=link)
     db.add(n)
-    if CHANNELS:
-        user = db.get(User, user_id)
-        if user is not None:
-            for channel in CHANNELS:
-                channel.deliver(n, user)
     return n
 
 

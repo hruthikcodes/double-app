@@ -49,6 +49,22 @@ class Settings(BaseSettings):
     upload_dir: Path = BACKEND_DIR.parent / "uploads"
     max_upload_bytes: int = 5 * 1024 * 1024
 
+    # Email updates: off until SMTP_HOST and SMTP_FROM are set
+    smtp_host: str = ""
+    smtp_port: int = 587  # 587 upgrades to TLS, 465 starts with it; nothing is sent unencrypted
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_from: str = ""  # NextBanyan <updates@nextbanyan.in>
+
+    # WhatsApp updates (Meta's Cloud API): off until the first five are set
+    whatsapp_number: str = ""  # the number people write to, with country code
+    whatsapp_phone_number_id: str = ""
+    whatsapp_token: str = ""
+    whatsapp_app_secret: str = ""
+    whatsapp_verify_token: str = ""
+    whatsapp_template: str = "account_update"
+    whatsapp_language: str = "en"
+
     # Fraud checks
     staff_velocity_limit: int = 10  # flag when one staff user redeems more than N codes in 10 min
     fast_redeem_seconds: int = 60

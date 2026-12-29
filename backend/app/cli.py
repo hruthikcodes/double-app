@@ -2,6 +2,7 @@
 
 uv run python -m app.cli seed                       # cities, localities, settings
 uv run python -m app.cli create-admin --email a@b.c --name "Asha"
+uv run python -m app.cli reset-link --email a@b.c   # one-time link to choose a new password
 uv run python -m app.cli verify                     # run the verification job once
 uv run python -m app.cli demo [--with-activity]     # demo accounts (logins saved outside the repo)
 """
@@ -55,6 +56,35 @@ def _cmd_create_admin(args: argparse.Namespace) -> int:
         print(f"Admin created: {user.email}")
     if generated:
         print(f"Generated password (shown once): {password}")
+    return 0
+
+
+def _cmd_reset_link(args: argparse.Namespace) -> int:
+    from sqlalchemy import select
+
+    from app.core.config import get_settings
+    from app.models import User
+    from app.services import audit
+    from app.services.auth import create_reset_link
+
+    with session_factory()() as db:
+        user = db.scalar(select(User).where(User.email == args.email.strip().lower()))
+        if user is None or not user.is_active:
+            print("No active account has that email.", file=sys.stderr)
+            return 1
+        link = create_reset_link(db, user)
+        audit.record(
+            db,
+            actor_id=None,
+            action="user.reset_link_created",
+            entity_type="user",
+            entity_id=user.id,
+            data={"by": "command line"},
+        )
+        db.commit()
+    minutes = get_settings().password_reset_minutes
+    print(f"Send this only to {user.full_name} ({user.email}). It works once, for {minutes} min:")
+    print(link)
     return 0
 
 
@@ -130,6 +160,12 @@ def main(argv: list[str] | None = None) -> int:
     admin.add_argument("--password", help="Prompted for if omitted")
     admin.add_argument("--generate-password", action="store_true")
 
+    reset = sub.add_parser(
+        "reset-link",
+        help="Create a one-time link for someone who forgot their password",
+    )
+    reset.add_argument("--email", required=True)
+
     sub.add_parser("verify", help="Run the redemption verification job once")
 
     demo = sub.add_parser(
@@ -158,6 +194,7 @@ def main(argv: list[str] | None = None) -> int:
     handlers = {
         "seed": _cmd_seed,
         "create-admin": _cmd_create_admin,
+        "reset-link": _cmd_reset_link,
         "verify": _cmd_verify,
         "demo": _cmd_demo,
     }

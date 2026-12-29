@@ -15,6 +15,8 @@ const LoginPage = lazy(() => import("@/pages/auth/LoginPage"));
 const SignupPage = lazy(() => import("@/pages/auth/SignupPage"));
 const ForgotPasswordPage = lazy(() => import("@/pages/auth/ForgotPasswordPage"));
 const ResetPasswordPage = lazy(() => import("@/pages/auth/ResetPasswordPage"));
+const ConfirmEmailPage = lazy(() => import("@/pages/auth/EmailLinkPages").then((m) => ({ default: m.ConfirmEmailPage })));
+const UnsubscribePage = lazy(() => import("@/pages/auth/EmailLinkPages").then((m) => ({ default: m.UnsubscribePage })));
 const DashboardPage = lazy(() => import("@/pages/app/DashboardPage"));
 const AccountPage = lazy(() => import("@/pages/app/AccountPage"));
 const NotificationsPage = lazy(() => import("@/pages/app/NotificationsPage"));
@@ -93,6 +95,8 @@ export default function App() {
         <Route path="/signup" element={<SignupPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
+        <Route path="/confirm-email" element={<ConfirmEmailPage />} />
+        <Route path="/unsubscribe" element={<UnsubscribePage />} />
         <Route path="/o/:slug" element={<OfferPage />} />
         <Route path="/i/:handle" element={<PublicProfilePage />} />
 

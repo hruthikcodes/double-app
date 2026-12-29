@@ -17,6 +17,7 @@ from app.api.routes import (
     reports,
     settlements,
     tracking,
+    webhooks,
 )
 
 api_router = APIRouter(prefix="/api/v1")
@@ -36,6 +37,7 @@ for module in (
     tracking,
     public,
     notifications,
+    webhooks,
     admin,
 ):
     api_router.include_router(module.router)

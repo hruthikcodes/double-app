@@ -8,7 +8,9 @@ from sqlalchemy import func, select
 
 from app.api.deps import AdminUser, DbSession, client_ip
 from app.api.routes.businesses import business_out
-from app.core.errors import AppError, not_found
+from app.core.errors import AppError, DeliveryError, not_found
+from app.core.rate_limit import limiter
+from app.jobs import deliver
 from app.jobs.verify import run_verification
 from app.models import (
     AuditLog,
@@ -27,7 +29,14 @@ from app.models.enums import (
     RedemptionStatus,
     VerificationStatus,
 )
-from app.schemas.admin import AuditEntry, LeadOut, LeadUpdate, SettingOut, SettingsUpdate
+from app.schemas.admin import (
+    AuditEntry,
+    ConnectionOut,
+    LeadOut,
+    LeadUpdate,
+    SettingOut,
+    SettingsUpdate,
+)
 from app.schemas.business import (
     AdminBusinessCreate,
     AdminBusinessCreated,
@@ -37,7 +46,7 @@ from app.schemas.business import (
     BusinessStatusUpdate,
     PricingPlanUpdate,
 )
-from app.schemas.common import Page, PageParams, page_params, paginate
+from app.schemas.common import Message, Page, PageParams, page_params, paginate
 from app.schemas.finance import InvoiceCreate, InvoiceListItem, InvoiceOut
 from app.schemas.influencer import (
     AdminInfluencerListItem,
@@ -48,7 +57,7 @@ from app.schemas.influencer import (
 from app.schemas.launch import LaunchQueue
 from app.schemas.redemption import RedemptionOut, ReviewIn, VerifyResult
 from app.schemas.report import AdminOverview
-from app.services import audit, launch_reports, platform_settings, reports
+from app.services import audit, launch_reports, mailer, platform_settings, reports, updates
 from app.services import businesses as business_svc
 from app.services import influencers as influencer_svc
 from app.services import invoices as invoice_svc
@@ -257,6 +266,35 @@ def _settings_out(db: DbSession) -> list[SettingOut]:
         )
         for key, spec in platform_settings.SPECS.items()
     ]
+
+
+@router.get("/connections", response_model=list[ConnectionOut])
+def connections(_: AdminUser) -> list[ConnectionOut]:
+    """Which outside services are set up (keys live in the server's .env, never here)."""
+    return [
+        ConnectionOut(key=kind.value, is_on=is_on(), problem=deliver.problems.get(kind))
+        for kind, is_on in deliver.SERVICES.items()
+    ]
+
+
+@router.post("/connections/email/test", response_model=Message)
+@limiter.limit("5/minute")
+def send_test_email(request: Request, admin: AdminUser) -> Message:
+    if not mailer.enabled():
+        raise AppError(409, "email_off", "Email isn't set up yet.")
+    try:
+        mailer.send(
+            mailer.Email(
+                to=admin.email,
+                subject="Email from NextBanyan works",
+                heading="Email works",
+                intro="People who confirm their address can now get updates by email.",
+                button=("Open settings", updates.site_url("/admin/settings")),
+            )
+        )
+    except DeliveryError as exc:
+        raise AppError(502, "email_failed", f"The email wasn't sent. {exc}") from exc
+    return Message(message=f"Sent to {admin.email}.")
 
 
 @router.get("/settings", response_model=list[SettingOut])

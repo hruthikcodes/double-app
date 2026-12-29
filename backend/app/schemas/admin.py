@@ -19,6 +19,14 @@ class SettingOut(BaseModel):
     help: str
 
 
+class ConnectionOut(BaseModel):
+    """An outside service the platform can use."""
+
+    key: str
+    is_on: bool
+    problem: str | None = None  # the last error, until it works again
+
+
 class SettingsUpdate(BaseModel):
     values: dict[str, int]
 

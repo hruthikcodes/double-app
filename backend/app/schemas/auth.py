@@ -13,6 +13,7 @@ from app.models.enums import (
     VerificationStatus,
 )
 from app.schemas.common import ORMModel
+from app.schemas.updates import UpdatesOut
 
 Password = Annotated[str, Field(min_length=8, max_length=128)]
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
@@ -103,3 +104,4 @@ class MeOut(BaseModel):
     influencer: InfluencerBrief | None = None
     staff_branches: list[StaffBranchBrief] = []
     unread_notifications: int = 0
+    updates: UpdatesOut = UpdatesOut()

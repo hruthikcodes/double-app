@@ -2,6 +2,7 @@
 
 import hashlib
 import hmac
+import math
 import secrets
 import uuid
 from datetime import datetime, timedelta
@@ -61,26 +62,50 @@ def create_access_token(user_id: uuid.UUID, role: str) -> tuple[str, datetime]:
     return jwt.encode(payload, s.secret_key, algorithm=JWT_ALGORITHM), expires
 
 
-def decode_access_token(token: str) -> dict[str, Any] | None:
-    """Return the claims if the signature is valid and the token hasn't expired (per `clock`)."""
+def _decode(token: str, *, require: list[str]) -> dict[str, Any] | None:
+    """The claims, if the signature is ours. Callers check the times against `clock`, because
+    tests move it."""
     try:
         payload: dict[str, Any] = jwt.decode(
             token,
             get_settings().secret_key,
             algorithms=[JWT_ALGORITHM],
-            # Time claims are checked against `clock` below (tests move the clock).
             options={
                 "verify_exp": False,
                 "verify_iat": False,
                 "verify_nbf": False,
-                "require": ["sub", "exp", "typ"],
+                "require": require,
             },
         )
     except jwt.PyJWTError:
         return None
-    if payload.get("typ") != "access" or payload["exp"] <= clock.now().timestamp():
-        return None
     return payload
+
+
+def decode_access_token(token: str) -> dict[str, Any] | None:
+    """Return the claims if the signature is valid and the token hasn't expired (per `clock`)."""
+    payload = _decode(token, require=["sub", "exp", "typ"])
+    if payload is None or payload["typ"] != "access":
+        return None
+    return payload if payload["exp"] > clock.now().timestamp() else None
+
+
+def create_link_token(purpose: str, subject: str, lifetime: timedelta | None = None) -> str:
+    """A signed token for a link in an email. `purpose` keeps it from working anywhere else."""
+    payload: dict[str, Any] = {"sub": subject, "typ": purpose}
+    if lifetime is not None:
+        payload["exp"] = int((clock.now() + lifetime).timestamp())
+    return jwt.encode(payload, get_settings().secret_key, algorithm=JWT_ALGORITHM)
+
+
+def read_link_token(token: str, purpose: str) -> str | None:
+    """The token's subject, if we signed it for this purpose and it hasn't expired."""
+    payload = _decode(token, require=["sub", "typ"])
+    if payload is None or payload["typ"] != purpose:
+        return None
+    if payload.get("exp", math.inf) <= clock.now().timestamp():
+        return None
+    return str(payload["sub"])
 
 
 def new_opaque_token() -> str:

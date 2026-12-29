@@ -10,6 +10,13 @@ class Role(StrEnum):
     influencer = "influencer"
 
 
+class ChannelKind(StrEnum):
+    """Where notifications can go besides the app."""
+
+    email = "email"
+    whatsapp = "whatsapp"
+
+
 class BusinessCategory(StrEnum):
     # Local businesses (Local Promotions: branches, codes, commission per bill)
     cafe = "cafe"

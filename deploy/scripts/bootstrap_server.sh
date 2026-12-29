@@ -168,4 +168,4 @@ if body=$(curl -fsS --max-time 5 "https://$public_host/api/health" 2>/dev/null);
 else
     warn "https://$public_host/api/health did not answer from the server itself; try it from your computer."
 fi
-log "Double is live at https://$public_host"
+log "NextBanyan is live at https://$public_host"

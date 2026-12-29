@@ -125,7 +125,6 @@ safeguards and pricing. The home page introduces the three products.
 - **Instagram Graph API** for publishing and insights: needs a Meta app and review.
 - **Payment gateway and automated payouts** (e.g. RazorpayX): talk to a CA first about GST on the
   full invoice and TDS on page payouts; collect PAN when payouts cross the TDS threshold.
-- **Email/WhatsApp notifications.** In-app only, like the rest of NextBanyan.
 
 ## Running it locally
 

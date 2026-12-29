@@ -2,6 +2,7 @@ import { Link } from "react-router";
 
 import { Alert, ButtonLink, Card, CardHeader, PageHeader, QueryState, Stat, StatusBadge } from "@/components/ui";
 import { useMe } from "@/features/auth/api";
+import { ConfirmEmailNotice } from "@/features/auth/UpdatesCard";
 import { useMyBusiness } from "@/features/business/api";
 import { useDeals } from "@/features/deals/api";
 import { DealRow } from "@/features/deals/DealRow";
@@ -60,9 +61,12 @@ function DealList({
 export default function DashboardPage() {
   const me = useMe();
   const role = me.data?.user.role;
-  if (role === "business_owner") return <OwnerHome />;
-  if (role === "influencer") return <InfluencerHome />;
-  return <StaffHome />;
+  return (
+    <>
+      <ConfirmEmailNotice />
+      {role === "business_owner" ? <OwnerHome /> : role === "influencer" ? <InfluencerHome /> : <StaffHome />}
+    </>
+  );
 }
 
 function LaunchSummary({ brand }: { brand: boolean }) {

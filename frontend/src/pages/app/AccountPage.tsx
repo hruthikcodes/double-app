@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { Alert, Badge, Button, Card, CardHeader, PageHeader, TextField, useToast } from "@/components/ui";
 import { useChangePassword, useLogout, useMe, useUpdateAccount } from "@/features/auth/api";
+import { UpdatesCard } from "@/features/auth/UpdatesCard";
 import { errorMessage } from "@/lib/api";
 
 const ROLE_LABEL = {
@@ -67,6 +68,7 @@ export default function AccountPage() {
             </Button>
           </form>
         </Card>
+        <UpdatesCard />
         <Card>
           <CardHeader title="Change password" description="Other devices will be signed out." />
           <form

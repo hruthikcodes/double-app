@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router";
 
 import { Button, Card, EmptyState, PageHeader, Pager, QueryState } from "@/components/ui";
+import { ConfirmEmailNotice } from "@/features/auth/UpdatesCard";
 import { useMarkRead, useNotifications } from "@/features/notifications/api";
 import { formatDateTime } from "@/lib/format";
 import type { Notification } from "@/lib/types";
@@ -28,6 +29,7 @@ export default function NotificationsPage() {
           </Button>
         }
       />
+      <ConfirmEmailNotice />
       <QueryState query={query}>
         {(data) =>
           data.items.length === 0 ? (

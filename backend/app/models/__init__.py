@@ -25,6 +25,7 @@ from app.models.launch import (
     PageGroup,
 )
 from app.models.misc import AuditLog, Lead, Notification, PlatformSetting
+from app.models.updates import UpdateChannel
 from app.models.user import PasswordResetToken, RefreshToken, User
 
 __all__ = [
@@ -62,5 +63,6 @@ __all__ = [
     "PortfolioImage",
     "Redemption",
     "RefreshToken",
+    "UpdateChannel",
     "User",
 ]

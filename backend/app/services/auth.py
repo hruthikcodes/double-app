@@ -37,13 +37,14 @@ from app.schemas.auth import (
     StaffBranchBrief,
     UserOut,
 )
-from app.services import notifications
+from app.services import audit, mailer, notifications, updates
 
 logger = logging.getLogger("double.auth")
 
 # A rotated refresh token presented again within this window is treated as a benign race
 # (two tabs refreshing at once) rather than token theft.
 REFRESH_REUSE_GRACE = timedelta(seconds=20)
+RESET_EMAILS_PER_HOUR = 3  # so nobody can flood someone else's inbox
 
 
 def _unauthorized(message: str = "Your session has expired. Please log in again.") -> AppError:
@@ -187,11 +188,9 @@ def change_password(db: Session, user: User, current: str, new: str) -> None:
     revoke_all_for_user(db, user.id)
 
 
-def request_password_reset(db: Session, email: str) -> None:
-    """v1: no email yet. The reset link is written to the API log and admins get a note."""
-    user = db.scalar(select(User).where(User.email == email.strip().lower()))
-    if user is None or not user.is_active:
-        return
+def create_reset_link(db: Session, user: User) -> str:
+    """A one-time link to choose a new password. Whoever holds it can take over the account, so
+    it's only ever sent to its owner: never logged, never shown in the app."""
     raw = new_opaque_token()
     db.add(
         PasswordResetToken(
@@ -200,17 +199,47 @@ def request_password_reset(db: Session, email: str) -> None:
             expires_at=clock.now() + timedelta(minutes=get_settings().password_reset_minutes),
         )
     )
-    link = f"{get_settings().public_base_url.rstrip('/')}/reset-password?token={raw}"
-    logger.warning("Password reset link for %s: %s", user.email, link)
+    # After a #, so the token isn't sent to our server (and its access log) when the page opens.
+    return updates.site_url(f"/reset-password#token={raw}")
+
+
+def request_password_reset(db: Session, email: str) -> mailer.Email | None:
+    """The email to send, if any. Without email set up, admins are asked to help instead."""
+    user = db.scalar(select(User).where(User.email == email.strip().lower()))
+    if user is None or not user.is_active:
+        return None
+    asked = "password_reset_requested"
+    if mailer.enabled():
+        recent = db.scalar(
+            select(func.count())
+            .select_from(PasswordResetToken)
+            .where(
+                PasswordResetToken.user_id == user.id,
+                PasswordResetToken.created_at > clock.now() - timedelta(hours=1),
+            )
+        )
+        if (recent or 0) >= RESET_EMAILS_PER_HOUR:
+            return None
+        minutes = get_settings().password_reset_minutes
+        message = mailer.Email(
+            to=user.email,
+            subject="Reset your NextBanyan password",
+            heading="Choose a new password",
+            intro=f"This link works once, for {minutes} minutes.",
+            button=("Choose a new password", create_reset_link(db, user)),
+            footer="Didn't ask for this? Ignore this email: your password stays the same.",
+        )
+        audit.record(db, actor_id=None, action=asked, entity_type="user", entity_id=user.id)
+        return message
     notifications.notify_admins(
         db,
-        "password_reset_requested",
+        asked,
         "Password reset requested",
-        f"{user.full_name} ({user.email}) asked to reset their password. Email isn't set up yet: "
-        "the one-time reset link is in the API log "
-        "(journalctl -u double-api | grep 'Password reset link'). Share it with them directly.",
+        f"{user.full_name} ({user.email}) can't log in, and email isn't set up yet. Check that "
+        "it's really them, then create a one-time link on the server and send it to them: "
+        f"double-manage reset-link --email {user.email}",
     )
-    db.commit()
+    return None
 
 
 def reset_password(db: Session, raw: str, new_password: str) -> None:
@@ -236,6 +265,7 @@ def build_me(db: Session, user: User) -> MeOut:
     me = MeOut(
         user=UserOut.model_validate(user),
         unread_notifications=notifications.unread_count(db, user.id),
+        updates=updates.overview(db, user),
     )
     if user.role == Role.business_owner:
         business = db.scalar(

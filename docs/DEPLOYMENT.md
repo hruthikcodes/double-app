@@ -111,10 +111,12 @@ published. Fix the cause and run it again.
 | Migration status | `double-manage alembic current` |
 | Database shell | `cd / && sudo -u double psql double` |
 | Edit production settings | `sudoedit /opt/double/backend/.env`, then restart the API |
-| Find a password-reset link | `journalctl -u double-api \| grep "Password reset link"` |
+| Help someone who forgot their password | `double-manage reset-link --email them@example.com`, then send them the link |
+| Turn on email, WhatsApp… | [`CONNECTIONS.md`](CONNECTIONS.md) |
 
-There is no email yet, so a "forgot password" request writes the one-time link to the API log
-(valid 60 minutes), and admins get an in-app note to pass it on.
+Once email is set up, "Forgot password?" emails the link itself. Until then admins get a note in the
+app and create the one-time link (valid 60 minutes) with the command above. Check that the person
+asking really owns the account: whoever has the link can take it over. Links are never logged.
 
 ## Backups and restore
 

@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import { Alert, Button, Card, CardHeader, PageHeader, QueryState, TextField, useToast } from "@/components/ui";
 import { useSettings, useUpdateSettings } from "@/features/admin/api";
+import { ConnectionsCard } from "@/features/admin/ConnectionsCard";
 import { errorMessage } from "@/lib/api";
 import { formatBps, formatINR, paiseToRupeesInput, rupeesToPaise } from "@/lib/format";
 import { bpsToPercentInput, percentToBps } from "@/lib/percent";
@@ -88,13 +89,16 @@ export default function AdminSettingsPage() {
   return (
     <>
       <PageHeader title="Platform settings" description="Pilot pricing and defaults. Every change is written to the audit log." />
-      <Card>
-        <CardHeader
-          title="Pricing and defaults"
-          description="Fee settings are copied onto each campaign when it's created, so changing them never alters existing campaigns."
-        />
-        <QueryState query={settings}>{(list) => <SettingsForm settings={list} />}</QueryState>
-      </Card>
+      <div className="flex flex-col gap-5">
+        <Card>
+          <CardHeader
+            title="Pricing and defaults"
+            description="Fee settings are copied onto each campaign when it's created, so changing them never alters existing campaigns."
+          />
+          <QueryState query={settings}>{(list) => <SettingsForm settings={list} />}</QueryState>
+        </Card>
+        <ConnectionsCard />
+      </div>
     </>
   );
 }

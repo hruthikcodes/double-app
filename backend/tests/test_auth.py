@@ -1,16 +1,16 @@
 import logging
-import re
 from datetime import timedelta
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import ACCESS_COOKIE, REFRESH_COOKIE
 from app.core import clock
 from app.models import Notification, RefreshToken, User
 from app.models.enums import Role
+from app.services import auth as auth_service
 from tests.conftest import DEFAULT_PASSWORD, ClientFor, MakeUser
 
 
@@ -205,28 +205,35 @@ def test_change_password(client: TestClient) -> None:
     )
 
 
+def _reset_token(db: Session, email: str) -> str:
+    """What `double-manage reset-link` prints, without the address."""
+    user = db.scalar(select(User).where(User.email == email))
+    assert user is not None
+    link = auth_service.create_reset_link(db, user)
+    db.commit()
+    return link.partition("/reset-password#token=")[2]
+
+
 def test_forgot_and_reset_password(
     client: TestClient, make_user: MakeUser, db: Session, caplog: pytest.LogCaptureFixture
 ) -> None:
+    """While email isn't set up, the team is asked to send the link."""
     admin = make_user(Role.admin)
     make_user(Role.influencer, email="forgetful@example.com")
-    with caplog.at_level(logging.WARNING, logger="double.auth"):
+    with caplog.at_level(logging.INFO):
         res = client.post("/api/v1/auth/forgot-password", json={"email": "forgetful@example.com"})
     assert res.status_code == 202
-    match = re.search(r"reset-password\?token=([\w-]+)", caplog.text)
-    assert match, caplog.text
-    token = match.group(1)
-
     note = db.scalar(select(Notification).where(Notification.user_id == admin.id))
     assert note is not None and note.type == "password_reset_requested"
-    assert token not in note.body  # the secret link only goes to the server log
+    assert "double-manage reset-link --email forgetful@example.com" in note.body
+    assert "token" not in caplog.text + note.body  # a link is only made on the server, by hand
 
-    # Unknown emails get the same response and no log line.
-    caplog.clear()
+    # Unknown emails get the same response, and nobody is told.
     same = client.post("/api/v1/auth/forgot-password", json={"email": "ghost@example.com"})
     assert same.status_code == 202 and same.json() == res.json()
-    assert "reset-password" not in caplog.text
+    assert db.scalar(select(func.count()).select_from(Notification)) == 1
 
+    token = _reset_token(db, "forgetful@example.com")
     done = client.post(
         "/api/v1/auth/reset-password", json={"token": token, "new_password": "brand-new-pass"}
     )
@@ -242,13 +249,9 @@ def test_forgot_and_reset_password(
     assert login.status_code == 200
 
 
-def test_reset_token_expires(
-    client: TestClient, make_user: MakeUser, caplog: pytest.LogCaptureFixture
-) -> None:
+def test_reset_token_expires(client: TestClient, make_user: MakeUser, db: Session) -> None:
     make_user(Role.influencer, email="late@example.com")
-    with caplog.at_level(logging.WARNING, logger="double.auth"):
-        client.post("/api/v1/auth/forgot-password", json={"email": "late@example.com"})
-    token = re.search(r"token=([\w-]+)", caplog.text).group(1)  # type: ignore[union-attr]
+    token = _reset_token(db, "late@example.com")
     clock.advance(timedelta(minutes=61))
     res = client.post(
         "/api/v1/auth/reset-password", json={"token": token, "new_password": "brand-new-pass"}

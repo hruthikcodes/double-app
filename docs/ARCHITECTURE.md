@@ -22,7 +22,7 @@ app/
   services/        business logic (fees, matching, deals, codes, redemptions, verification,
                    reports, invoices, notifications, audit)
   api/             deps (auth, role + ownership guards), routes/*
-  jobs/            verify.py (hourly verification), CLI entry points
+  jobs/            verify.py (hourly verification), deliver.py (updates by email and WhatsApp)
 ```
 
 Routes stay thin: they authenticate, authorise (role **and** ownership), call a service and
@@ -194,6 +194,21 @@ A brand, agency or production house books many pages through one campaign
   `send_window_reminders`.
 - **Reports** (`services/launch_reports.py`): campaign dashboard, admin queue, page earnings.
 
+## Updates by email and WhatsApp
+
+Every notification is a row people see in the app. `update_channels` says where else someone wants
+them (`services/updates.py`): email after they confirm the address with a signed link, WhatsApp
+after they send our number a one-time code from their phone, which proves it's theirs. "STOP" by
+WhatsApp and the one-click unsubscribe in every email turn them off.
+
+`jobs/deliver.py` runs in a thread of the API once a minute, only when a service is configured. It
+sends each person one message with everything new and unread since `sent_until`: at most one email in
+10 minutes and one WhatsApp in 30, and WhatsApp only for what needs an answer or is about money.
+The channel's row is locked while sending, so nothing goes out twice. A refused address is retried
+with growing pauses; when the service itself fails, everyone waits a minute and the admin sees the
+error under Settings → Connections. Web addresses inside other people's words are left out.
+Setting the services up: [`CONNECTIONS.md`](CONNECTIONS.md).
+
 ## Auth and sessions
 
 - Passwords: argon2id (m=19 MiB, t=2, p=1 — OWASP baseline, sized for a 1 GB server). Unknown
@@ -204,8 +219,9 @@ A brand, agency or production house books many pages through one campaign
   only its SHA-256 is stored. Every refresh rotates it. Presenting a rotated token again revokes the
   whole token family (theft detection), except within a 20-second grace window that covers two
   tabs refreshing at once.
-- Change/reset password revokes all refresh tokens. Password reset links are written to the API
-  log in v1 (no email yet) and admins get an in-app note.
+- Change/reset password revokes all refresh tokens. Reset links are emailed (three an hour at
+  most); until email is set up, admins create them with `double-manage reset-link`. Links carry
+  their token after a `#`, so it never reaches a server log.
 - Rate limits (slowapi, per process): signup, login, refresh, forgot/reset password; code issuing
   and redeeming get DB-backed limits too.
 

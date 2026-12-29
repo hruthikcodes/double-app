@@ -1,6 +1,8 @@
 """Public endpoints: influencer profiles and the "run it for me" contact form."""
 
-from fastapi import APIRouter, Request, status
+from typing import Annotated
+
+from fastapi import APIRouter, Query, Request, Response, status
 from sqlalchemy import select
 
 from app.api.deps import DbSession, OptionalUser
@@ -11,7 +13,8 @@ from app.models.enums import Role, VerificationStatus
 from app.schemas.admin import LeadIn
 from app.schemas.common import Message
 from app.schemas.report import PublicInfluencer, PublicPricing
-from app.services import notifications, platform_settings, reports
+from app.schemas.updates import LinkToken
+from app.services import notifications, platform_settings, reports, updates
 
 router = APIRouter(tags=["public"])
 
@@ -42,6 +45,15 @@ def pricing(request: Request, db: DbSession) -> PublicPricing:
     return PublicPricing(
         fee_per_bill_paise=values["fee_per_bill_paise"], fee_cap_paise=values["fee_cap_paise"]
     )
+
+
+@router.post("/public/unsubscribe", status_code=status.HTTP_204_NO_CONTENT)
+@limiter.limit("30/minute")
+def unsubscribe(request: Request, db: DbSession, token: Annotated[LinkToken, Query()]) -> Response:
+    """Stops update emails. Our own page posts here, and so do mail apps' "Unsubscribe" buttons."""
+    updates.unsubscribe(db, token)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post("/leads", response_model=Message, status_code=status.HTTP_201_CREATED)

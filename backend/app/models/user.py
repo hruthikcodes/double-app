@@ -18,6 +18,7 @@ class User(IdMixin, TimestampMixin, Base):
     role: Mapped[Role] = mapped_column(str_enum(Role, "user_role"), index=True)
     is_active: Mapped[bool] = mapped_column(default=True, server_default=true())
     last_login_at: Mapped[datetime | None]
+    email_verified_at: Mapped[datetime | None]  # when they used the link we emailed
 
 
 class RefreshToken(IdMixin, TimestampMixin, Base):

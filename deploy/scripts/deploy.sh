@@ -87,7 +87,7 @@ log "Frontend build"
     NODE_OPTIONS=--max-old-space-size=1024 npm run build --silent
 )
 # New assets first, then index.html, so no visitor gets a page whose files are missing. Old
-# assets stay for a week for tabs that are still open (they then offer "Double has been updated").
+# assets stay for a week for tabs that are still open (they then offer "NextBanyan has been updated").
 rsync -a frontend/dist/assets/ "$WEB_ROOT/assets/"
 rsync -a --exclude='/assets/' frontend/dist/ "$WEB_ROOT/"
 find "$WEB_ROOT/assets" -type f -mtime +7 -delete

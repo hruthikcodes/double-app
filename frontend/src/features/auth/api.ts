@@ -67,6 +67,23 @@ export function useChangePassword() {
   });
 }
 
+function useMeMutation<TBody>(path: string, method: "PATCH" | "DELETE") {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: TBody) => api<Me>(path, { method, body }),
+    onSuccess: (me) => qc.setQueryData(meKey, me),
+  });
+}
+
+export const useSwitchUpdates = () => useMeMutation<{ email_on?: boolean; whatsapp_on?: boolean }>("/auth/me/updates", "PATCH");
+export const useDisconnectWhatsapp = () => useMeMutation<void>("/auth/me/whatsapp", "DELETE");
+export const useSendConfirmation = () =>
+  useMutation({ mutationFn: () => api<{ message: string }>("/auth/me/confirm-email", { method: "POST" }) });
+export const useConnectWhatsapp = () => useMutation({ mutationFn: () => api<{ url: string }>("/auth/me/whatsapp", { method: "POST" }) });
+
+export const confirmEmail = (token: string) => api<void>("/auth/confirm-email", { method: "POST", body: { token } });
+export const unsubscribe = (token: string) => api<void>("/public/unsubscribe", { method: "POST", query: { token } });
+
 export const forgotPassword = (email: string) =>
   api<{ message: string }>("/auth/forgot-password", { method: "POST", body: { email } });
 export const resetPassword = (token: string, new_password: string) =>

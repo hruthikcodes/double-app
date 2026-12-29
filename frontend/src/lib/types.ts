@@ -146,6 +146,16 @@ export type User = {
   created_at: string;
 };
 
+/** Where someone's notifications go besides the app. */
+export type Updates = {
+  email_available: boolean;
+  email_confirmed: boolean;
+  email_on: boolean;
+  whatsapp_available: boolean;
+  whatsapp_number: string | null;
+  whatsapp_on: boolean;
+};
+
 export type Me = {
   user: User;
   business: { id: string; name: string; category: BusinessCategory; status: BusinessStatus; branch_count: number } | null;
@@ -160,6 +170,7 @@ export type Me = {
   } | null;
   staff_branches: { id: string; name: string; business_id: string; business_name: string; locality_name: string }[];
   unread_notifications: number;
+  updates: Updates;
 };
 
 export type City = { id: string; name: string; state: string };
@@ -707,6 +718,9 @@ export type InvoiceListItem = Pick<
   | "paid_at"
   | "created_at"
 >;
+
+/** An outside service the platform can use. */
+export type Connection = { key: "email" | "whatsapp"; is_on: boolean; problem: string | null };
 
 export type PlatformSetting = {
   key: string;

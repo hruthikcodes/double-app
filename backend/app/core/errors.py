@@ -62,6 +62,15 @@ def _clean_msg(msg: str) -> str:
     return msg.removeprefix("Value error, ").removeprefix("Assertion failed, ")
 
 
+class DeliveryError(Exception):
+    """An email or WhatsApp message wasn't accepted. `everyone`: the service itself is failing, so
+    nobody's message would get through; otherwise only this address or message is refused."""
+
+    def __init__(self, message: str, *, everyone: bool) -> None:
+        super().__init__(message)
+        self.everyone = everyone
+
+
 def install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(AppError)
     async def _app_error(_: Request, exc: AppError) -> JSONResponse:

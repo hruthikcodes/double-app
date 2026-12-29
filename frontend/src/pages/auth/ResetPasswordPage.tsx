@@ -1,12 +1,13 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
-import { Link, useSearchParams } from "react-router";
+import { Link } from "react-router";
 import { z } from "zod";
 
 import { Alert, Button, ButtonLink, TextField } from "@/components/ui";
 import { resetPassword } from "@/features/auth/api";
 import { errorMessage } from "@/lib/api";
+import { useLinkToken } from "@/lib/useLinkToken";
 
 import { AuthLayout } from "./AuthLayout";
 
@@ -19,8 +20,7 @@ const schema = z
 type Values = z.infer<typeof schema>;
 
 export default function ResetPasswordPage() {
-  const [params] = useSearchParams();
-  const token = params.get("token") ?? "";
+  const token = useLinkToken();
   const reset = useMutation({ mutationFn: (password: string) => resetPassword(token, password) });
   const { register, handleSubmit, formState } = useForm<Values>({ resolver: zodResolver(schema) });
 

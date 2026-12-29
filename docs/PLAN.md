@@ -21,6 +21,9 @@ from the first unchecked item.
       pages with an accountant; decide how brands pay (advance vs. on delivery). See
       `docs/LAUNCH_CAMPAIGNS.md` → Not built yet.
 
+- [ ] **Optional: switch on email and WhatsApp** (accounts and keys only you can create):
+      `docs/CONNECTIONS.md`, step by step.
+
 ## Decisions and deviations from the brief
 
 - Production runs from `/opt/double` as the `double` system user (not from the checkout as
@@ -189,7 +192,8 @@ Spec, decisions and what's deferred: [`LAUNCH_CAMPAIGNS.md`](LAUNCH_CAMPAIGNS.md
 - [x] Meme designer marketplace (§7③): designer accounts with a checked portfolio, design lines in
       campaigns, approval pays the designer, pages can post the approved design, separate earnings
 - [x] Uploaded images lose hidden data such as the GPS position before they're stored
-- [ ] Email and WhatsApp notifications (off until the accounts are set up)
+- [x] Email and WhatsApp updates, off until set up (`CONNECTIONS.md`): confirmed addresses, numbers
+      linked by a code, grouped messages, one-tap unsubscribe and STOP, reset links by email
 - [ ] Online payments with Razorpay (off until the keys are set)
 - [ ] Instagram connection (off until the Meta app is approved)
 - [ ] Security review from top to bottom, with fixes

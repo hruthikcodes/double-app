@@ -9,6 +9,7 @@ import type {
   Branch,
   Business,
   BusinessStatus,
+  Connection,
   Lead,
   LeadStatus,
   Page,
@@ -122,6 +123,13 @@ export function useBusinessOptions({ enabled = true }: { enabled?: boolean } = {
     enabled,
   });
 }
+
+export function useConnections() {
+  return useQuery({ queryKey: ["admin", "connections"], queryFn: () => api<Connection[]>("/admin/connections") });
+}
+
+export const useSendTestEmail = () =>
+  useMutation({ mutationFn: () => api<{ message: string }>("/admin/connections/email/test", { method: "POST" }) });
 
 export function useSettings() {
   return useQuery({ queryKey: ["admin", "settings"], queryFn: () => api<PlatformSetting[]>("/admin/settings") });
