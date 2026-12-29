@@ -1,6 +1,6 @@
 """Monthly statements and influencer payouts (BRIEF §7.9).
 
-The business pays influencers directly; Double only records what is owed (verified commission)
+The business pays influencers directly; NextBanyan only records what is owed (verified commission)
 and what was paid, so both sides see the same outstanding balance.
 """
 

@@ -46,10 +46,10 @@ def test_invoice_lifecycle(db: Session, make_user: MakeUser, client_for: ClientF
 
     r = admin.post(f"/api/v1/admin/invoices/{inv['id']}/issue")
     year = clock.to_ist(clock.now()).year
-    assert (r.json()["status"], r.json()["number"]) == ("issued", f"DBL-{year}-0001")
+    assert (r.json()["status"], r.json()["number"]) == ("issued", f"NXB-{year}-0001")
     note = db.scalar(select(Notification).where(Notification.user_id == w.owner.id))
     assert note is not None and note.type == "invoice_issued"
-    assert owner.get(f"/api/v1/invoices/{inv['id']}").json()["number"] == f"DBL-{year}-0001"
+    assert owner.get(f"/api/v1/invoices/{inv['id']}").json()["number"] == f"NXB-{year}-0001"
     assert admin.post(f"/api/v1/admin/invoices/{inv['id']}/issue").status_code == 409
 
     # Voiding releases the bills; the next invoice takes the next number.
@@ -58,7 +58,7 @@ def test_invoice_lifecycle(db: Session, make_user: MakeUser, client_for: ClientF
     r = admin.post("/api/v1/admin/invoices", json=body)
     again = r.json()
     r = admin.post(f"/api/v1/admin/invoices/{again['id']}/issue")
-    assert r.json()["number"] == f"DBL-{year}-0002"
+    assert r.json()["number"] == f"NXB-{year}-0002"
     assert admin.post(f"/api/v1/admin/invoices/{again['id']}/mark-paid").json()["status"] == "paid"
     assert admin.post(f"/api/v1/admin/invoices/{again['id']}/void").status_code == 409
 

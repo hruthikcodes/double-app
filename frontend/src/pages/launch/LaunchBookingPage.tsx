@@ -130,9 +130,9 @@ function AdminActions({ booking }: { booking: BookingDetail }) {
 
   return (
     <Card>
-      <CardHeader title="Double team" description="Verify posts, confirm numbers, pay pages and settle problems." />
+      <CardHeader title="NextBanyan team" description="Verify posts, confirm numbers, pay pages and settle problems." />
       <div className="flex flex-col gap-5">
-        {nothingToDo && <p className="text-sm text-muted">Nothing waiting on the Double team for this booking.</p>}
+        {nothingToDo && <p className="text-sm text-muted">Nothing waiting on the NextBanyan team for this booking.</p>}
         {booking.flag_reasons.length > 0 && (
           <Alert tone="warn" title="Flags">
             {booking.flag_reasons.map((f) => FLAG_TEXT[f] ?? f).join(" · ")}
@@ -269,7 +269,7 @@ function RaiseDispute({ booking }: { booking: BookingDetail }) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   if (booking.dispute && !booking.dispute.resolved_at) {
-    return <Alert tone="warn" title="Dispute open">The Double team is looking into it: “{booking.dispute.reason}”</Alert>;
+    return <Alert tone="warn" title="Dispute open">The NextBanyan team is looking into it: “{booking.dispute.reason}”</Alert>;
   }
   if (["offered", "declined", "expired", "withdrawn"].includes(booking.status)) return null;
   return open ? (
@@ -277,7 +277,7 @@ function RaiseDispute({ booking }: { booking: BookingDetail }) {
       className="flex flex-col gap-2"
       onSubmit={(e) => {
         e.preventDefault();
-        action.mutate({ action: "dispute", reason: reason.trim() }, { onSuccess: () => toast.success("The Double team has been told."), onError: (err) => toast.error(errorMessage(err)) });
+        action.mutate({ action: "dispute", reason: reason.trim() }, { onSuccess: () => toast.success("The NextBanyan team has been told."), onError: (err) => toast.error(errorMessage(err)) });
       }}
     >
       <TextAreaField label="What went wrong?" value={reason} onChange={(e) => setReason(e.target.value)} />

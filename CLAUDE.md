@@ -1,7 +1,12 @@
-# CLAUDE.md — working on Double
+# CLAUDE.md — working on NextBanyan
 
-Double connects local businesses with influencers whose followers live nearby, issues one-time
+NextBanyan connects local businesses with influencers whose followers live nearby, issues one-time
 offer codes, and tracks every verified sale. Full scope: `docs/BRIEF.md`. Progress: `docs/PLAN.md`.
+
+**Names.** The product was called "Double" until 2026-12-29. People only ever see "NextBanyan". The old
+name stays in internal identifiers, on purpose: the `double` databases and system user, `/opt/double`,
+the `double-*` systemd units, `double-manage`, cookies, browser storage keys and API/column names such
+as `double_fee_paise`. Renaming those would log people out or need a risky server move.
 
 ## Resuming work
 1. Read this file, then `docs/PLAN.md`; continue from the first unchecked item.

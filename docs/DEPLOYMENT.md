@@ -1,6 +1,6 @@
-# Deploying and running Double
+# Deploying and running NextBanyan
 
-Double runs on one small Oracle Cloud VM: `VM.Standard.E2.1.Micro` (x86_64, 1 GB RAM + 4 GB swap,
+NextBanyan runs on one small Oracle Cloud VM: `VM.Standard.E2.1.Micro` (x86_64, 1 GB RAM + 4 GB swap,
 Ubuntu 24.04). Everything runs natively under systemd, with no Docker: PostgreSQL 16, Nginx and
 the API (FastAPI on Uvicorn).
 
@@ -85,9 +85,9 @@ cat /opt/double/DEPLOYED             # what is running
 8. checks `/api/health` through Nginx over HTTPS, certificate included.
 
 The API restarts right after the migrations, so old code never runs against the new schema for
-long. The restart takes about 4 seconds. Meanwhile the API answers with a JSON 503 ("Double is
+long. The restart takes about 4 seconds. Meanwhile the API answers with a JSON 503 ("NextBanyan is
 restarting"), and the app shows its normal error state with "Try again". Old asset files stay for
-7 days. A tab left open across a deploy then shows "Double has been updated" with a reload button
+7 days. A tab left open across a deploy then shows "NextBanyan has been updated" with a reload button
 instead of breaking.
 
 If a deploy fails, the script stops with the reason. The site keeps serving whatever was last
@@ -106,7 +106,7 @@ published. Fix the cause and run it again.
 | Nginx logs | `/var/log/nginx/access.log`, `/var/log/nginx/error.log` |
 | Restart the API | `sudo systemctl restart double-api` |
 | Reload Nginx | `sudo nginx -t && sudo systemctl reload nginx` |
-| Create a Double admin | `double-manage create-admin` (asks for a password) |
+| Create a NextBanyan admin | `double-manage create-admin` (asks for a password) |
 | Run verification now | `double-manage verify` (or `sudo systemctl start double-verify`) |
 | Migration status | `double-manage alembic current` |
 | Database shell | `cd / && sudo -u double psql double` |
@@ -308,7 +308,7 @@ sudo certbot certonly --webroot -w /var/www/html -d nextbanyan.in -d www.nextban
 
 | Symptom | Look at |
 |---|---|
-| JSON 503 "Double is restarting" for more than a few seconds | `systemctl status double-api`, `journalctl -u double-api -n 100` |
+| JSON 503 "NextBanyan is restarting" for more than a few seconds | `systemctl status double-api`, `journalctl -u double-api -n 100` |
 | `/api/health` says `"db":"error"` | `systemctl status postgresql`, `journalctl -u postgresql -n 50` |
 | Works on the server, not from outside | Oracle security list / NSG (80, 443); `sudo iptables -L INPUT -n` |
 | 413 "That file is too big" | Upload over 5 MB (Nginx stops bodies over 6 MB) |

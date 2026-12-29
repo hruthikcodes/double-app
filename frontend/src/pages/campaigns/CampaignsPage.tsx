@@ -32,7 +32,7 @@ export default function CampaignsPage() {
         title="Campaigns"
         description={
           isAdmin
-            ? "Every campaign on Double. Managed ones are run by the Double team."
+            ? "Every campaign on NextBanyan. Managed ones are run by the NextBanyan team."
             : "Each campaign is one offer. Invite influencers to share it."
         }
         action={<ButtonLink to={`${base}/new`}>{isAdmin ? "New managed campaign" : "New campaign"}</ButtonLink>}

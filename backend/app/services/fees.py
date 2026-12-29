@@ -1,4 +1,4 @@
-"""Who earns what — the only place commission and Double fees are calculated (BRIEF §1.2, §7.7).
+"""Who earns what — the only place commission and NextBanyan fees are calculated (BRIEF §1.2, §7.7).
 
 Money is integer paise and percentages are basis points, so every result is exact.
 """
@@ -29,10 +29,10 @@ def calculate_split(
     fees_already_charged_paise: int,
     pricing_plan: PricingPlan | str,
 ) -> Split:
-    """Split one bill into (influencer commission, Double fee, what the business keeps).
+    """Split one bill into (influencer commission, NextBanyan fee, what the business keeps).
 
     - Branches on the `subscription` plan pay no per-bill fee.
-    - The Double fee stops at the campaign cap: the bill that crosses the cap pays only the
+    - The NextBanyan fee stops at the campaign cap: the bill that crosses the cap pays only the
       remainder, later bills pay ₹0. `fee_cap_paise=None` means no cap.
     """
     commission = commission_for(bill_paise, commission_bps)

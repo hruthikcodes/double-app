@@ -49,7 +49,7 @@ def recompute_campaign_fees(db: Session, campaign: Campaign) -> None:
 
     Verified bills are charged first, in verification order (verified_at, then redemption time),
     then open bills in redemption order. Verified bills never change status again, so their fees
-    are final once verified. Refunded and rejected bills carry no Double fee.
+    are final once verified. Refunded and rejected bills carry no NextBanyan fee.
     """
     rows = db.scalars(
         select(Redemption)
@@ -139,7 +139,7 @@ def validate_code_at_branch(db: Session, code: OfferCode, branch: Branch) -> Cam
     if campaign.status == CampaignStatus.cancelled:
         raise AppError(409, "campaign_cancelled", "This offer was cancelled by the business.")
     if campaign.business.status == BusinessStatus.suspended:
-        raise AppError(409, "business_suspended", "This business is suspended on Double.")
+        raise AppError(409, "business_suspended", "This business is suspended on NextBanyan.")
     return campaign
 
 
@@ -171,7 +171,7 @@ def redeem(db: Session, user: User, data: RedeemIn, ip: str | None) -> Redemptio
         raise AppError(
             409,
             "duplicate_bill",
-            f"Bill {bill_number} is already linked to a Double code at this branch.",
+            f"Bill {bill_number} is already linked to a NextBanyan code at this branch.",
         )
 
     now = clock.now()
@@ -217,7 +217,7 @@ def redeem(db: Session, user: User, data: RedeemIn, ip: str | None) -> Redemptio
         raise AppError(
             409,
             "duplicate_bill",
-            f"Bill {bill_number} is already linked to a Double code at this branch.",
+            f"Bill {bill_number} is already linked to a NextBanyan code at this branch.",
         ) from exc
     audit.record(
         db,
@@ -329,7 +329,7 @@ def review(
             campaign.business.owner_user_id,
             "redemption_rejected",
             f"Bill {r.bill_number} was rejected after review",
-            note or "It won't count toward commission or Double fees.",
+            note or "It won't count toward commission or NextBanyan fees.",
             f"/app/campaigns/{campaign.id}",
         )
     recompute_campaign_fees(db, campaign)

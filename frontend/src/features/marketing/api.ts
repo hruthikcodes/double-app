@@ -16,7 +16,7 @@ export function usePricing(): Pricing {
   return q.data ?? PILOT_PRICING;
 }
 
-/** Double's fee for `bills` verified bills in one campaign, with the cap applied. */
+/** NextBanyan's fee for `bills` verified bills in one campaign, with the cap applied. */
 export function campaignFee(bills: number, p: Pricing): number {
   return Math.min(bills * p.fee_per_bill_paise, p.fee_cap_paise);
 }

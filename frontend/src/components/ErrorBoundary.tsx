@@ -28,12 +28,12 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
       <main id="main" className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center px-6 text-center">
         <LogoMark className="h-14 w-auto" />
         <h1 className="mt-6 text-2xl font-extrabold tracking-tight">
-          {stale ? "Double has been updated" : "Something went wrong"}
+          {stale ? "NextBanyan has been updated" : "Something went wrong"}
         </h1>
         <p className="mt-2 text-muted">
           {stale
             ? "Reload to get the latest version. Nothing you saved is lost."
-            : "Sorry about that. Reload the page to try again; if it keeps happening, contact the Double team."}
+            : "Sorry about that. Reload the page to try again; if it keeps happening, contact the NextBanyan team."}
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <button

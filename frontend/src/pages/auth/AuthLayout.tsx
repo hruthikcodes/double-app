@@ -9,7 +9,7 @@ export function AuthLayout({ title, subtitle, children }: { title: string; subti
   return (
     <div className="grid min-h-dvh lg:grid-cols-[1fr_1.1fr]">
       <aside className="relative hidden overflow-hidden bg-ink p-12 text-cream lg:flex lg:flex-col">
-        <Link to="/" aria-label="Double home">
+        <Link to="/" aria-label="NextBanyan home">
           <Logo tone="light" />
         </Link>
         <div className="my-auto max-w-md">
@@ -21,7 +21,7 @@ export function AuthLayout({ title, subtitle, children }: { title: string; subti
             {[
               ["₹600", "bill"],
               ["₹60", "influencer"],
-              ["₹30", "Double"],
+              ["₹30", "NextBanyan"],
             ].map(([v, l]) => (
               <div key={l} className="rounded-2xl bg-forest px-3 py-4">
                 <dd className="text-xl font-extrabold text-lime">{v}</dd>
@@ -33,7 +33,7 @@ export function AuthLayout({ title, subtitle, children }: { title: string; subti
         <div aria-hidden="true" className="absolute -bottom-24 -right-24 h-72 w-72 rounded-full bg-lime/15" />
       </aside>
       <main id="main" className="flex flex-col px-5 py-6 sm:px-10">
-        <Link to="/" className="lg:hidden" aria-label="Double home">
+        <Link to="/" className="lg:hidden" aria-label="NextBanyan home">
           <Logo />
         </Link>
         <div className="mx-auto my-auto w-full max-w-md py-10">

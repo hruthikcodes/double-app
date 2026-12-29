@@ -1,3 +1,7 @@
+> **The product is now called NextBanyan** (renamed on 2026-12-29). This is the original brief, kept as
+> written, so it still says "Double". Offer codes and invoice numbers now start with `NXB-` instead of
+> `DBL-`.
+
 # Double — Full-Stack Build Brief for Claude Code
 
 You are building **Double**, a complete, production-ready full-stack web app, from an empty Git repository. You are running **on the production server itself** (details in §2). Read this whole file before you write any code.

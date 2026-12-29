@@ -60,7 +60,7 @@ export function NotificationBell() {
   );
 }
 
-/** Names the tab after the current section ("Payments · Double"). */
+/** Names the tab after the current section ("Payments · NextBanyan"). */
 function SectionTitle({ items }: { items: NavItem[] }) {
   const { pathname } = useLocation();
   const current = items
@@ -95,7 +95,7 @@ export function AppShell() {
       </a>
 
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-line bg-paper px-4 py-5 md:flex">
-        <Link to="/app" className="mb-8 px-2" aria-label="Double home">
+        <Link to="/app" className="mb-8 px-2" aria-label="NextBanyan home">
           <Logo />
         </Link>
         <nav aria-label="Main" className="flex flex-1 flex-col gap-1">
@@ -119,7 +119,7 @@ export function AppShell() {
 
       <div className="md:pl-64">
         <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-line/70 bg-cream/90 px-4 backdrop-blur md:px-8">
-          <Link to="/app" className="md:hidden" aria-label="Double home">
+          <Link to="/app" className="md:hidden" aria-label="NextBanyan home">
             <Logo />
           </Link>
           <p className="hidden truncate text-sm text-muted md:block">
@@ -212,7 +212,7 @@ export function FocusLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-dvh">
       <header className="mx-auto flex max-w-3xl items-center justify-between px-4 py-5">
-        <Link to="/" aria-label="Double home">
+        <Link to="/" aria-label="NextBanyan home">
           <Logo />
         </Link>
         <button

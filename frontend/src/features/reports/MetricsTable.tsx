@@ -59,7 +59,7 @@ export function MetricsTable({ rows, nameHeader, caption }: { rows: MetricsRow[]
               <th scope="col" className="px-2 py-2 text-right font-semibold">Verified bills</th>
               <th scope="col" className="px-2 py-2 text-right font-semibold">Sales</th>
               <th scope="col" className="px-2 py-2 text-right font-semibold">Commission</th>
-              <th scope="col" className="px-2 py-2 text-right font-semibold">Double fee</th>
+              <th scope="col" className="px-2 py-2 text-right font-semibold">NextBanyan fee</th>
               <th scope="col" className="px-2 py-2 text-right font-semibold">Cost per bill</th>
               <th scope="col" className="py-2 pl-2 text-right font-semibold">Conversion</th>
             </tr>

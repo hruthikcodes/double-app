@@ -55,10 +55,10 @@ export default function BusinessOnboardingPage() {
       {step === 2 && business.data && (
         <Card className="text-center">
           <p className="mx-auto mb-4 inline-block rounded-full bg-lime px-3 py-1 text-sm font-bold">You're set up</p>
-          <h1 className="text-2xl font-extrabold tracking-tight">{business.data.name} is ready on Double</h1>
+          <h1 className="text-2xl font-extrabold tracking-tight">{business.data.name} is ready on NextBanyan</h1>
           <p className="mx-auto mt-2 max-w-md text-muted">
             {brand
-              ? "Next, plan a launch campaign: pick an industry and a budget, and Double suggests the right mix of pages."
+              ? "Next, plan a launch campaign: pick an industry and a budget, and NextBanyan suggests the right mix of pages."
               : "Next, create a campaign: pick the areas and ages you want to reach, and we'll suggest influencers with followers there."}
           </p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">

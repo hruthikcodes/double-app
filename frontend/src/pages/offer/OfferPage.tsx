@@ -15,7 +15,7 @@ function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-dvh bg-cream">
       <header className="mx-auto flex max-w-md items-center justify-between px-5 pt-5">
-        <Link to="/" aria-label="Double home">
+        <Link to="/" aria-label="NextBanyan home">
           <Logo className="h-7" />
         </Link>
         <span className="text-xs font-semibold text-muted">Verified local offer</span>
@@ -199,7 +199,7 @@ export default function OfferPage() {
       )}
       <Terms offer={o} />
       <p className="mt-6 text-center text-xs text-muted">
-        Powered by <Link to="/" className="font-semibold text-forest underline">Double</Link>: local offers from creators you follow.
+        Powered by <Link to="/" className="font-semibold text-forest underline">NextBanyan</Link>: local offers from creators you follow.
       </p>
     </Shell>
   );

@@ -78,7 +78,7 @@ function SavedGroups() {
           })
         }
       >
-        The pages stay on Double; only your saved list goes.
+        The pages stay on NextBanyan; only your saved list goes.
       </ConfirmDialog>
     </Card>
   );
@@ -140,7 +140,7 @@ export default function LaunchCampaignsPage() {
           data.items.length === 0 ? (
             <EmptyState
               title={status ? "Nothing here" : "No launch campaigns yet"}
-              description="Plan one: pick an industry, set a budget, and Double suggests the right mix of pages."
+              description="Plan one: pick an industry, set a budget, and NextBanyan suggests the right mix of pages."
               action={<ButtonLink to={`${base}/new`}>Plan a launch campaign</ButtonLink>}
             />
           ) : (

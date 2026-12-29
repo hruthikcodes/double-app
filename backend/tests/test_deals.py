@@ -176,7 +176,7 @@ def test_proposal_validation(db: Session, make_user: MakeUser, client_for: Clien
 
 def test_managed_campaign_deals(db: Session, make_user: MakeUser, client_for: ClientFor) -> None:
     owner, business, branch, _, inf_user, influencer = _setup(db, make_user)
-    admin = make_user(Role.admin, full_name="Double Team")
+    admin = make_user(Role.admin, full_name="NextBanyan Team")
     managed = make_campaign(db, business, [branch], admin, is_managed=True, title="Managed")
     adm = client_for(admin)
 

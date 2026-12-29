@@ -102,13 +102,13 @@ def _cmd_demo(args: argparse.Namespace) -> int:
     if launch is not None:
         launch_target = target.with_name(f"{target.stem}-launch{target.suffix}")
         if launch.created:
-            _save_logins(launch_target, launch, "Double Launch Campaigns demo logins")
+            _save_logins(launch_target, launch, "NextBanyan Launch Campaigns demo logins")
         else:
             print(f"Launch demo already exists. Its logins were saved to {launch_target}.")
     if not result.created:
         print(f"Demo data already exists. Its logins were saved when it was created ({target}).")
         return 0
-    _save_logins(target, result, "Double demo logins")
+    _save_logins(target, result, "NextBanyan demo logins")
     return 0
 
 
@@ -119,12 +119,12 @@ def _cmd_verify(_: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="python -m app.cli", description="Double admin tools")
+    parser = argparse.ArgumentParser(prog="python -m app.cli", description="NextBanyan admin tools")
     sub = parser.add_subparsers(dest="command", required=True)
 
     sub.add_parser("seed", help="Seed cities, localities and platform settings (idempotent)")
 
-    admin = sub.add_parser("create-admin", help="Create a Double admin user")
+    admin = sub.add_parser("create-admin", help="Create a NextBanyan admin user")
     admin.add_argument("--email", required=True)
     admin.add_argument("--name", required=True)
     admin.add_argument("--password", help="Prompted for if omitted")

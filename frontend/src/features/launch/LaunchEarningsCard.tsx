@@ -5,7 +5,7 @@ import { formatDateTime, formatINR, formatNumber } from "@/lib/format";
 
 import { BOOKING_TONE, PAGE_STATUS_TEXT, useLaunchEarnings } from "./api";
 
-/** A page's Launch Campaign money: earned, paid by Double, still owed, and still to earn. */
+/** A page's Launch Campaign money: earned, paid by NextBanyan, still owed, and still to earn. */
 export function LaunchEarningsCard() {
   const earnings = useLaunchEarnings();
   const e = earnings.data;
@@ -14,7 +14,7 @@ export function LaunchEarningsCard() {
     <Card>
       <CardHeader
         title="Launch Campaigns"
-        description="Double pays these: base fees within 48 hours of verifying your post, bonuses once results are confirmed."
+        description="NextBanyan pays these: base fees within 48 hours of verifying your post, bonuses once results are confirmed."
       />
       <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="Earned" value={formatINR(e.earned_paise)} hint={`${formatNumber(e.delivered_posts)} verified ${e.delivered_posts === 1 ? "post" : "posts"}`} />

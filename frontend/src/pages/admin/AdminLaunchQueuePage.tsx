@@ -44,7 +44,7 @@ export default function AdminLaunchQueuePage() {
       <PageHeader
         eyebrow="Launch Campaigns"
         title="Launch queue"
-        description="Everything waiting on the Double team. Base fees are promised within 48 hours of verifying a post."
+        description="Everything waiting on the NextBanyan team. Base fees are promised within 48 hours of verifying a post."
         action={
           <ButtonLink to="/admin/launch" variant="secondary">
             All launch campaigns
@@ -106,7 +106,7 @@ export default function AdminLaunchQueuePage() {
             />
             <Section
               title="Drafts waiting"
-              description="Managed campaigns are reviewed by Double; nudge brands on the rest."
+              description="Managed campaigns are reviewed by NextBanyan; nudge brands on the rest."
               items={q.drafts_to_review}
               empty="No drafts waiting."
               render={(i) => <span className="text-xs text-muted">{i.note}</span>}

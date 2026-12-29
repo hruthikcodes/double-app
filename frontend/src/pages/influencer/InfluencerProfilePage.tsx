@@ -63,7 +63,7 @@ export default function InfluencerProfilePage() {
               </Card>
             </div>
             <Card className="mt-5">
-              <CardHeader title="Insights screenshot" description="Private: only you and the Double team can see it." />
+              <CardHeader title="Insights screenshot" description="Private: only you and the NextBanyan team can see it." />
               <InsightsUploader
                 profileId={p.id}
                 hasExisting={p.has_insights}

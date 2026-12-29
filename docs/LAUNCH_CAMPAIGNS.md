@@ -1,12 +1,12 @@
 # Launch Campaigns
 
-Source: the LocalPulse project document ("introduce this in Double as a feature called Launch
+Source: the LocalPulse project document ("introduce this in NextBanyan as a feature called Launch
 Campaigns"). This file records what was built from it, the decisions taken where the document left
 room, and what is deliberately left for later. Progress lives in `PLAN.md` (Phase 10).
 
 ## The idea
 
-Double grows from local influencer promotions into one platform with three ways to promote:
+NextBanyan grows from local influencer promotions into one platform with three ways to promote:
 
 | Product | For | How |
 |---|---|---|
@@ -24,7 +24,7 @@ rating (family, general, mature), self-reported median reach and shares, a rate 
 reel) and a UPI ID for payouts. Brands and agencies sign up as business categories (film, agency,
 automobile, beauty, fashion, events, app) and skip the branch step.
 
-**Ownership check (§9).** Every profile gets a `DOUBLE-XXXXXX` code. The creator puts it in their
+**Ownership check (§9).** Every profile gets a `BANYAN-XXXXXX` code. The creator puts it in their
 bio; an admin confirms it. Only confirmed pages receive Launch offers. Changing the handle clears
 the check; changing the account type sends a verified page back for review.
 
@@ -32,9 +32,9 @@ the check; changing the account type sends a verified page back for review.
 bonus, a suggested page mix), a schedule (one drop, the five-wave movie release, or a three-wave
 product launch), targeting (states, cities, ages, languages, edgiest tone), and lines of pages per
 wave (type × number × base fee × bonus). "Recommend a mix" splits the budget across waves and page
-types at the median rate matching pages actually charge (Double's starting prices fill in until at
+types at the median rate matching pages actually charge (NextBanyan's starting prices fill in until at
 least three pages list a rate) and says where supply is short. The money box shows base fees,
-bonuses, Double's fee and the cap, exactly as in the brief's mock-up, plus a preview of the offer a
+bonuses, NextBanyan's fee and the cap, exactly as in the brief's mock-up, plus a preview of the offer a
 page owner will see.
 
 **Smart matching (§7①).** Pages are ranked 0–100: geography share 30, age share 20, reach 20 (log
@@ -53,21 +53,21 @@ automatically. Brands can also hand-pick pages or invite a saved group.
 must carry an ad label (#ad, Sponsored, Paid partnership…) in its first 125 characters, the part
 Instagram shows before "more". The brand approves or asks for changes. Approved pages get a tracking
 link, a reminder when their window opens, and post inside the wave's window (early posts are
-refused, late ones flagged). They then paste the post link and the Double team verifies it.
+refused, late ones flagged). They then paste the post link and the NextBanyan team verifies it.
 
 **Results and money (§4, §7④, §8).** Fixed fee plus performance bonus, as the brief recommends.
-- Link-click bonuses use Double's tracking links (`/r/<code>`, UTM-tagged redirect). A click counts
+- Link-click bonuses use NextBanyan's tracking links (`/r/<code>`, UTM-tagged redirect). A click counts
   once per visitor per 24 hours (first-party cookie, falling back to IP + browser), never from bots
   or link previews, and not before the post is live. One IP sending most clicks, bot-heavy traffic
   or a burst in one minute holds the bonus for a human decision.
 - Conversion bonuses (test drives, purchases, installs) are confirmed by the brand.
 - Pages send insights (views, reach, shares, likes) with a screenshot; outliers are flagged.
-- Base fees are due 48 hours after verification; bonuses 48 hours after they're earned. The Double
+- Base fees are due 48 hours after verification; bonuses 48 hours after they're earned. The NextBanyan
   team records each payout; the page confirms it arrived.
 - The brand dashboard shows posts live and pending, views and shares (with the note that summed
   reach isn't unique reach), results, cost per result, cost per 1,000 views, best pages, daily
   clicks, budget left and money in and out. Best pages can be saved as a group and rebooked (§7⑤).
-- Disputes can be raised by either side and resolved by the Double team (optionally cancelling the
+- Disputes can be raised by either side and resolved by the NextBanyan team (optionally cancelling the
   booking, which frees the slot for another page).
 
 **Operations.** Admins get a Launch queue: payouts due (with the page's UPI ID), posts to verify,
@@ -87,8 +87,8 @@ safeguards and pricing. The home page introduces the three products.
    admins. Pages accept or decline; prices come from real rates so most accept.
 3. **Creator Promotions = a Launch Campaign with hand-picked pages**, instead of a third flow.
 4. **Manual where the brief says manual.** Ownership, delivery and insights are checked by the
-   Double team ("initially, handle approvals and verification manually"). No Instagram API calls.
-5. **Money flows through Double.** The brand pays Double (recorded in the campaign ledger), Double
+   NextBanyan team ("initially, handle approvals and verification manually"). No Instagram API calls.
+5. **Money flows through NextBanyan.** The brand pays NextBanyan (recorded in the campaign ledger), NextBanyan
    pays the pages (recorded per booking) and refunds what is unused. No payment gateway yet.
 6. **Clicks are treated as weak evidence.** UTM tags let brands check bookings in their own
    analytics; conversions are preferred where the brand can confirm them.
@@ -105,7 +105,7 @@ safeguards and pricing. The home page introduces the three products.
   full invoice and TDS on page payouts; collect PAN when payouts cross the TDS threshold.
 - **Launch Campaign invoices.** The existing invoices cover Local Promotions fees. For now the
   ledger records what the brand paid and what was refunded.
-- **Email/WhatsApp notifications.** In-app only, like the rest of Double.
+- **Email/WhatsApp notifications.** In-app only, like the rest of NextBanyan.
 
 ## Running it locally
 

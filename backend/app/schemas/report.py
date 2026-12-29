@@ -15,7 +15,7 @@ class Metrics(BaseModel):
     sales_paise: int = 0  # verified bills only
     commission_paise: int = 0  # verified bills only
     double_fee_paise: int = 0  # verified bills only
-    cost_per_bill_paise: int | None = None  # (commission + Double fee) / verified bills
+    cost_per_bill_paise: int | None = None  # (commission + NextBanyan fee) / verified bills
     conversion_bps: int | None = None  # verified bills / codes issued
 
 

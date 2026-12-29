@@ -3,7 +3,7 @@
 - Marks issued codes past their expiry as `expired`.
 - Moves `pending` redemptions whose refund window has passed to `verified`. Flagged ones wait for an
   admin; refunded and rejected ones never count.
-- Recomputes Double fees for every touched campaign, in verification order.
+- Recomputes NextBanyan fees for every touched campaign, in verification order.
 - Launch Campaigns: expires unanswered offers (their slots go to the next best pages), decides
   bonuses whose results window has closed, and reminds approved pages when their window opens.
 

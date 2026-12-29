@@ -96,7 +96,7 @@ def test_redeem_validation(db: Session, make_user: MakeUser, client_for: ClientF
     w = offer_world(db, make_user, min_bill_paise=30000)
     staff = client_for(w.staff)
 
-    r = _redeem(staff, w.branch.id, "DBL-ZZZZZZ")
+    r = _redeem(staff, w.branch.id, "NXB-ZZZZZZ")
     assert (r.status_code, r.json()["error"]["code"]) == (404, "code_not_found")
     r = _redeem(staff, w.branch.id, "hello")
     assert r.json()["error"]["code"] == "code_not_found"

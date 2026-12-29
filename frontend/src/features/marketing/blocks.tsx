@@ -38,7 +38,7 @@ export function Section({
 export const STEPS = [
   {
     title: "Find a local audience",
-    text: "Set your city, areas and age range. Double ranks influencers by the city, area and age data they share about their followers.",
+    text: "Set your city, areas and age range. NextBanyan ranks influencers by the city, area and age data they share about their followers.",
   },
   {
     title: "Agree on a deal",
@@ -50,7 +50,7 @@ export const STEPS = [
   },
   {
     title: "Confirm the sale",
-    text: "At checkout, staff link the code to the paid bill. Double checks for duplicates and refunds before it calculates any fees.",
+    text: "At checkout, staff link the code to the paid bill. NextBanyan checks for duplicates and refunds before it calculates any fees.",
   },
 ];
 
@@ -82,7 +82,7 @@ export function ReceiptCard({ pricing, billPaise = 60000, commissionBps = 1000 }
   const keeps = billPaise - commission - fee;
   const rows = [
     { label: `Influencer commission (${commissionBps / 100}% of bill)`, value: commission, tone: "bg-lime" },
-    { label: "Double's fee (flat per verified bill)", value: fee, tone: "bg-forest" },
+    { label: "NextBanyan's fee (flat per verified bill)", value: fee, tone: "bg-forest" },
     { label: "Café keeps, before other costs", value: keeps, tone: "bg-ink" },
   ];
   return (
@@ -140,7 +140,7 @@ export function OfferPhone() {
           </div>
           <div className="mt-4 rounded-2xl bg-paper p-4 text-center shadow-card">
             <p className="text-xs font-semibold text-muted">Your one-time code</p>
-            <p className="mt-1 font-mono text-2xl font-extrabold tracking-widest">DBL-7K4Q9M</p>
+            <p className="mt-1 font-mono text-2xl font-extrabold tracking-widest">NXB-7K4Q9M</p>
             <p className="mt-2 text-xs text-muted">Show this at checkout · valid 72 hours</p>
           </div>
         </div>

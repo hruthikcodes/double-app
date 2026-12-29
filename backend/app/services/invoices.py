@@ -1,6 +1,6 @@
-"""Double's invoices to businesses for per-bill fees (BRIEF §7.9).
+"""NextBanyan's invoices to businesses for per-bill fees (BRIEF §7.9).
 
-Drafts get a temporary number. The sequential, gap-free number `DBL-YYYY-NNNN` is assigned when an
+Drafts get a temporary number. The sequential, gap-free number `NXB-YYYY-NNNN` is assigned when an
 invoice is issued. Each verified redemption can be on at most one live invoice (`invoice_id`);
 voiding an invoice releases its bills so they can be invoiced again.
 """
@@ -39,7 +39,7 @@ def _next_number(db: Session, year: int) -> str:
     counter = db.scalar(select(InvoiceCounter).where(InvoiceCounter.year == year).with_for_update())
     assert counter is not None
     counter.last_number += 1
-    return f"DBL-{year}-{counter.last_number:04d}"
+    return f"NXB-{year}-{counter.last_number:04d}"
 
 
 def get_invoice(db: Session, invoice_id: uuid.UUID) -> Invoice:
@@ -99,7 +99,7 @@ def generate(db: Session, admin: User, data: InvoiceCreate, ip: str | None) -> I
         raise AppError(
             422,
             "nothing_to_invoice",
-            "There are no un-invoiced Double fees for this choice "
+            "There are no un-invoiced NextBanyan fees for this choice "
             "(bills may be pending, already invoiced, capped or on a subscription plan).",
         )
     tax_bps = platform_settings.get(db, "invoice_tax_bps")
@@ -177,8 +177,8 @@ def issue(db: Session, admin: User, invoice: Invoice, ip: str | None) -> Invoice
         db,
         business.owner_user_id,
         "invoice_issued",
-        f"Invoice {invoice.number} from Double: {_rupees(invoice.total_paise)}",
-        "Double's fees for verified bills. Open it to view or print.",
+        f"Invoice {invoice.number} from NextBanyan: {_rupees(invoice.total_paise)}",
+        "NextBanyan's fees for verified bills. Open it to view or print.",
         f"/app/invoices/{invoice.id}",
     )
     return invoice
@@ -225,7 +225,7 @@ def invoice_out(db: Session, invoice: Invoice) -> InvoiceOut:
         paid_at=invoice.paid_at,
         voided_at=invoice.voided_at,
         notes=invoice.notes,
-        tax_note=TAX_NOTE if invoice.tax_bps == 0 else "Tax rate as configured by Double.",
+        tax_note=TAX_NOTE if invoice.tax_bps == 0 else "Tax rate as configured by NextBanyan.",
         created_at=invoice.created_at,
     )
 

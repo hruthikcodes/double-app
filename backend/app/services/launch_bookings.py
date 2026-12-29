@@ -2,15 +2,17 @@
 
     offered ──accept──▶ accepted ──draft──▶ submitted ──approve──▶ approved ──post link──▶ published
        │                    ▲                  │ changes                                    │
-       │                    └──────────────────┘                          Double verifies ──┘
+       │                    └──────────────────┘                      NextBanyan verifies ──┘
        ├─ decline / expire: the next best page gets the offer                    ▼
        └─ withdraw (brand)                                    verified ──bonus decided──▶ completed
 
-A page that accepted but doesn't deliver is `cancelled` (by the Double team, or when the campaign is
-cancelled before the post went live). Offers are fixed: there is no haggling with 80 pages.
+A page that accepted but doesn't deliver is `cancelled` (by the NextBanyan team, or when the
+campaign is cancelled before the post went live). Offers are fixed: there is no haggling with 80
+pages.
 
 Every step notifies the other side and writes an audit row. Base fees are due 48 hours after
-delivery is verified; bonuses 48 hours after they are earned. Double pays the pages and records it.
+delivery is verified; bonuses 48 hours after they are earned. NextBanyan pays the pages and records
+it.
 """
 
 import re
@@ -397,7 +399,8 @@ def decline(
         booking,
         "launch_declined",
         f"@{booking.influencer.handle} declined: {booking.campaign.title}",
-        "Double is offering the slot to the next best page." + (f" “{reason}”" if reason else ""),
+        "NextBanyan is offering the slot to the next best page."
+        + (f" “{reason}”" if reason else ""),
     )
     _audit(db, booking, actor, "declined", ip, reason=reason)
     db.flush()
@@ -555,7 +558,7 @@ def review_draft(
             f"Draft approved: {booking.campaign.title}",
             f"Post between {when(wave.publish_from)} and "
             f"{when(wave.publish_until)}, with your tracking link, "
-            "then add the post link on Double.",
+            "then add the post link on NextBanyan.",
         )
     else:
         submission.status = SubmissionStatus.changes_requested
@@ -615,7 +618,7 @@ def publish(
         booking,
         "launch_published",
         f"@{booking.influencer.handle} posted",
-        "Double checks the post is live and labelled as an ad.",
+        "NextBanyan checks the post is live and labelled as an ad.",
     )
     _audit(db, booking, actor, "published", ip, post_url=url)
     return booking
@@ -634,7 +637,7 @@ def verify_delivery(
     db: Session, booking: LaunchBooking, actor: User, ip: str | None
 ) -> LaunchBooking:
     if actor.role != Role.admin:
-        raise forbidden("The Double team verifies posts.")
+        raise forbidden("The NextBanyan team verifies posts.")
     _require(booking, {BookingStatus.published}, "verify")
     now = clock.now()
     booking.status = BookingStatus.verified
@@ -664,7 +667,7 @@ def cancel(
 ) -> LaunchBooking:
     """The page accepted but isn't delivering. No payment; the slot is offered again."""
     if actor.role != Role.admin:
-        raise forbidden("The Double team cancels bookings.")
+        raise forbidden("The NextBanyan team cancels bookings.")
     _require(booking, set(BOOKING_IN_PROGRESS), "cancel")
     booking.status = BookingStatus.cancelled
     booking.cancel_reason = reason
@@ -676,7 +679,7 @@ def cancel(
         booking,
         "launch_cancelled",
         f"@{booking.influencer.handle}'s booking was cancelled",
-        "Double is offering the slot to another page."
+        "NextBanyan is offering the slot to another page."
         if booking.campaign.status == LaunchStatus.active
         else reason,
     )
@@ -708,7 +711,7 @@ def submit_metrics(
         "send insights for",
     )
     if booking.metrics_confirmed_at is not None:
-        raise conflict("Double already confirmed these numbers.", code="metrics_confirmed")
+        raise conflict("NextBanyan already confirmed these numbers.", code="metrics_confirmed")
     path = storage.save_image(screenshot, f"launch/{booking.id}/insights")
     old = booking.insights_path
     booking.insights_path = path
@@ -741,7 +744,7 @@ def confirm_metrics(
     db: Session, booking: LaunchBooking, actor: User, data: MetricsConfirmIn, ip: str | None
 ) -> LaunchBooking:
     if actor.role != Role.admin:
-        raise forbidden("The Double team confirms insights.")
+        raise forbidden("The NextBanyan team confirms insights.")
     if booking.metrics_submitted_at is None:
         raise conflict("The page hasn't sent its insights yet.", code="no_metrics")
     for field in ("views", "reach", "shares", "likes"):
@@ -795,7 +798,7 @@ def _settle_bonus(db: Session, booking: LaunchBooking, status: BonusStatus, now:
             booking,
             "launch_bonus",
             f"Bonus earned: {rupees(booking.bonus_paise)}",
-            f"{booking.campaign.title}. Double pays it by {when(booking.bonus_due_at)}.",
+            f"{booking.campaign.title}. NextBanyan pays it by {when(booking.bonus_due_at)}.",
         )
     elif status == BonusStatus.missed:
         _notify_page(
@@ -854,9 +857,9 @@ def evaluate_bonus(db: Session, booking: LaunchBooking, now: datetime) -> bool:
 def decide_bonus(
     db: Session, booking: LaunchBooking, actor: User, earned: bool, note: str | None, ip: str | None
 ) -> LaunchBooking:
-    """The Double team settles a held (or still pending) bonus by hand."""
+    """The NextBanyan team settles a held (or still pending) bonus by hand."""
     if actor.role != Role.admin:
-        raise forbidden("The Double team decides held bonuses.")
+        raise forbidden("The NextBanyan team decides held bonuses.")
     if booking.status not in BOOKING_DELIVERED or booking.bonus_status not in (
         BonusStatus.held,
         BonusStatus.pending,
@@ -918,7 +921,7 @@ def record_payout(
     db: Session, booking: LaunchBooking, actor: User, data: LaunchPayoutIn, ip: str | None
 ) -> LaunchPayout:
     if actor.role != Role.admin:
-        raise forbidden("The Double team records payments to pages.")
+        raise forbidden("The NextBanyan team records payments to pages.")
     if data.kind == PayoutKind.base:
         if booking.status not in BOOKING_DELIVERED:
             raise conflict("Pay the base fee once delivery is verified.", code="not_payable")
@@ -950,7 +953,7 @@ def record_payout(
         db,
         booking,
         "launch_paid",
-        f"Double paid you {rupees(payout.amount_paise)}",
+        f"NextBanyan paid you {rupees(payout.amount_paise)}",
         f"{booking.campaign.title} · {data.kind.value} fee · ref {payout.reference}. "
         "Confirm it arrived.",
     )
@@ -1021,7 +1024,7 @@ def resolve_dispute(
     ip: str | None,
 ) -> LaunchBooking:
     if actor.role != Role.admin:
-        raise forbidden("The Double team resolves disputes.")
+        raise forbidden("The NextBanyan team resolves disputes.")
     if booking.disputed_at is None or booking.dispute_resolved_at is not None:
         raise conflict("There's no open dispute on this booking.")
     booking.dispute_resolved_at = clock.now()
@@ -1081,7 +1084,7 @@ def close_for_campaign(
 def awaiting(
     booking: LaunchBooking, paid: set[PayoutKind], viewer: Side = "brand"
 ) -> tuple[Side | None, str | None]:
-    """Whose move it is, and the next step phrased for the person looking (page, brand, Double)."""
+    """Whose move it is, and the next step phrased for whoever is looking."""
     s = booking.status
     page = f"@{booking.influencer.handle}"
     window = f"{when(booking.wave.publish_from)} and {when(booking.wave.publish_until)}"
@@ -1106,20 +1109,23 @@ def awaiting(
     if s == BookingStatus.published:
         if viewer == "double":
             return "double", "Check the post is live, matches the draft and is labelled as an ad."
-        return "double", "Double is checking the post is live and labelled as an ad."
+        return "double", "NextBanyan is checking the post is live and labelled as an ad."
     if s in BOOKING_DELIVERED:
         if PayoutKind.base not in paid:
             due = f" by {when(booking.payout_due_at)}" if booking.payout_due_at else ""
             text = {
-                "page": f"Double pays your base fee{due}.",
-                "brand": f"Double pays {page}'s base fee{due}.",
+                "page": f"NextBanyan pays your base fee{due}.",
+                "brand": f"NextBanyan pays {page}'s base fee{due}.",
                 "double": f"Pay the base fee{due}.",
             }[viewer]
             return "double", text
         if booking.bonus_status == BonusStatus.earned and PayoutKind.bonus not in paid:
-            return "double", "Pay the bonus." if viewer == "double" else "Double pays the bonus."
+            return (
+                "double",
+                "Pay the bonus." if viewer == "double" else "NextBanyan pays the bonus.",
+            )
         if booking.bonus_status == BonusStatus.held:
-            return "double", "Double is checking the clicks before deciding the bonus."
+            return "double", "NextBanyan is checking the clicks before deciding the bonus."
         if booking.bonus_status == BonusStatus.pending:
             if booking.campaign.bonus_metric == BonusMetric.conversions:
                 if viewer == "page":
@@ -1323,7 +1329,7 @@ TIMELINE_TEXT = {
     "bonus_earned": "Bonus earned",
     "bonus_missed": "Bonus not reached",
     "bonus_held": "Bonus held for review",
-    "bonus_decided": "Bonus decided by Double",
+    "bonus_decided": "Bonus decided by NextBanyan",
     "base_paid": "Base fee paid",
     "bonus_paid": "Bonus paid",
     "payment_confirmed": "Payment confirmed by the page",
@@ -1352,7 +1358,7 @@ def booking_detail(db: Session, booking: LaunchBooking, viewer: User) -> Booking
         key = row.action.removeprefix("launch_booking.")
         data = row.data or {}
         note = data.get("reason") or data.get("note") or data.get("reference")
-        actor = None if name is None else ("Double" if role == Role.admin else name)
+        actor = None if name is None else ("NextBanyan" if role == Role.admin else name)
         timeline.append(
             TimelineEntry(
                 at=row.created_at,

@@ -86,7 +86,7 @@ def test_csv_export(db: Session, make_user: MakeUser, client_for: ClientFor) -> 
     assert r.status_code == 200
     assert r.headers["content-type"].startswith("text/csv")
     disposition = r.headers["content-disposition"]
-    assert disposition.startswith('attachment; filename="double-cafe-mocha-')
+    assert disposition.startswith('attachment; filename="nextbanyan-cafe-mocha-')
     text = r.content.decode("utf-8-sig")
     lines = text.strip().splitlines()
     assert lines[0].startswith("Date (IST),Time (IST),Campaign,Influencer")

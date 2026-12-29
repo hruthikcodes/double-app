@@ -2,7 +2,7 @@ import { Alert, Badge, Card, CardHeader, CopyButton } from "@/components/ui";
 import { formatDate } from "@/lib/format";
 import type { InfluencerProfile } from "@/lib/types";
 
-/** The bio-code ownership check: proves the person on Double really runs the page. */
+/** The bio-code ownership check: proves the person on NextBanyan really runs the page. */
 export function OwnershipCard({ profile }: { profile: InfluencerProfile }) {
   const confirmed = profile.ownership_verified_at != null;
   return (
@@ -20,7 +20,7 @@ export function OwnershipCard({ profile }: { profile: InfluencerProfile }) {
             <li>
               Add this code anywhere in your {profile.platform === "youtube" ? "channel description" : "Instagram bio"} for @{profile.handle}.
             </li>
-            <li>The Double team checks it, usually within a day, and you get a notification.</li>
+            <li>The NextBanyan team checks it, usually within a day, and you get a notification.</li>
             <li>Then remove it. It's only needed once.</li>
           </ol>
           {profile.ownership_code ? (

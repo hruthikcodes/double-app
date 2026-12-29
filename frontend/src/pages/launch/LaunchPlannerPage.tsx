@@ -612,11 +612,11 @@ function Planner({ templates, existing }: { templates: LaunchTemplates; existing
           <Card>
             <CardHeader
               title="4. Budget and pages"
-              description="Set your budget and let Double suggest a mix at what matching pages usually charge, or set lines yourself."
+              description="Set your budget and let NextBanyan suggest a mix at what matching pages usually charge, or set lines yourself."
             />
             <div className="mb-4 flex flex-wrap items-end gap-3">
               <TextField
-                label="Total budget (including Double's fee)"
+                label="Total budget (including NextBanyan's fee)"
                 prefix="₹"
                 inputMode="decimal"
                 className="w-56"
@@ -743,7 +743,7 @@ function Planner({ templates, existing }: { templates: LaunchTemplates; existing
             </div>
             {d.bonus_metric === "link_clicks" && (
               <p className="mt-3 text-sm text-muted">
-                Double counts one click per person per day, ignores bots and link previews, and holds bonuses with unusual click
+                NextBanyan counts one click per person per day, ignores bots and link previews, and holds bonuses with unusual click
                 patterns for a human check. Clicks are easy to fake, so where you can confirm sales or bookings, prefer that.
               </p>
             )}

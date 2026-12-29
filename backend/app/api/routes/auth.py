@@ -136,7 +136,7 @@ def forgot_password(request: Request, body: ForgotPasswordIn, db: DbSession) -> 
     auth_service.request_password_reset(db, body.email)
     return {
         "message": "If an account exists for that email, a reset link has been prepared. "
-        "Email isn't set up yet, so the Double team will send it to you."
+        "Email isn't set up yet, so the NextBanyan team will send it to you."
     }
 
 

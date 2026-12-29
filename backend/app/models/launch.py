@@ -5,7 +5,7 @@ campaign ─┬─ waves (publish windows, e.g. "15 days before release")
           └─ bookings (one page in one wave) ─┬─ submissions (drafts for brand approval)
                                               ├─ clicks (tracking-link visits)
                                               └─ payouts (base and bonus)
-Money the brand pays Double for the campaign, and refunds of unspent budget, go in the ledger.
+Money the brand pays NextBanyan for the campaign, and refunds of unspent budget, go in the ledger.
 """
 
 import uuid
@@ -86,7 +86,9 @@ class LaunchCampaign(IdMixin, TimestampMixin, Base):
         str_enum(ContentRating, "content_rating"), default=ContentRating.general
     )
     launch_date: Mapped[datetime | None]  # e.g. the release day; wave templates count from it
-    budget_paise: Mapped[int] = mapped_column(BigInteger)  # most the brand pays, incl. Double's fee
+    budget_paise: Mapped[int] = mapped_column(
+        BigInteger
+    )  # most the brand pays, incl. NextBanyan's fee
     # Copied from platform settings at creation, so later changes never touch this campaign.
     fee_bps: Mapped[int]
     offer_expiry_hours: Mapped[int] = mapped_column(default=24)
@@ -270,7 +272,7 @@ class LaunchClick(IdMixin, TimestampMixin, Base):
 
 
 class LaunchPayout(IdMixin, TimestampMixin, Base):
-    """Money Double paid a page for a booking (recorded by the Double team)."""
+    """Money NextBanyan paid a page for a booking (recorded by the NextBanyan team)."""
 
     __tablename__ = "launch_payouts"
     __table_args__ = (
@@ -291,7 +293,7 @@ class LaunchPayout(IdMixin, TimestampMixin, Base):
 
 
 class LaunchLedgerEntry(IdMixin, TimestampMixin, Base):
-    """Campaign money between the brand and Double: funding received or refunds issued."""
+    """Campaign money between the brand and NextBanyan: funding received or refunds issued."""
 
     __tablename__ = "launch_ledger"
     __table_args__ = (CheckConstraint("amount_paise > 0", name="amount_positive"),)

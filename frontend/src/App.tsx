@@ -56,7 +56,7 @@ const OffersPage = lazy(() => import("@/pages/offers/OffersPage"));
 const OfferDetailPage = lazy(() => import("@/pages/offers/OfferDetailPage"));
 const AdminLaunchQueuePage = lazy(() => import("@/pages/admin/AdminLaunchQueuePage"));
 
-/** Campaign screens, mounted under /app/campaigns (owners) and /admin/campaigns (Double team). */
+/** Campaign screens, mounted under /app/campaigns (owners) and /admin/campaigns (NextBanyan team). */
 function campaignRoutes(base: string) {
   return [
     <Route key="list" path={base} element={<CampaignsPage />} />,
@@ -67,7 +67,7 @@ function campaignRoutes(base: string) {
   ];
 }
 
-/** Launch Campaign screens, under /app/launch (brands) and /admin/launch (Double team). */
+/** Launch Campaign screens, under /app/launch (brands) and /admin/launch (NextBanyan team). */
 function launchRoutes(base: string) {
   return [
     <Route key="l-list" path={base} element={<LaunchCampaignsPage />} />,

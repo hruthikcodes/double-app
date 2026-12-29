@@ -31,7 +31,7 @@ import type {
   Recommendation,
 } from "@/lib/types";
 
-/** Launch pages live under /app/launch for brands and /admin/launch for the Double team. */
+/** Launch pages live under /app/launch for brands and /admin/launch for the NextBanyan team. */
 export function useLaunchBase(): string {
   const { pathname } = useLocation();
   return pathname.startsWith("/admin") ? "/admin/launch" : "/app/launch";
@@ -435,7 +435,7 @@ export const OBJECTIVES: { value: LaunchObjective; label: string }[] = [
 ];
 
 export const BONUS_METRICS: { value: BonusMetric; label: string }[] = [
-  { value: "link_clicks", label: "Valid link clicks (counted by Double)" },
+  { value: "link_clicks", label: "Valid link clicks (counted by NextBanyan)" },
   { value: "conversions", label: "Results you confirm (purchases, test drives…)" },
   { value: "none", label: "No bonus: fixed fee only" },
 ];

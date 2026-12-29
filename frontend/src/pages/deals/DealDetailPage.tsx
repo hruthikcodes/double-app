@@ -142,7 +142,7 @@ export default function DealDetailPage() {
               eyebrow={
                 <span className="flex flex-wrap items-center gap-2">
                   {d.campaign.business_name} × @{d.influencer.handle}
-                  {d.campaign.is_managed && <Badge tone="dark">Managed by Double</Badge>}
+                  {d.campaign.is_managed && <Badge tone="dark">Managed by NextBanyan</Badge>}
                 </span>
               }
               title={d.campaign.title}
@@ -214,7 +214,7 @@ export default function DealDetailPage() {
                   )}
                   {side === "business" && (
                     <p className="mt-4 text-xs text-muted">
-                      You pay the influencer directly. Double tracks what's owed from verified bills.
+                      You pay the influencer directly. NextBanyan tracks what's owed from verified bills.
                     </p>
                   )}
                 </Card>

@@ -2,7 +2,7 @@
  * Launch Campaign money, mirroring backend/app/services/launch_fees.py exactly (integer paise and
  * basis points), so the planner and the public calculator never disagree with the server.
  *
- * Double's fee is a share of everything the brand pays: creators + fee. With 20%, ₹40,000 of page
+ * NextBanyan's fee is a share of everything the brand pays: creators + fee. With 20%, ₹40,000 of page
  * fees carries a ₹10,000 fee and a ₹50,000 cap.
  */
 

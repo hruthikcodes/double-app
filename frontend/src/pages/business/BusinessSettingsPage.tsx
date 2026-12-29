@@ -60,7 +60,7 @@ function Settings({ business }: { business: Business }) {
       {business.status === "suspended" && (
         <div className="mb-5">
           <Alert tone="warn" title="This business is suspended">
-            Offers are paused. Contact the Double team to reactivate it.
+            Offers are paused. Contact the NextBanyan team to reactivate it.
           </Alert>
         </div>
       )}

@@ -5,7 +5,7 @@ import { Card, EmptyState, PageHeader, Pager, QueryState, StatusBadge } from "@/
 import { useMyInvoices } from "@/features/invoices/api";
 import { formatDate, formatINR, formatPeriod } from "@/lib/format";
 
-/** A business owner's invoices from Double (drafts stay hidden until issued). */
+/** A business owner's invoices from NextBanyan (drafts stay hidden until issued). */
 export default function InvoicesPage() {
   const [page, setPage] = useState(1);
   const invoices = useMyInvoices(page);
@@ -13,14 +13,14 @@ export default function InvoicesPage() {
     <>
       <PageHeader
         eyebrow="Billing"
-        title="Invoices from Double"
-        description="Double's fee: ₹30 per verified bill, capped per campaign. Influencer commission is paid by you directly."
+        title="Invoices from NextBanyan"
+        description="NextBanyan's fee: ₹30 per verified bill, capped per campaign. Influencer commission is paid by you directly."
       />
       <Card>
         <QueryState query={invoices}>
           {(data) =>
             data.items.length === 0 ? (
-              <EmptyState title="No invoices yet" description="Double invoices you monthly for verified bills." />
+              <EmptyState title="No invoices yet" description="NextBanyan invoices you monthly for verified bills." />
             ) : (
               <>
                 <ul className="-mx-5 divide-y divide-line sm:-mx-6">

@@ -2,7 +2,7 @@
 
 Café Mocha in Chandanagar runs "Free coffee with lunch"; @foodieraj counters at 12%; a customer
 gets a code; staff link it to bill B-1001 for ₹600; the job verifies it; the owner pays the
-influencer; an admin invoices Double's fee.
+influencer; an admin invoices NextBanyan's fee.
 """
 
 from datetime import timedelta
@@ -129,7 +129,7 @@ def test_reel_to_receipt(db: Session, make_user: MakeUser, app: FastAPI) -> None
     page = customer.get(f"/api/v1/offers/{deal['slug']}").json()
     assert page["available"] and page["influencer"]["handle"] == "foodieraj"
     code = customer.post(f"/api/v1/offers/{deal['slug']}/codes", json={}).json()["code"]
-    assert code.startswith("DBL-") and len(code) == 10
+    assert code.startswith("NXB-") and len(code) == 10
     # The page stores the code in localStorage and re-checks it on refresh:
     again = customer.get(f"/api/v1/offers/{deal['slug']}/codes/{code}").json()
     assert (again["code"], again["status"]) == (code, "issued")
@@ -246,7 +246,7 @@ def test_reel_to_receipt(db: Session, make_user: MakeUser, app: FastAPI) -> None
     statement = owner.get("/api/v1/settlements/statement", params={"period": period}).json()
     assert statement["commission_paise"] == 7200 and statement["paid_for_period_paise"] == 7200
 
-    # 12. An admin generates the monthly invoice with the right Double fee and marks it paid.
+    # 12. An admin generates the monthly invoice with the right NextBanyan fee and marks it paid.
     admin_client = login(TestClient(app), "admin@example.com")
     r = admin_client.post(
         "/api/v1/admin/invoices", json={"business_id": business_id, "period": period}
@@ -257,7 +257,7 @@ def test_reel_to_receipt(db: Session, make_user: MakeUser, app: FastAPI) -> None
     assert invoice["status"] == "draft"
     r = admin_client.post(f"/api/v1/admin/invoices/{invoice['id']}/issue")
     assert r.json()["status"] == "issued"
-    assert r.json()["number"] == f"DBL-{clock.to_ist(clock.now()).year}-0001"
+    assert r.json()["number"] == f"NXB-{clock.to_ist(clock.now()).year}-0001"
     r = admin_client.post(f"/api/v1/admin/invoices/{invoice['id']}/mark-paid")
     assert r.json()["status"] == "paid"
     assert owner.get(f"/api/v1/invoices/{invoice['id']}").json()["status"] == "paid"

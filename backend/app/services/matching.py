@@ -174,7 +174,7 @@ def find_matches(
                 f"{bills} verified bill{'s' if bills != 1 else ''}"
             )
         else:
-            reasons.append("new to Double")
+            reasons.append("new to NextBanyan")
 
         deal = existing.get(p.id)
         results.append(

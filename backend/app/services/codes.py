@@ -20,7 +20,8 @@ from app.services.issuing import REASON_MESSAGES, deal_block_reason
 
 # Crockford base32 without the characters people confuse: no 0/O, no 1/I/L (and no U).
 ALPHABET = "23456789ABCDEFGHJKMNPQRSTVWXYZ"
-PREFIX = "DBL-"
+PREFIX = "NXB-"
+OLD_PREFIX = "DBL-"  # before the product was renamed; customers may still show one
 LENGTH = 6
 MAX_ATTEMPTS = 8
 _CODE_RE = re.compile(rf"^{PREFIX}[{ALPHABET}]{{{LENGTH}}}$")
@@ -31,9 +32,9 @@ def generate_code() -> str:
 
 
 def normalize_code(raw: str) -> str | None:
-    """'dbl-7kq 2mx', 'DBL7KQ2MX', '7kq2mx' → 'DBL-7KQ2MX'. Returns None if it can't be a code."""
+    """'nxb-7kq 2mx', 'NXB7KQ2MX', '7kq2mx' → 'NXB-7KQ2MX'. Returns None if it can't be a code."""
     text = re.sub(r"[^A-Za-z0-9]", "", raw or "").upper()
-    if len(text) == LENGTH + 3 and text.startswith("DBL"):
+    if len(text) == LENGTH + 3 and text[:3] in (PREFIX[:3], OLD_PREFIX[:3]):
         text = text[3:]
     code = PREFIX + text
     return code if _CODE_RE.match(code) else None

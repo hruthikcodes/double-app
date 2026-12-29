@@ -11,8 +11,8 @@ const VERB: Record<DealEvent["type"], string> = {
 };
 
 function who(e: DealEvent): string {
-  if (e.actor_side === "system") return "Double";
-  if (e.actor_side === "admin") return `${e.actor_name ?? "Double team"} (Double)`;
+  if (e.actor_side === "system") return "NextBanyan";
+  if (e.actor_side === "admin") return `${e.actor_name ?? "NextBanyan team"} (NextBanyan)`;
   return e.actor_name ?? (e.actor_side === "influencer" ? "The influencer" : "The business");
 }
 

@@ -1,7 +1,7 @@
 [project]
 name = "double-api"
 version = "0.1.0"
-description = "Double: local influencer promotions with verified, trackable sales."
+description = "NextBanyan: local influencer promotions with verified, trackable sales."
 readme = "../README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [

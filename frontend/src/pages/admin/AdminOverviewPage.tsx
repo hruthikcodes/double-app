@@ -30,7 +30,7 @@ export default function AdminOverviewPage() {
   const toast = useToast();
   return (
     <>
-      <PageHeader title="Double admin" description="Keep the marketplace trustworthy: verify creators, review flags, run managed campaigns and invoice fees." />
+      <PageHeader title="NextBanyan admin" description="Keep the marketplace trustworthy: verify creators, review flags, run managed campaigns and invoice fees." />
       <QueryState query={overview}>
         {(o) => (
           <div className="flex flex-col gap-5">
@@ -42,7 +42,7 @@ export default function AdminOverviewPage() {
                 <Stat label="Active campaigns" value={formatNumber(o.active_campaigns)} />
                 <Stat label="Verified bills" value={formatNumber(o.verified_bills)} />
                 <Stat label="GMV" value={formatINR(o.gmv_paise)} hint="Sales on verified bills" />
-                <Stat label="Double revenue" value={formatINR(o.double_revenue_month_paise)} hint={formatPeriod(o.month)} />
+                <Stat label="NextBanyan revenue" value={formatINR(o.double_revenue_month_paise)} hint={formatPeriod(o.month)} />
               </dl>
             </Card>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

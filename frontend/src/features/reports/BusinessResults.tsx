@@ -50,7 +50,7 @@ export function InfluencerComparison({ report }: { report: BusinessReport }) {
         }))}
       />
       <p className="mt-3 text-xs text-muted">
-        Cost per bill = (commission + Double fee) ÷ verified bills. “Worth booking again” marks the lowest cost per
+        Cost per bill = (commission + NextBanyan fee) ÷ verified bills. “Worth booking again” marks the lowest cost per
         bill among influencers with at least 3 verified bills.
       </p>
     </>
@@ -69,8 +69,8 @@ export function BusinessResults({ scope, campaignLink }: { scope: ReportScope; c
               title="Results"
               description={
                 scope.campaignId
-                  ? "Only verified bills count toward sales, commission and Double's fee."
-                  : `${r.active_campaigns} active ${r.active_campaigns === 1 ? "campaign" : "campaigns"}. Only verified bills count toward sales, commission and Double's fee.`
+                  ? "Only verified bills count toward sales, commission and NextBanyan's fee."
+                  : `${r.active_campaigns} active ${r.active_campaigns === 1 ? "campaign" : "campaigns"}. Only verified bills count toward sales, commission and NextBanyan's fee.`
               }
               action={<CsvLink scope={scope} />}
             />
@@ -100,7 +100,7 @@ export function BusinessResults({ scope, campaignLink }: { scope: ReportScope; c
                     </Link>
                   ),
                   badge: <StatusBadge status={c.status} />,
-                  subtitle: c.is_managed ? "Managed by Double" : undefined,
+                  subtitle: c.is_managed ? "Managed by NextBanyan" : undefined,
                   metrics: c.metrics,
                 }))}
               />

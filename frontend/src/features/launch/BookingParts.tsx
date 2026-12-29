@@ -121,7 +121,7 @@ export function MetricsLine({ booking }: { booking: BookingDetail }) {
         </div>
       ))}
       <p className="col-span-full text-xs text-muted">
-        {m.confirmed_at ? `Confirmed by Double ${formatDateTime(m.confirmed_at)}` : `Reported ${formatDateTime(m.submitted_at)}; not checked yet`}
+        {m.confirmed_at ? `Confirmed by NextBanyan ${formatDateTime(m.confirmed_at)}` : `Reported ${formatDateTime(m.submitted_at)}; not checked yet`}
       </p>
     </dl>
   );

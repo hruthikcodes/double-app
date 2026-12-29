@@ -30,7 +30,7 @@ serialise the result. Services own transactions and write audit-log rows for sta
 
 ## Key rules
 
-- **Fees:** `services/fees.py::calculate_split` is the only place commission and Double fees are
+- **Fees:** `services/fees.py::calculate_split` is the only place commission and NextBanyan fees are
   computed. Campaign fee totals are recomputed in verification order so the per-campaign cap is
   deterministic.
 - **Only verified redemptions count** toward earnings, fees, statements and invoices.
@@ -52,7 +52,7 @@ serialise the result. Services own transactions and write audit-log rows for sta
   10 topic / 10 track record) and the scoring maths. Every term is clamped to 0–1, so scores are
   0–100. `services/matching.py` turns each verified, active influencer's audience shares into
   signals and a "why" sentence, e.g. *"25% of followers in Chandanagar, 8% in Miyapur · 70% in
-  Hyderabad · 75% aged 18–34 · food · new to Double"*. Track record = half volume
+  Hyderabad · 75% aged 18–34 · food · new to NextBanyan"*. Track record = half volume
   (verified bills / 100, capped) plus half conversion (verified bills / codes issued).
 - **Deals:** `services/deals.py` is the state machine. The business (owner or admin) proposes; the
   influencer accepts, declines or counters; the business accepts a counter or withdraws; the
@@ -64,7 +64,7 @@ serialise the result. Services own transactions and write audit-log rows for sta
 
 ## Codes, redemption and verification
 
-- **Codes:** `DBL-` + 6 characters from `23456789ABCDEFGHJKMNPQRSTVWXYZ` (Crockford base32 without
+- **Codes:** `NXB-` + 6 characters from `23456789ABCDEFGHJKMNPQRSTVWXYZ` (Crockford base32 without
   0/O, 1/I/L, U), drawn with `secrets`, retried on the (unlikely) unique-index collision. Staff can
   type them in any case, with or without the prefix or dash. A code expires after the campaign's
   `code_expiry_hours`, never later than the campaign's end.
@@ -94,18 +94,18 @@ serialise the result. Services own transactions and write audit-log rows for sta
   touched campaign's fees with `recompute_campaign_fees`, in this order: verified bills by
   `verified_at`, then open bills by redemption time. Because verified bills never change status,
   their fees are final, which keeps the ₹1,500 cap deterministic. Refunded and rejected bills carry
-  ₹0 Double fee and count for nothing.
+  ₹0 NextBanyan fee and count for nothing.
 - **Snapshots:** each redemption stores `commission_bps` and the branch `pricing_plan` at
   redemption time, so later deal or plan changes never alter old bills.
 
 ## Reports, settlements and invoices
 
-- **One rule for money:** only `verified` redemptions count toward sales, commission, Double fees,
+- **One rule for money:** only `verified` redemptions count toward sales, commission, NextBanyan fees,
   statements and invoices. Pending and flagged bills are shown as "pending"; refunded and rejected
   bills count for nothing.
 - **Reports** (`services/reports.py`) aggregate per deal in SQL (`count() FILTER`, `sum() FILTER`),
   then roll up per campaign and per influencer:
-  - cost per bill = (commission + Double fee) ÷ verified bills, rounded half-up to the paisa;
+  - cost per bill = (commission + NextBanyan fee) ÷ verified bills, rounded half-up to the paisa;
   - conversion = verified bills ÷ codes issued, in basis points.
   "Worth booking again" marks the cheapest third (at least one) of the influencers with at least
   3 verified bills. The daily series groups verified bills by their India-time sale date and fills
@@ -120,7 +120,7 @@ serialise the result. Services own transactions and write audit-log rows for sta
   - A draft collects the not-yet-invoiced verified redemptions of a business for a month and/or a
     campaign, one line per campaign, and stamps `invoice_id` on them so no bill is invoiced twice.
   - Drafts carry a temporary `DRAFT-…` number. Issuing assigns the gap-free sequential number
-    `DBL-YYYY-NNNN` from the row-locked `invoice_counters` table and notifies the owner.
+    `NXB-YYYY-NNNN` from the row-locked `invoice_counters` table and notifies the owner.
   - Statuses run draft → issued → paid; void releases the invoice's bills for re-invoicing.
   - Tax uses the `invoice_tax_bps` setting (default 0%, "configure with your accountant").
   - `/invoices/:id/print` renders the brand-receipt layout for Print → Save as PDF. Owners never
@@ -141,7 +141,7 @@ serialise the result. Services own transactions and write audit-log rows for sta
 - **Leads:** the contact form posts `POST /api/v1/leads` (5/hour per IP); admins get a notification
   and work the lead under Admin → Leads.
 - **Failure handling:** `ErrorBoundary` wraps the app. A failed lazy-chunk import (a tab left open
-  across a deploy) shows "Double has been updated" with a reload button; any other render error
+  across a deploy) shows "NextBanyan has been updated" with a reload button; any other render error
   shows a short apology and a way home. Query errors render inline through `QueryState` with
   "Try again". Server errors are retried twice with backoff first; 4xx responses never are.
 - **Page titles:** every screen sets `document.title` via `useDocumentTitle` (the app shell uses
@@ -164,7 +164,7 @@ A brand, agency or production house books many pages through one campaign
   page is never asked twice for the same wave) → `launch_submissions` (drafts), `launch_clicks`
   (tracking-link visits, hashed), `launch_payouts` (base and bonus, one each). Brand money is in
   `launch_ledger` (funding, refunds); saved pages in `page_groups`.
-- **Money** (`services/launch_fees.py`, mirrored in `frontend/src/lib/launchFees.ts`): Double's fee
+- **Money** (`services/launch_fees.py`, mirrored in `frontend/src/lib/launchFees.ts`): NextBanyan's fee
   is `fee_bps` of what the brand pays, so `fee = creator × bps / (10000 − bps)`, half up. The plan's
   cap is quoted; the brand owes only earned work (verified base + earned bonuses) plus the fee on
   it. `fee_bps` and `offer_expiry_hours` are copied from settings at creation.

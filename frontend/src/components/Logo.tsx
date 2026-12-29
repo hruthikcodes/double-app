@@ -2,14 +2,16 @@ import clsx from "clsx";
 
 type Tone = "dark" | "light";
 
-/** The Double "D" mark: two overlapping D shapes, dark green (or cream on dark) over lime. */
+/** The NextBanyan mark: an "N" as the trunk of a banyan, under a lime canopy. */
 export function LogoMark({ className, tone = "dark" }: { className?: string; tone?: Tone }) {
-  const main = tone === "dark" ? "#0F3D2E" : "#FAF8F3";
+  const trunk = tone === "dark" ? "#0F3D2E" : "#FAF8F3";
   return (
     <svg viewBox="0 0 44 40" className={className} aria-hidden="true" focusable="false">
-      <path d="M14 4h10a16 16 0 0 1 0 32H14z" fill="#C5F05A" />
-      <path d="M4 4h10a16 16 0 0 1 0 32H4z" fill={main} />
-      <path d="M11 12h3a8 8 0 0 1 0 16h-3z" fill="#C5F05A" />
+      <path
+        d="M9 19.5a7 7 0 0 1-1.3-13.9 8.2 8.2 0 0 1 7.8-3.2 11 11 0 0 1 13 0 8.2 8.2 0 0 1 7.8 3.2A7 7 0 0 1 35 19.5z"
+        fill="#C5F05A"
+      />
+      <path d="M11.5 12H18l8 12V12h6.5v26h-6L18 25.5V38h-6.5z" fill={trunk} />
     </svg>
   );
 }
@@ -33,10 +35,10 @@ export function Logo({
             tone === "dark" ? "text-ink" : "text-cream",
           )}
         >
-          Double
+          NextBanyan
         </span>
       ) : (
-        <span className="sr-only">Double</span>
+        <span className="sr-only">NextBanyan</span>
       )}
     </span>
   );

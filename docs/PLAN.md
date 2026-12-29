@@ -1,4 +1,4 @@
-# Double — Build Plan
+# NextBanyan — Build Plan
 
 Source of truth for scope: [`docs/BRIEF.md`](BRIEF.md). This checklist is kept up to date at the
 end of every phase. **Resuming after a restart:** read `CLAUDE.md`, then this file, and continue
@@ -9,12 +9,7 @@ from the first unchecked item.
 - [x] **Site reachable from outside** (2026-12-11): ingress rules for TCP 80/443 added in the
       Oracle Cloud security list; first outside visit served the home page and live pricing.
 
-- [ ] **GitHub push access.** The server had no `origin` remote and no GitHub credentials. A key
-      was generated at `~/.ssh/id_ed25519` (comment `double-app-server`). Add its public key
-      (`cat ~/.ssh/id_ed25519.pub`) to the private repo as a **Deploy key with write access**
-      (GitHub → repo → Settings → Deploy keys → Add deploy key → tick "Allow write access"),
-      then give Claude the repo's SSH URL (`git@github.com:<owner>/<repo>.git`). Claude then
-      runs `git remote add origin … && git push -u origin main`.
+- [x] **GitHub push access** works: the server pushes to `origin` with its own deploy key.
 
 - [ ] **Deploy from GitHub (optional, after the GitHub step above).** Create a deploy-only SSH key,
       allow it to run only `deploy.sh` on the server, and add the repository secrets
@@ -113,7 +108,7 @@ from the first unchecked item.
 ## Phase 6 — Marketing site and polish
 - [x] Home, Pricing, How it works, Contact (lead form → admin Leads + notification); prices come
       live from `GET /api/v1/public/pricing`, so the site always matches what new campaigns pay
-- [x] Empty / loading / error states, 404; app-wide error boundary ("Double has been updated" +
+- [x] Empty / loading / error states, 404; app-wide error boundary ("NextBanyan has been updated" +
       reload when a deploy removed an old chunk); a page title on every screen
 - [x] Mobile QA at 360px, accessibility pass — 37 pages checked with Playwright + axe-core
       (WCAG 2 A/AA): no horizontal overflow, no squeezed text, no violations. Fixed: grid blowout
@@ -161,7 +156,7 @@ from the first unchecked item.
 Spec, decisions and what's deferred: [`LAUNCH_CAMPAIGNS.md`](LAUNCH_CAMPAIGNS.md).
 - [x] Creator ecosystem: page types, languages, content rating, reach, shares, rate card, UPI ID;
       brand and agency business categories; Telangana and Andhra Pradesh cities
-- [x] Ownership check: `DOUBLE-XXXXXX` bio code confirmed by an admin; handle change clears it,
+- [x] Ownership check: `BANYAN-XXXXXX` bio code confirmed by an admin; handle change clears it,
       account-type change sends a verified page back for review
 - [x] Planner: industry playbooks, wave templates (one drop, movie release, product launch),
       targeting, page mix per wave, live money box, offer preview; "Recommend a mix" at real page
@@ -171,15 +166,27 @@ Spec, decisions and what's deferred: [`LAUNCH_CAMPAIGNS.md`](LAUNCH_CAMPAIGNS.md
 - [x] Offers: launch with declarations, fixed offers to the best pages, 24-hour expiry (setting),
       automatic replacement on decline/expiry, hand-picked invites, saved groups for rebooking
 - [x] Content: drafts with images or a link, ad-label check near the start of the caption, brand
-      approval or changes, posting windows with reminders, post link, Double verifies
+      approval or changes, posting windows with reminders, post link, NextBanyan verifies
 - [x] Results: tracking links with UTM tags, valid-click rules, suspicious-click holds,
       brand-confirmed conversions, insights with screenshot and outlier flag, brand dashboard
 - [x] Money: base fee due 48 hours after verification, bonuses after results, payouts recorded by
-      Double and confirmed by pages, campaign ledger (funding and refunds), disputes
+      NextBanyan and confirmed by pages, campaign ledger (funding and refunds), disputes
 - [x] Admin Launch queue, launch tiles on the overview, hourly job also handles offers, bonuses and
       reminders; Nginx routes `/r/*` and allows 4 × 5 MB draft uploads on that one endpoint
 - [x] Public `/launch` page with the brief's calculator and offer preview; home page shows the three
       products; demo: `demo --launch [--with-activity]`
 - [x] Tests: fees against the brief's numbers, matching, planning, the whole booking lifecycle,
       tracking, results, queue, earnings and demo (backend green); frontend typecheck, lint, build
-- [ ] Meme designer marketplace (§7③), Instagram API, payment gateway, Launch invoices — later
+- Meme designer marketplace (§7③), Instagram API, payment gateway, Launch invoices: moved to Phase 11
+
+## Phase 11 — NextBanyan: new name, remaining features, security review
+- [x] Product renamed from Double to **NextBanyan** everywhere people see it: site, app, messages,
+      invoices, exports, docs; new logo mark and tab icon. New prefixes: offer codes and invoices
+      `NXB-`, bio codes `BANYAN-` (a migration moves stored codes; old `DBL-` codes still redeem).
+      Internal names stay `double` (see `CLAUDE.md` → Names)
+- [ ] Launch Campaign invoices
+- [ ] Meme designer marketplace (§7③)
+- [ ] Email and WhatsApp notifications (off until the accounts are set up)
+- [ ] Online payments with Razorpay (off until the keys are set)
+- [ ] Instagram connection (off until the Meta app is approved)
+- [ ] Security review from top to bottom, with fixes

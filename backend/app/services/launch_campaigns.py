@@ -307,7 +307,7 @@ def complete(db: Session, campaign: LaunchCampaign, actor: User, ip: str | None)
             409,
             "bookings_in_progress",
             f"{in_progress} booking{'s are' if in_progress != 1 else ' is'} still in progress. "
-            "Wait for them, or ask the Double team to cancel ones that won't deliver.",
+            "Wait for them, or ask the NextBanyan team to cancel ones that won't deliver.",
         )
     launch_bookings.close_for_campaign(db, campaign, actor, cancelling=False)
     campaign.status = LaunchStatus.completed
@@ -431,7 +431,7 @@ def add_ledger_entry(
     db: Session, campaign: LaunchCampaign, data: LedgerIn, actor: User, ip: str | None
 ) -> LaunchLedgerEntry:
     if actor.role != Role.admin:
-        raise forbidden("The Double team records campaign payments.")
+        raise forbidden("The NextBanyan team records campaign payments.")
     if data.kind == LedgerKind.refund:
         spend = spend_out(db, campaign)
         if data.amount_paise > spend.balance_paise:
@@ -460,9 +460,9 @@ def add_ledger_entry(
         ip=ip,
     )
     title = (
-        f"Double received {rupees(entry.amount_paise)} for {campaign.title}"
+        f"NextBanyan received {rupees(entry.amount_paise)} for {campaign.title}"
         if data.kind == LedgerKind.funding
-        else f"Double refunded {rupees(entry.amount_paise)} for {campaign.title}"
+        else f"NextBanyan refunded {rupees(entry.amount_paise)} for {campaign.title}"
     )
     for uid in launch_bookings.brand_recipients(campaign):
         notifications.notify(

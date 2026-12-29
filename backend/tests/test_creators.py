@@ -42,7 +42,7 @@ def test_page_owner_registers_with_rates_and_gets_a_bio_code(
         None,
     )
     assert p["payout_upi"] == "hydmemes@okaxis"
-    assert p["ownership_code"].startswith("DOUBLE-") and len(p["ownership_code"]) == 13
+    assert p["ownership_code"].startswith("BANYAN-") and len(p["ownership_code"]) == 13
     assert p["ownership_verified_at"] is None
     me = c.get("/api/v1/auth/me").json()["influencer"]
     assert me["account_type"] == "meme_page"
@@ -88,7 +88,7 @@ def test_admin_confirms_ownership(client_for: ClientFor, make_user: MakeUser, db
     assert res.status_code == 200, res.text
     body = res.json()
     assert body["ownership_verified_at"] is not None
-    assert body["ownership_code"].startswith("DOUBLE-")
+    assert body["ownership_code"].startswith("BANYAN-")
     note = db.scalar(select(Notification).where(Notification.user_id == inf_user.id))
     assert note is not None and note.type == "ownership_verified"
     actions = set(db.scalars(select(AuditLog.action).where(AuditLog.entity_id == str(page.id))))

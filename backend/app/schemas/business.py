@@ -115,7 +115,7 @@ class StaffOut(BaseModel):
 
 
 class AdminBusinessCreate(BaseModel):
-    """For managed campaigns: the Double team sets up a business that contacted them."""
+    """For managed campaigns: the NextBanyan team sets up a business that contacted them."""
 
     owner_email: Email
     owner_name: Name

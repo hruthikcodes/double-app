@@ -104,7 +104,7 @@ def decide_ownership(
     admin: AdminUser,
     db: DbSession,
 ) -> AdminInfluencerOut:
-    """Record whether the creator's DOUBLE-XXXXXX code was found in their bio."""
+    """Record whether the creator's BANYAN-XXXXXX code was found in their bio."""
     profile = _profile(db, profile_id)
     influencer_svc.decide_ownership(db, profile, body.verified, admin, client_ip(request))
     db.commit()
@@ -233,7 +233,7 @@ def run_verify_job(request: Request, admin: AdminUser, db: DbSession) -> VerifyR
 
 @router.get("/launch/queue", response_model=LaunchQueue)
 def launch_queue(_: AdminUser, db: DbSession) -> LaunchQueue:
-    """Launch Campaign work for the Double team: posts to verify, insights, held bonuses,
+    """Launch Campaign work for the NextBanyan team: posts to verify, insights, held bonuses,
     payouts due (48-hour promise), disputes and campaign money."""
     return launch_reports.admin_queue(db)
 

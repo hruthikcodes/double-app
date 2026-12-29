@@ -57,7 +57,7 @@ export function InsightsUploader({
             onChange={(e) => choose(e.target.files?.[0])}
           />
           <p id={`${id}-hint`} className="mt-1.5 text-sm text-muted">
-            A screenshot of your Insights → Audience screen. JPEG, PNG or WebP, up to 5 MB. Only you and the Double team can see it.
+            A screenshot of your Insights → Audience screen. JPEG, PNG or WebP, up to 5 MB. Only you and the NextBanyan team can see it.
           </p>
         </div>
         {(preview || hasExisting) && (

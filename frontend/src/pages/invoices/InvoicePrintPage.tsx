@@ -14,7 +14,7 @@ export default function InvoicePrintPage() {
   useEffect(() => {
     if (!number) return;
     const previous = document.title;
-    document.title = `${number} · Double`; // becomes the PDF file name in most browsers
+    document.title = `${number} · NextBanyan`; // becomes the PDF file name in most browsers
     return () => {
       document.title = previous;
     };

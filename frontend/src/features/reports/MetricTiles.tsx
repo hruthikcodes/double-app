@@ -16,7 +16,7 @@ export function BusinessMetricTiles({ m }: { m: Metrics }) {
       />
       <Stat label="Sales" value={formatINR(m.sales_paise)} hint="Verified bills only" />
       <Stat label="Commission owed" value={formatINR(m.commission_paise)} hint="To influencers" />
-      <Stat label="Double fee" value={formatINR(m.double_fee_paise)} hint="Capped per campaign" />
+      <Stat label="NextBanyan fee" value={formatINR(m.double_fee_paise)} hint="Capped per campaign" />
       <Stat label="Cost per bill" value={costPerBill(m)} hint="Commission + fee per bill" />
       <Stat label="Conversion" value={conversion(m)} hint={`${formatNumber(m.codes_issued)} codes issued`} />
     </dl>

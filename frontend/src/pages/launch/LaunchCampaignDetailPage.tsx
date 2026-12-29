@@ -84,7 +84,7 @@ function LaunchDialog({ campaign, onClose }: { campaign: LaunchCampaign; onClose
       }
     >
       <p className="mb-3">
-        Double sends fixed offers to the best-matching pages for each line. Each page has {campaign.offer_expiry_hours} hours to reply; if
+        NextBanyan sends fixed offers to the best-matching pages for each line. Each page has {campaign.offer_expiry_hours} hours to reply; if
         one declines or doesn't answer, the next best page gets the offer.
       </p>
       {over && <Alert tone="error">The plan's cap is above the budget. Edit the draft first.</Alert>}
@@ -335,7 +335,7 @@ function BookingsCard({ campaignId }: { campaignId: string }) {
           const closed = new Set(["declined", "expired", "withdrawn"]);
           const visible = rows.filter((b) => showClosed || !closed.has(b.status)).reverse();
           return rows.length === 0 ? (
-            <p className="text-sm text-muted">No offers yet. If no page matched, the Double team can onboard more; then use Fill open slots.</p>
+            <p className="text-sm text-muted">No offers yet. If no page matched, the NextBanyan team can onboard more; then use Fill open slots.</p>
           ) : (
             <>
               <ul className="-my-3 divide-y divide-line">
@@ -368,11 +368,11 @@ function MoneyCard({ campaign, isAdmin }: { campaign: LaunchCampaign; isAdmin: b
     <Card>
       <CardHeader
         title="Money"
-        description="You pay Double for the campaign; Double pays the pages within 48 hours of verifying each post and returns what isn't used."
+        description="You pay NextBanyan for the campaign; NextBanyan pays the pages within 48 hours of verifying each post and returns what isn't used."
       />
       <dl className="grid grid-cols-2 gap-3 md:grid-cols-3">
         <Stat label="Owed for delivered work" value={formatINR(s.earned_total_paise)} hint={`${formatINR(s.earned_creator_paise)} pages + ${formatINR(s.earned_fee_paise)} fee`} />
-        <Stat label="Paid to Double" value={formatINR(s.funded_paise)} hint={s.refunded_paise ? `after ${formatINR(s.refunded_paise)} refunded` : undefined} />
+        <Stat label="Paid to NextBanyan" value={formatINR(s.funded_paise)} hint={s.refunded_paise ? `after ${formatINR(s.refunded_paise)} refunded` : undefined} />
         <Stat label={s.balance_paise >= 0 ? "Unused balance" : "Still to pay"} value={formatINR(Math.abs(s.balance_paise))} />
         <Stat label="Most still payable" value={formatINR(s.committed_creator_paise)} hint="To pages that said yes" />
         <Stat label="Paid out to pages" value={formatINR(s.paid_out_paise)} />
@@ -496,7 +496,7 @@ export default function LaunchCampaignDetailPage() {
             eyebrow={
               <span className="flex flex-wrap items-center gap-2">
                 {c.business_name} · {INDUSTRY_LABEL[c.industry]}
-                {c.is_managed && <Badge tone="dark">Managed by Double</Badge>}
+                {c.is_managed && <Badge tone="dark">Managed by NextBanyan</Badge>}
               </span>
             }
             title={c.title}

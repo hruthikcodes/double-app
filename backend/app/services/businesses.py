@@ -35,7 +35,7 @@ def _require_locality(db: Session, locality_id: uuid.UUID) -> Locality:
 def create_business(db: Session, owner: User, data: BusinessIn) -> Business:
     existing = db.scalar(select(Business.id).where(Business.owner_user_id == owner.id))
     if existing is not None:
-        raise conflict("You already have a business on Double.", code="business_exists")
+        raise conflict("You already have a business on NextBanyan.", code="business_exists")
     business = Business(owner_user_id=owner.id, **data.model_dump())
     db.add(business)
     db.flush()

@@ -113,7 +113,7 @@ export default function EarningsPage() {
           <PageHeader
             eyebrow="Earnings"
             title="Your earnings"
-            description="Launch Campaign fees are paid by Double. Local Promotion commission is paid by each business directly."
+            description="Launch Campaign fees are paid by NextBanyan. Local Promotion commission is paid by each business directly."
             action={
               <ButtonLink to={`/i/${r.handle}`} variant="secondary" size="sm">
                 View public profile

@@ -34,7 +34,7 @@ def create_app() -> FastAPI:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 
     app = FastAPI(
-        title="Double API",
+        title="NextBanyan API",
         version="0.1.0",
         description="Local influencer promotions with one-time codes and verified sales.",
         docs_url=None,
@@ -65,7 +65,7 @@ def create_app() -> FastAPI:
     def docs(request: Request) -> HTMLResponse:
         if not _docs_allowed(request):
             raise AppError(404, "not_found", "Not found.")
-        return get_swagger_ui_html(openapi_url="/api/openapi.json", title="Double API docs")
+        return get_swagger_ui_html(openapi_url="/api/openapi.json", title="NextBanyan API docs")
 
     return app
 

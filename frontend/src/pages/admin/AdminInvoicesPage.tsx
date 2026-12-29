@@ -43,7 +43,7 @@ function NewInvoiceDialog({ onClose }: { onClose: () => void }) {
         }}
       >
         <p className="text-sm text-muted">
-          Collects verified bills' Double fees that aren't on another invoice yet. It starts as a draft; issuing it
+          Collects verified bills' NextBanyan fees that aren't on another invoice yet. It starts as a draft; issuing it
           assigns the next number.
         </p>
         {create.isError && <Alert tone="error">{errorMessage(create.error)}</Alert>}
@@ -108,7 +108,7 @@ export default function AdminInvoicesPage() {
     <>
       <PageHeader
         title="Invoices"
-        description="Double's per-bill fees, invoiced per business per month (or per campaign). No payment gateway yet: mark invoices paid when the money arrives."
+        description="NextBanyan's per-bill fees, invoiced per business per month (or per campaign). No payment gateway yet: mark invoices paid when the money arrives."
         action={<Button onClick={() => setCreating(true)}>New invoice</Button>}
       />
       <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Filter by status">

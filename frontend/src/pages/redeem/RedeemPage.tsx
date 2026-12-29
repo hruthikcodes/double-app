@@ -67,7 +67,7 @@ function RedeemFlow({ branch }: { branch: RedeemBranch }) {
         </p>
         {flagged && (
           <div className="mt-3">
-            <Alert tone="warn" title="Double will double-check this one">
+            <Alert tone="warn" title="NextBanyan will double-check this one">
               {done.flag_reasons.map((f) => FLAG_LABELS[f] ?? f).join(". ")}. The customer still gets the offer.
             </Alert>
           </div>
@@ -171,7 +171,7 @@ function RedeemFlow({ branch }: { branch: RedeemBranch }) {
           autoComplete="off"
           autoCapitalize="characters"
           spellCheck={false}
-          placeholder="DBL-XXXXXX"
+          placeholder="NXB-XXXXXX"
           className="[&_input]:py-4 [&_input]:text-center [&_input]:font-mono [&_input]:text-2xl [&_input]:tracking-widest"
           value={code}
           onChange={(e) => setCode(e.target.value.toUpperCase())}
@@ -275,7 +275,7 @@ function TodayList({ branchId }: { branchId: string }) {
           )
         }
       >
-        <p>Refunded bills earn no commission and no Double fee.</p>
+        <p>Refunded bills earn no commission and no NextBanyan fee.</p>
         <div className="mt-3 text-ink">
           <TextAreaField label="Reason" optional value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} />
         </div>

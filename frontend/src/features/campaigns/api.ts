@@ -27,7 +27,7 @@ export type CampaignInput = {
 
 export type CampaignAction = "launch" | "pause" | "resume" | "complete" | "cancel";
 
-/** Campaign pages live under /app/campaigns for owners and /admin/campaigns for the Double team. */
+/** Campaign pages live under /app/campaigns for owners and /admin/campaigns for the NextBanyan team. */
 export function useCampaignBase(): string {
   const { pathname } = useLocation();
   return pathname.startsWith("/admin") ? "/admin/campaigns" : "/app/campaigns";

@@ -8,7 +8,7 @@ import { useChangePassword, useLogout, useMe, useUpdateAccount } from "@/feature
 import { errorMessage } from "@/lib/api";
 
 const ROLE_LABEL = {
-  admin: "Double admin",
+  admin: "NextBanyan admin",
   business_owner: "Business owner",
   business_staff: "Staff",
   influencer: "Influencer",

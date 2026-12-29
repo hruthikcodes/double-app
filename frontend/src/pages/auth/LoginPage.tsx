@@ -35,7 +35,7 @@ export default function LoginPage() {
       title="Welcome back"
       subtitle={
         <>
-          New to Double?{" "}
+          New to NextBanyan?{" "}
           <Link to="/signup" className="font-semibold text-forest underline underline-offset-4">
             Create an account
           </Link>

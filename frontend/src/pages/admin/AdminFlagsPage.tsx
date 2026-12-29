@@ -78,7 +78,7 @@ function ReviewDialog({ r, decision, onClose }: { r: Redemption; decision: "appr
       <p>
         {decision === "approve"
           ? "The bill counts once its refund window has passed."
-          : "The bill won't count toward commission, Double fees or invoices. The owner is notified."}
+          : "The bill won't count toward commission, NextBanyan fees or invoices. The owner is notified."}
       </p>
       {review.isError && (
         <div className="mt-3">
@@ -178,7 +178,7 @@ export default function AdminFlagsPage() {
                           <dd className="font-semibold">{formatINR(r.commission_paise)}</dd>
                         </div>
                         <div>
-                          <dt className="text-muted">Double fee</dt>
+                          <dt className="text-muted">NextBanyan fee</dt>
                           <dd className="font-semibold">{formatINR(r.double_fee_paise)}</dd>
                         </div>
                         <div className="col-span-2">

@@ -20,14 +20,14 @@ export function VerificationBanner({ profile }: { profile: InfluencerProfile }) 
   if (!profile.submitted_at) {
     return (
       <Alert tone="warn" title="Finish your profile">
-        Add your audience data and an insights screenshot so the Double team can verify you.
+        Add your audience data and an insights screenshot so the NextBanyan team can verify you.
       </Alert>
     );
   }
   return (
     <Alert tone="info" title="Pending verification">
       {profile.verification_note ??
-        "The Double team is checking your insights screenshot against your audience data. This usually takes a day."}
+        "The NextBanyan team is checking your insights screenshot against your audience data. This usually takes a day."}
     </Alert>
   );
 }

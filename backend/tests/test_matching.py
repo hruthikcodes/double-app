@@ -95,7 +95,7 @@ def test_ranking_and_explanations(db: Session, make_user: MakeUser, client_for: 
     top = results[0]
     assert top["explanation"] == (
         "25% of followers in Chandanagar, 8% in Miyapur · 70% in Hyderabad · "
-        "75% aged 18–34 · food · new to Double"
+        "75% aged 18–34 · food · new to NextBanyan"
     )
     assert top["breakdown"] == {
         "locality": 13.2,
@@ -146,7 +146,7 @@ def test_past_performance_and_existing_deals(
     for n in range(20):
         code = OfferCode(
             deal_id=old_deal.id,
-            code=f"DBL-T{n:05d}",
+            code=f"NXB-T{n:05d}",
             status=CodeStatus.redeemed if n < 11 else CodeStatus.expired,
             issued_at=now - timedelta(days=9),
             expires_at=now - timedelta(days=6),

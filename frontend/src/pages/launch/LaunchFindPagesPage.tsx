@@ -144,7 +144,7 @@ export default function LaunchFindPagesPage() {
                 rows.length === 0 ? (
                   <EmptyState
                     title="No matching pages yet"
-                    description="Only verified pages whose owner is confirmed, in the right language and tone, can get offers. The Double team can onboard more."
+                    description="Only verified pages whose owner is confirmed, in the right language and tone, can get offers. The NextBanyan team can onboard more."
                   />
                 ) : (
                   <ul className="flex flex-col gap-3 pb-24">

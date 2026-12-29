@@ -92,7 +92,7 @@ def redemptions_csv(
             "Bill number",
             "Bill amount (INR)",
             "Commission (INR)",
-            "Double fee (INR)",
+            "NextBanyan fee (INR)",
             "Status",
             "Verified at (IST)",
         ]
@@ -124,10 +124,10 @@ def redemptions_csv(
 
 
 def _csv_name(business_name: str) -> str:
-    """ASCII-only download name: "Café Mocha" → double-cafe-mocha-20261210.csv."""
+    """ASCII-only download name: "Café Mocha" → nextbanyan-cafe-mocha-20261210.csv."""
     ascii_name = unicodedata.normalize("NFKD", business_name).encode("ascii", "ignore").decode()
     slug = "-".join("".join(c if c.isalnum() else " " for c in ascii_name.lower()).split())
-    return f"double-{slug or 'business'}-{clock.to_ist(clock.now()):%Y%m%d}.csv"
+    return f"nextbanyan-{slug or 'business'}-{clock.to_ist(clock.now()):%Y%m%d}.csv"
 
 
 @router.get("/influencer", response_model=InfluencerReport)

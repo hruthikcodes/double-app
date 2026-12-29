@@ -74,7 +74,7 @@ export default function AdminLeadsPage() {
   const leads = useLeads({ page, status });
   return (
     <>
-      <PageHeader title="Leads" description="Businesses that asked Double to run a campaign for them, from the contact form." />
+      <PageHeader title="Leads" description="Businesses that asked NextBanyan to run a campaign for them, from the contact form." />
       <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Filter by status">
         {FILTERS.map((f) => (
           <Button

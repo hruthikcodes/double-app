@@ -25,7 +25,7 @@ const ROLES = [
     title: "Influencers",
     items: [
       "Create your profile and share where your followers live: cities, areas and age groups.",
-      "Upload an insights screenshot. The Double team verifies your profile before businesses see it.",
+      "Upload an insights screenshot. The NextBanyan team verifies your profile before businesses see it.",
       "Accept, decline or counter proposals. Accepted deals get an offer link for your bio.",
       "See every verified bill and the commission owed to you, and confirm payments as they arrive.",
     ],
@@ -41,7 +41,7 @@ const ROLES = [
   {
     title: "Café staff",
     items: [
-      "Open Double on any phone, type or scan the code, and see the offer it's for.",
+      "Open NextBanyan on any phone, type or scan the code, and see the offer it's for.",
       "Enter the bill number and amount, and confirm. It takes seconds.",
       "Mark a bill refunded within the refund window if the order is returned.",
     ],
@@ -56,7 +56,7 @@ export default function HowItWorksPage() {
         <p className="text-sm font-bold uppercase tracking-widest text-forest">How it works</p>
         <h1 className="mt-2 max-w-3xl text-4xl font-extrabold leading-tight tracking-tight sm:text-5xl">From a Reel to a receipt</h1>
         <p className="mt-4 max-w-2xl text-lg text-muted">
-          Double connects local businesses with influencers whose followers live nearby, gives every viewer a one-time
+          NextBanyan connects local businesses with influencers whose followers live nearby, gives every viewer a one-time
           code, and tracks every verified sale.
         </p>
       </section>
@@ -84,7 +84,7 @@ export default function HowItWorksPage() {
         id="matching"
         eyebrow="Matching, explained"
         title="A transparent score out of 100"
-        intro="Influencers are ranked by the audience data they share and Double verifies. Every result shows why it ranks where it does, for example: “18% of followers in Chandanagar · 64% in Hyderabad · 71% aged 18–34 · food”."
+        intro="Influencers are ranked by the audience data they share and NextBanyan verifies. Every result shows why it ranks where it does, for example: “18% of followers in Chandanagar · 64% in Hyderabad · 71% aged 18–34 · food”."
       >
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           {WEIGHTS.map((w) => (
@@ -107,7 +107,7 @@ export default function HowItWorksPage() {
             items={[
               "A code works once, at the campaign's branches, before it expires.",
               "The same bill number can't be used twice at a branch.",
-              "Unusual patterns go to the Double team for review: the same phone twice in a campaign, a code used within a minute of being issued, one cashier redeeming many codes in minutes, or a bill far above the campaign's usual size.",
+              "Unusual patterns go to the NextBanyan team for review: the same phone twice in a campaign, a code used within a minute of being issued, one cashier redeeming many codes in minutes, or a bill far above the campaign's usual size.",
               "Offers stop issuing codes when the budget or redemption limit is reached, or the campaign ends.",
             ]}
           />
@@ -115,7 +115,7 @@ export default function HowItWorksPage() {
       </div>
 
       <div className="pt-16">
-        <CtaBand title="Ready to try it?" text="Set up in minutes. You only pay Double for verified bills.">
+        <CtaBand title="Ready to try it?" text="Set up in minutes. You only pay NextBanyan for verified bills.">
           <ButtonLink to="/signup?as=business">I'm a business</ButtonLink>
           <ButtonLink to="/signup?as=influencer" variant="secondary">
             I'm an influencer

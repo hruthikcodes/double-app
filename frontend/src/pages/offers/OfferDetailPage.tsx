@@ -105,7 +105,7 @@ function DraftForm({ booking }: { booking: BookingDetail }) {
       {state === "ok" && <Alert tone="success">Labelled as an ad near the start. Good to go.</Alert>}
       {state === "late" && <Alert tone="warn">Move the ad label to the start, so people see it before “… more”.</Alert>}
       {state === "missing" && (
-        <Alert tone="warn">Add an ad label at the start: #ad, Sponsored or Paid partnership. India's ASCI rules require it, and Double checks it.</Alert>
+        <Alert tone="warn">Add an ad label at the start: #ad, Sponsored or Paid partnership. India's ASCI rules require it, and NextBanyan checks it.</Alert>
       )}
       <Button type="submit" loading={submit.isPending} disabled={state !== "ok" || tooBig || (!files.length && !link.trim())} className="self-start">
         Send for approval
@@ -125,7 +125,7 @@ function PublishForm({ booking }: { booking: BookingDetail }) {
       className="flex flex-col gap-3"
       onSubmit={(e) => {
         e.preventDefault();
-        action.mutate({ action: "publish", post_url: url.trim() }, { onSuccess: () => toast.success("Thanks! Double checks the post next."), onError: (err) => toast.error(errorMessage(err)) });
+        action.mutate({ action: "publish", post_url: url.trim() }, { onSuccess: () => toast.success("Thanks! NextBanyan checks the post next."), onError: (err) => toast.error(errorMessage(err)) });
       }}
     >
       {now < opens - 3_600_000 && (
@@ -160,7 +160,7 @@ function InsightsForm({ booking }: { booking: BookingDetail }) {
         submit.mutate({ file, ...values }, { onSuccess: () => toast.success("Insights sent."), onError: (err) => toast.error(errorMessage(err)) });
       }}
     >
-      <p className="text-sm text-muted">A day after posting, send the numbers from Instagram insights with a screenshot. Brands see them; Double checks them.</p>
+      <p className="text-sm text-muted">A day after posting, send the numbers from Instagram insights with a screenshot. Brands see them; NextBanyan checks them.</p>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {(["views", "reach", "shares", "likes"] as const).map((k) => (
           <TextField key={k} label={k[0].toUpperCase() + k.slice(1)} inputMode="numeric" value={values[k]} onChange={(e) => setValues({ ...values, [k]: e.target.value })} />
@@ -191,7 +191,7 @@ function DisputeBox({ booking }: { booking: BookingDetail }) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   if (booking.dispute && !booking.dispute.resolved_at) {
-    return <Alert tone="warn" title="Problem reported">The Double team is looking into it.</Alert>;
+    return <Alert tone="warn" title="Problem reported">The NextBanyan team is looking into it.</Alert>;
   }
   if (booking.dispute?.resolved_at) {
     return <Alert tone="info" title="Problem resolved">{booking.dispute.resolution}</Alert>;
@@ -201,7 +201,7 @@ function DisputeBox({ booking }: { booking: BookingDetail }) {
       className="flex flex-col gap-2"
       onSubmit={(e) => {
         e.preventDefault();
-        action.mutate({ action: "dispute", reason: reason.trim() }, { onSuccess: () => toast.success("The Double team has been told."), onError: (err) => toast.error(errorMessage(err)) });
+        action.mutate({ action: "dispute", reason: reason.trim() }, { onSuccess: () => toast.success("The NextBanyan team has been told."), onError: (err) => toast.error(errorMessage(err)) });
       }}
     >
       <TextAreaField label="What's the problem?" value={reason} onChange={(e) => setReason(e.target.value)} />
@@ -369,7 +369,7 @@ export default function OfferDetailPage() {
                       <p className="mt-4 text-sm">
                         Bonus:{" "}
                         <span className="font-semibold">
-                          {{ pending: "results still coming in", earned: `earned ${formatINR(b.bonus_paise)}`, missed: "not reached this time", held: "being checked by Double" }[b.bonus_status]}
+                          {{ pending: "results still coming in", earned: `earned ${formatINR(b.bonus_paise)}`, missed: "not reached this time", held: "being checked by NextBanyan" }[b.bonus_status]}
                         </span>
                       </p>
                     )}
@@ -380,7 +380,7 @@ export default function OfferDetailPage() {
                 {b.status !== "offered" && <Card>{offer}</Card>}
                 {(live || b.payouts.length > 0) && (
                   <Card>
-                    <CardHeader title="Payments from Double" />
+                    <CardHeader title="Payments from NextBanyan" />
                     <PaymentsList payouts={b.payouts} onConfirm={setConfirming} confirmingId={confirmPay.isPending ? confirming?.id : null} />
                     {b.payout_due_at && !b.base_paid_paise && <p className="mt-2 text-sm text-muted">Base fee due by {formatDateTime(b.payout_due_at)}.</p>}
                   </Card>

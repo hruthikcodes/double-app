@@ -3,7 +3,7 @@
 "Recommend a mix" splits the creator part of the budget across waves (by the wave weights) and
 page types (by the industry's mix), prices each page at the median rate matching pages ask (or a
 starting price while too few list one), and adds the suggested bonus. It never goes over budget:
-creator spend plus Double's fee always fits.
+creator spend plus NextBanyan's fee always fits.
 """
 
 import statistics
@@ -197,7 +197,8 @@ def recommend(db: Session, data: RecommendIn, fee_bps: int) -> RecommendationOut
         cheapest = min(per_page.values())
         notes.append(
             f"{rupees(data.budget_paise)} doesn't cover one page at today's prices: the cheapest "
-            f"page here costs {rupees(totals_for_one(cheapest, fee_bps))} including Double's fee."
+            f"page here costs {rupees(totals_for_one(cheapest, fee_bps))} including NextBanyan's "
+            "fee."
         )
     for t in types:
         needed = max((line.pages_needed for line in lines if line.account_type == t), default=0)
@@ -211,7 +212,7 @@ def recommend(db: Session, data: RecommendIn, fee_bps: int) -> RecommendationOut
             else:
                 found = f"{have} verified {label} match today"
             notes.append(
-                f"{found}; a wave here needs {needed}. The Double team can onboard more before "
+                f"{found}; a wave here needs {needed}. The NextBanyan team can onboard more before "
                 "launch, and you can send more offers as pages join."
             )
     from_rates = [ACCOUNT_TYPE_LABELS[t].lower() for t in types if stock[t].median_rate_paise]
@@ -222,7 +223,7 @@ def recommend(db: Session, data: RecommendIn, fee_bps: int) -> RecommendationOut
         notes.append(f"Prices for {', '.join(from_rates)} are what matching pages usually charge.")
     if from_defaults:
         notes.append(
-            f"Prices for {', '.join(from_defaults)} are Double's starting prices until more "
+            f"Prices for {', '.join(from_defaults)} are NextBanyan's starting prices until more "
             "pages list their rates."
         )
     if capped:

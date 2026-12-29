@@ -176,7 +176,9 @@ def seed_demo(db: Session, *, with_activity: bool = False) -> DemoResult:
         logins.append(DemoLogin(role.value, email, password, who))
         return user
 
-    admin = account(Role.admin, "admin@demo.example.com", "Double Admin (demo)", "Double team")
+    admin = account(
+        Role.admin, "admin@demo.example.com", "NextBanyan Admin (demo)", "NextBanyan team"
+    )
     owner = account(Role.business_owner, OWNER_EMAIL, "Meera Rao (demo)", "Café Mocha owner")
     business = Business(
         owner_user_id=owner.id,

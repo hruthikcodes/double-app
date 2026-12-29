@@ -39,7 +39,7 @@ export default function ContactPage() {
           <p className="text-sm font-bold uppercase tracking-widest text-forest">Managed campaigns</p>
           <h1 className="mt-2 text-4xl font-extrabold leading-tight tracking-tight sm:text-5xl">Want us to run it for you?</h1>
           <p className="mt-4 text-lg text-muted">
-            Tell us about your business. The Double team will set up the campaign, choose the right local influencers
+            Tell us about your business. The NextBanyan team will set up the campaign, choose the right local influencers
             and invite them for you. You still see every verified bill.
           </p>
           <h2 className="mt-8 text-lg font-bold">What happens next</h2>
@@ -110,7 +110,7 @@ export default function ContactPage() {
               <Button type="submit" loading={lead.isPending} className="self-start">
                 Send
               </Button>
-              <p className="text-xs text-muted">We use these details only to contact you about Double.</p>
+              <p className="text-xs text-muted">We use these details only to contact you about NextBanyan.</p>
             </form>
           )}
         </div>

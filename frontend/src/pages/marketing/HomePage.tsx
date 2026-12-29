@@ -18,7 +18,7 @@ export default function HomePage() {
         <div>
           <p className="inline-block rounded-full bg-mint px-3 py-1 text-sm font-semibold text-forest">From a Reel to a receipt</p>
           <h1 className="mt-5 text-4xl font-extrabold leading-[1.1] tracking-tight sm:text-5xl lg:text-6xl">
-            Double helps local businesses find influencers who reach the right customers.
+            NextBanyan helps local businesses find influencers who reach the right customers.
           </h1>
           <p className="mt-5 max-w-xl text-lg text-muted sm:text-xl">Both sides can track sales linked to each promotion.</p>
           <div className="mt-8 flex flex-wrap gap-3">
@@ -39,7 +39,7 @@ export default function HomePage() {
           id="steps"
           eyebrow="How it works"
           title="From a Reel to a receipt"
-          intro="A café in Chandanagar wants more young customers. Double suggests food influencers with many followers nearby, and every sale from the promotion is tracked."
+          intro="A café in Chandanagar wants more young customers. NextBanyan suggests food influencers with many followers nearby, and every sale from the promotion is tracked."
         >
           <StepsTimeline />
           <ButtonLink to="/how-it-works" variant="secondary" className="mt-10">
@@ -96,17 +96,17 @@ export default function HomePage() {
         id="earnings"
         eyebrow="Who earns what?"
         title="Exact numbers on every bill"
-        intro="Commission and fees come from the paid bill, after Double checks it for duplicates and refunds."
+        intro="Commission and fees come from the paid bill, after NextBanyan checks it for duplicates and refunds."
       >
         <div className="grid items-center gap-10 lg:grid-cols-2">
           <ReceiptCard pricing={pricing} />
           <CheckList
             items={[
               <>
-                <strong>The café pays the influencer directly.</strong> Double doesn't handle that money; it tracks what is owed and what has been paid, and both sides confirm.
+                <strong>The café pays the influencer directly.</strong> NextBanyan doesn't handle that money; it tracks what is owed and what has been paid, and both sides confirm.
               </>,
               <>
-                <strong>Double invoices the café separately</strong> for its fee: {fee} per verified bill, never on refunded or rejected bills.
+                <strong>NextBanyan invoices the café separately</strong> for its fee: {fee} per verified bill, never on refunded or rejected bills.
               </>,
               <>
                 <strong>Both sides see the same verified numbers</strong>: codes issued, bills, sales and commission.
@@ -159,9 +159,9 @@ export default function HomePage() {
       {/* Pricing */}
       <Section
         id="pricing"
-        eyebrow="How Double makes money"
+        eyebrow="How NextBanyan makes money"
         title={`${fee} per verified bill. Never more than ${cap} a campaign.`}
-        intro={`Example: 40 verified bills = ${formatINR(campaignFee(40, pricing))} to Double. Once a campaign reaches the cap, later bills carry no Double fee.`}
+        intro={`Example: 40 verified bills = ${formatINR(campaignFee(40, pricing))} to NextBanyan. Once a campaign reaches the cap, later bills carry no NextBanyan fee.`}
       >
         <div className="grid gap-6 md:grid-cols-2">
           <div className="rounded-[var(--radius-card)] bg-paper p-6 shadow-card ring-1 ring-line">
@@ -182,9 +182,9 @@ export default function HomePage() {
 
       <CtaBand
         title="Want us to run it for you?"
-        text="Tell us about your business. The Double team will choose and invite the right local influencers for you."
+        text="Tell us about your business. The NextBanyan team will choose and invite the right local influencers for you."
       >
-        <ButtonLink to="/contact">Talk to the Double team</ButtonLink>
+        <ButtonLink to="/contact">Talk to the NextBanyan team</ButtonLink>
         <ButtonLink to="/signup?as=business" variant="secondary">
           Set it up myself
         </ButtonLink>

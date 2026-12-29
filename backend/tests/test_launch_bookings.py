@@ -169,7 +169,7 @@ def test_full_booking_flow(
     assert offer["match_score"] is None  # pages don't see their ranking score
     assert p1.get("/api/v1/launch/bookings").json()["total"] == 0
 
-    # Page 0 declines: Double offers the slot to the next best page.
+    # Page 0 declines: NextBanyan offers the slot to the next best page.
     b0 = offer["id"]
     res = p0.post(f"/api/v1/launch/bookings/{b0}/decline", json={"reason": "Booked that weekend"})
     assert res.status_code == 200 and res.json()["status"] == "declined"
@@ -239,7 +239,7 @@ def test_full_booking_flow(
     assert res.status_code == 200 and res.json()["status"] == "published"
     assert "launch_published" in _types(db, s["admin"].id)
 
-    # Only Double verifies delivery; the base fee is then due within 48 hours.
+    # Only NextBanyan verifies delivery; the base fee is then due within 48 hours.
     assert brand.post(f"/api/v1/launch/bookings/{bid}/verify").status_code == 403
     res = ops.post(f"/api/v1/launch/bookings/{bid}/verify")
     assert res.status_code == 200, res.text
@@ -254,7 +254,7 @@ def test_full_booking_flow(
     target = urlsplit(res.headers["location"])
     assert target.netloc == "tickets.example.com"
     tags = parse_qs(target.query)
-    assert tags["utm_source"] == ["double"] and tags["utm_content"] == ["page1"]
+    assert tags["utm_source"] == ["nextbanyan"] and tags["utm_content"] == ["page1"]
     assert _visit(app, link, visitor="visitor-a").status_code == 302  # duplicate
     assert _visit(app, link, ua="facebookexternalhit/1.1").status_code == 302  # bot
     fresh = _visit(app, link, ua=IPHONE + " fresh")
@@ -273,7 +273,7 @@ def test_full_booking_flow(
     assert done["bonus_status"] == "earned" and done["status"] == "completed"
     assert "launch_bonus" in _types(db, s["users"][1].id)
 
-    # Double pays the page and records it; the page confirms.
+    # NextBanyan pays the page and records it; the page confirms.
     pay = {"kind": "base", "amount_paise": 350_000, "reference": "UPI 4211"}
     assert brand.post(f"/api/v1/launch/bookings/{bid}/payouts", json=pay).status_code == 403
     res = ops.post(f"/api/v1/launch/bookings/{bid}/payouts", json=pay)

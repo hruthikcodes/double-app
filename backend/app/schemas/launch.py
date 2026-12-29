@@ -632,7 +632,7 @@ class PageResult(BaseModel):
     base_paise: int
     bonus_paise: int
     earned_paise: int  # base (if verified) + bonus (if earned)
-    cost_paise: int  # earned + Double's fee on it
+    cost_paise: int  # earned + NextBanyan's fee on it
     views: int | None
     reach: int | None
     shares: int | None

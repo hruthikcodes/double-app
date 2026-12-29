@@ -80,7 +80,7 @@ function LaunchSummary({ brand }: { brand: boolean }) {
         }
       />
       {items.length === 0 ? (
-        <p className="text-sm text-muted">No launch campaigns yet. Pick an industry and a budget; Double suggests the right pages.</p>
+        <p className="text-sm text-muted">No launch campaigns yet. Pick an industry and a budget; NextBanyan suggests the right pages.</p>
       ) : (
         <ul className="-my-2 divide-y divide-line">
           {items.slice(0, 5).map((c) => (
@@ -292,7 +292,7 @@ function StaffHome() {
   const branches = me.data?.staff_branches ?? [];
   return (
     <>
-      <PageHeader eyebrow="Staff" title={`Hi, ${me.data?.user.full_name ?? ""}`} description="You redeem Double codes at checkout." />
+      <PageHeader eyebrow="Staff" title={`Hi, ${me.data?.user.full_name ?? ""}`} description="You redeem NextBanyan codes at checkout." />
       <Card>
         <CardHeader title="Your branches" />
         {branches.length === 0 ? (

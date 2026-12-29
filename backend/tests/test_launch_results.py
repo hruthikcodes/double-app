@@ -1,4 +1,4 @@
-"""Launch Campaign results (brief §7④), the Double team's queue, page earnings, the hourly job."""
+"""Launch Campaign results (brief §7④), the team's queue, page earnings, the hourly job."""
 
 from datetime import timedelta
 

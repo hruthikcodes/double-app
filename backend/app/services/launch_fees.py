@@ -1,6 +1,7 @@
-"""Launch Campaign money: Double's fee and plan totals. Integers only (paise and basis points).
+"""Launch Campaign money: NextBanyan's fee and plan totals. Integers only (paise and basis points).
 
-Double's fee is a share of everything the brand pays (creators + fee), as in the LocalPulse brief:
+NextBanyan's fee is a share of everything the brand pays (creators + fee), as in the LocalPulse
+brief:
 10 meme pages × (₹3,500 base + ₹500 bonus) = ₹40,000 for creators; a 20% fee is ₹10,000; the cap
 the brand can pay is ₹50,000 before tax.
 
@@ -47,7 +48,7 @@ def fee_for(creator_paise: int, fee_bps: int) -> int:
 
 
 def creator_budget(total_paise: int, fee_bps: int) -> int:
-    """The most creator spend that fits in `total_paise` once Double's fee is added."""
+    """The most creator spend that fits in `total_paise` once NextBanyan's fee is added."""
     if total_paise <= 0:
         return 0
     creator = total_paise * (BPS - fee_bps) // BPS

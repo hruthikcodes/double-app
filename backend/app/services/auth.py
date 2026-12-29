@@ -96,7 +96,7 @@ def authenticate(db: Session, email: str, password: str) -> User:
         raise AppError(401, "invalid_credentials", "Email or password is incorrect.")
     if not user.is_active:
         raise AppError(
-            403, "account_disabled", "This account has been disabled. Contact Double support."
+            403, "account_disabled", "This account has been disabled. Contact NextBanyan support."
         )
     if needs_rehash(user.password_hash):
         user.password_hash = hash_password(password)

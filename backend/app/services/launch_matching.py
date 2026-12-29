@@ -175,7 +175,7 @@ def ineligibility_reason(
         or user is None
         or not user.is_active
     ):
-        return "Not verified on Double yet."
+        return "Not verified on NextBanyan yet."
     if page.ownership_verified_at is None:
         return "Hasn't confirmed they run this page yet."
     if page.account_type != line.account_type:

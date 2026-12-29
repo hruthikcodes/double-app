@@ -191,7 +191,7 @@ export function CampaignForm({
 
       {isAdmin && !initial && (
         <Card>
-          <CardHeader title="Business" description="Managed campaign: the Double team runs it for this business." />
+          <CardHeader title="Business" description="Managed campaign: the NextBanyan team runs it for this business." />
           <SelectField label="Business" error={e.business_id?.message} {...register("business_id", { required: true })}>
             <option value="">Choose a business</option>
             {(businessOptions.data?.items ?? []).map((b) => (
@@ -224,7 +224,7 @@ export function CampaignForm({
       </Card>
 
       <Card>
-        <CardHeader title="Who you want to reach" description="Double ranks influencers by how many of their followers match." />
+        <CardHeader title="Who you want to reach" description="NextBanyan ranks influencers by how many of their followers match." />
         <div className="flex flex-col gap-4">
           <SelectField
             label="City"
@@ -275,7 +275,7 @@ export function CampaignForm({
       </Card>
 
       <Card>
-        <CardHeader title="Money" description="You pay influencers directly. Double tracks what is owed." />
+        <CardHeader title="Money" description="You pay influencers directly. NextBanyan tracks what is owed." />
         <div className="grid gap-4 sm:grid-cols-2">
           <TextField
             label="Commission"
@@ -310,7 +310,7 @@ export function CampaignForm({
           />
         </div>
         <p className="mt-4 rounded-2xl bg-cream px-4 py-3 text-sm text-muted">
-          Double's fee: {initial ? formatINR(initial.double_fee_per_bill_paise) : "₹30"} per verified bill, capped at{" "}
+          NextBanyan's fee: {initial ? formatINR(initial.double_fee_per_bill_paise) : "₹30"} per verified bill, capped at{" "}
           {initial ? formatINR(initial.double_fee_cap_paise) : "₹1,500"} per campaign. Invoiced separately.
         </p>
       </Card>
@@ -364,7 +364,7 @@ export function CampaignForm({
         <div className="mt-4">
           <CheckboxField
             label="Ask customers for their mobile number"
-            hint="Limits each phone to one active code. Double stores only a scrambled (hashed) form."
+            hint="Limits each phone to one active code. NextBanyan stores only a scrambled (hashed) form."
             {...register("require_phone")}
           />
         </div>

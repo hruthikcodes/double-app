@@ -1,8 +1,8 @@
 import { useEffect } from "react";
 
-const BRAND = "Double";
+const BRAND = "NextBanyan";
 
-/** Sets the tab title ("Pricing · Double") so each page is announced and bookmarked distinctly. */
+/** Sets the tab title ("Pricing · NextBanyan") so each page is announced and bookmarked distinctly. */
 export function useDocumentTitle(title: string | null | undefined) {
   useEffect(() => {
     if (title === undefined) return;

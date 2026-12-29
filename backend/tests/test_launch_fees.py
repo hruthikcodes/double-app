@@ -24,14 +24,14 @@ from app.services.launch_templates import TEMPLATES, bonus_condition, bonus_for_
 
 
 def test_demo_plan_matches_the_brief() -> None:
-    # §3: 10 meme pages × ₹3,500 base, bonuses up to ₹500 each, Double fee 20% of cap → ₹50,000.
+    # §3: 10 meme pages × ₹3,500 base, bonuses up to ₹500 each, NextBanyan fee 20% of cap → ₹50,000.
     t = plan_totals([PlanLine(10, 350_000, 50_000)], 2000)
     assert (t.pages, t.base_paise, t.bonus_paise) == (10, 3_500_000, 500_000)
     assert (t.fee_paise, t.total_paise) == (1_000_000, 5_000_000)
 
 
 def test_movie_plan_matches_the_brief() -> None:
-    # §2: 80 pages, ₹3,80,000 base, ₹20,000 bonuses, ₹1,00,000 Double fee = ₹5,00,000.
+    # §2: 80 pages, ₹3,80,000 base, ₹20,000 bonuses, ₹1,00,000 NextBanyan fee = ₹5,00,000.
     lines = [
         PlanLine(40, 500_000, 25_000),  # Telugu meme pages: ₹2,00,000
         PlanLine(15, 600_000, 25_000),  # movie pages: ₹90,000
@@ -46,7 +46,7 @@ def test_movie_plan_matches_the_brief() -> None:
 
 
 def test_meme_marketplace_split_matches_the_brief() -> None:
-    # §7③: designer ₹500 + page ₹2,500 = ₹3,000; Double ₹750; brand pays ₹3,750.
+    # §7③: designer ₹500 + page ₹2,500 = ₹3,000; NextBanyan ₹750; brand pays ₹3,750.
     assert charge_for(300_000, 2000).fee_paise == 75_000
     assert charge_for(300_000, 2000).total_paise == 375_000
 

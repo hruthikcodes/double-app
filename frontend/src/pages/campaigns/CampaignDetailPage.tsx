@@ -87,7 +87,7 @@ export default function CampaignDetailPage() {
             <PageHeader
               eyebrow={
                 <span className="flex items-center gap-2">
-                  {c.business_name} {c.is_managed && <Badge tone="dark">Managed by Double</Badge>}
+                  {c.business_name} {c.is_managed && <Badge tone="dark">Managed by NextBanyan</Badge>}
                 </span>
               }
               title={c.title}
@@ -138,7 +138,7 @@ export default function CampaignDetailPage() {
                     list.length === 0 ? (
                       <EmptyState
                         title="No influencers yet"
-                        description="Double ranks influencers by how many of their followers live in your target areas."
+                        description="NextBanyan ranks influencers by how many of their followers live in your target areas."
                         action={
                           !closed && (
                             <ButtonLink to={`${base}/${c.id}/find`} size="sm">
@@ -191,7 +191,7 @@ export default function CampaignDetailPage() {
                   )}
                 </dl>
                 <p className="mt-5 rounded-2xl bg-cream px-4 py-3 text-sm text-muted">
-                  Double's fee for this campaign: {formatINR(c.double_fee_per_bill_paise)} per verified bill
+                  NextBanyan's fee for this campaign: {formatINR(c.double_fee_per_bill_paise)} per verified bill
                   {c.double_fee_cap_paise != null && `, capped at ${formatINR(c.double_fee_cap_paise)}`}. Branches on a
                   subscription plan pay no per-bill fee.
                 </p>

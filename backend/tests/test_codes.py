@@ -14,7 +14,7 @@ from tests.conftest import ClientFor, MakeUser
 from tests.factories import make_redemption
 from tests.scenario import offer_world
 
-CODE_RE = re.compile(r"^DBL-[23456789ABCDEFGHJKMNPQRSTVWXYZ]{6}$")
+CODE_RE = re.compile(r"^NXB-[23456789ABCDEFGHJKMNPQRSTVWXYZ]{6}$")
 
 
 def test_generate_and_normalize_codes() -> None:
@@ -22,11 +22,12 @@ def test_generate_and_normalize_codes() -> None:
         code = codes.generate_code()
         assert CODE_RE.match(code), code
         assert not set(code[4:]) & set("01OIL")
-    assert codes.normalize_code("dbl-7kq2mx") == "DBL-7KQ2MX"
-    assert codes.normalize_code(" DBL 7KQ 2MX ") == "DBL-7KQ2MX"
-    assert codes.normalize_code("7kq2mx") == "DBL-7KQ2MX"
-    assert codes.normalize_code("DBL-7KQ2M0") is None  # 0 is never used
-    assert codes.normalize_code("DBL-7KQ2M") is None
+    assert codes.normalize_code("nxb-7kq2mx") == "NXB-7KQ2MX"
+    assert codes.normalize_code(" NXB 7KQ 2MX ") == "NXB-7KQ2MX"
+    assert codes.normalize_code("7kq2mx") == "NXB-7KQ2MX"
+    assert codes.normalize_code("DBL-7KQ2MX") == "NXB-7KQ2MX"  # issued before the rename
+    assert codes.normalize_code("NXB-7KQ2M0") is None  # 0 is never used
+    assert codes.normalize_code("NXB-7KQ2M") is None
     assert codes.normalize_code("") is None
 
 
@@ -68,7 +69,7 @@ def test_issue_code(db: Session, make_user: MakeUser, client_for: ClientFor) -> 
     assert s.json()["status"] == "issued"
     clock.advance(timedelta(hours=73))
     assert c.get(f"/api/v1/offers/{w.slug}/codes/{body['code']}").json()["status"] == "expired"
-    assert c.get(f"/api/v1/offers/{w.slug}/codes/DBL-ZZZZZZ").status_code == 404
+    assert c.get(f"/api/v1/offers/{w.slug}/codes/NXB-ZZZZZZ").status_code == 404
 
 
 def test_expiry_never_outlives_the_campaign(
@@ -136,11 +137,11 @@ def test_collision_retry(
     w = offer_world(db, make_user)
     c = client_for(None)
     first = c.post(f"/api/v1/offers/{w.slug}/codes", json={}).json()["code"]
-    sequence = iter([first, first, "DBL-NEWONE"])
+    sequence = iter([first, first, "NXB-NEWONE"])
     monkeypatch.setattr(codes, "generate_code", lambda: next(sequence))
     r = c.post(f"/api/v1/offers/{w.slug}/codes", json={})
     assert r.status_code == 201, r.text
-    assert r.json()["code"] == "DBL-NEWONE"
+    assert r.json()["code"] == "NXB-NEWONE"
 
 
 def _blocked(c, slug: str) -> tuple[str | None, int, str | None]:

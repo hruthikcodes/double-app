@@ -12,7 +12,7 @@ function Row({ label, value, strong }: { label: string; value: string; strong?: 
   );
 }
 
-/** Double's invoice, styled like the brand receipt. Prints cleanly on A4. */
+/** NextBanyan's invoice, styled like the brand receipt. Prints cleanly on A4. */
 export function InvoiceDocument({ invoice }: { invoice: Invoice }) {
   const scope = invoice.period ? formatPeriod(invoice.period) : "Single campaign";
   return (
@@ -58,7 +58,7 @@ export function InvoiceDocument({ invoice }: { invoice: Invoice }) {
       </section>
 
       <table className="mt-8 w-full text-sm">
-        <caption className="sr-only">Double fees per campaign</caption>
+        <caption className="sr-only">NextBanyan fees per campaign</caption>
         <thead>
           <tr className="border-b-2 border-ink text-left">
             <th scope="col" className="py-2 pr-2 font-bold">Campaign</th>
@@ -90,7 +90,7 @@ export function InvoiceDocument({ invoice }: { invoice: Invoice }) {
 
       <footer className="mt-10 space-y-2 border-t border-dashed border-line pt-4 text-xs text-muted">
         <p>
-          Double charges only for verified bills: bills past their refund window that weren't refunded or rejected.
+          NextBanyan charges only for verified bills: bills past their refund window that weren't refunded or rejected.
           Influencer commission is paid by you directly to each influencer and is not part of this invoice.
         </p>
         <p>{invoice.tax_note}</p>

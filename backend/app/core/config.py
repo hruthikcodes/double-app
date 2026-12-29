@@ -18,7 +18,7 @@ class Settings(BaseSettings):
     )
 
     environment: Literal["development", "test", "production"] = "development"
-    app_name: str = "Double"
+    app_name: str = "NextBanyan"
 
     # Database
     database_url: str = "postgresql+psycopg://double:double@127.0.0.1:5432/double"

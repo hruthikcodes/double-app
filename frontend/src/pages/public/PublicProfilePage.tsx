@@ -11,7 +11,7 @@ function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-dvh bg-cream">
       <header className="mx-auto flex max-w-2xl items-center justify-between px-5 pt-5">
-        <Link to="/" aria-label="Double home">
+        <Link to="/" aria-label="NextBanyan home">
           <Logo className="h-7" />
         </Link>
         <span className="text-xs font-semibold text-muted">Verified sales record</span>
@@ -46,10 +46,10 @@ export default function PublicProfilePage() {
         <div className="rounded-[var(--radius-card)] bg-paper p-8 text-center shadow-card">
           <h1 className="text-2xl font-extrabold">{missing ? "Profile not found" : "Couldn't load this profile"}</h1>
           <p className="mt-2 text-muted">
-            {missing ? "This creator isn't on Double yet, or their profile is still being verified." : "Please try again in a moment."}
+            {missing ? "This creator isn't on NextBanyan yet, or their profile is still being verified." : "Please try again in a moment."}
           </p>
           <ButtonLink to="/" variant="secondary" className="mt-5">
-            Go to Double
+            Go to NextBanyan
           </ButtonLink>
         </div>
       </Shell>
@@ -63,7 +63,7 @@ export default function PublicProfilePage() {
       {!p.verified && (
         <div className="mb-4">
           <Alert tone="warn" title="Preview">
-            Only you and the Double team can see this page until your profile is verified.
+            Only you and the NextBanyan team can see this page until your profile is verified.
           </Alert>
         </div>
       )}
@@ -85,7 +85,7 @@ export default function PublicProfilePage() {
           </div>
         </div>
         <div className="mt-4 flex flex-wrap gap-2">
-          {p.verified && <Badge tone="lime">Verified by Double</Badge>}
+          {p.verified && <Badge tone="lime">Verified by NextBanyan</Badge>}
           {p.niches.map((n) => (
             <Badge key={n} tone="dark" className="capitalize">
               {n}
@@ -104,7 +104,7 @@ export default function PublicProfilePage() {
         <h2 id="record" className="text-lg font-bold">
           Verified sales record
         </h2>
-        <p className="text-sm text-muted">Counted by Double from bills checked for duplicates and refunds.</p>
+        <p className="text-sm text-muted">Counted by NextBanyan from bills checked for duplicates and refunds.</p>
         <dl className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
           <RecordStat value={formatNumber(r.verified_bills)} label="Verified bills" />
           <RecordStat value={formatNumber(r.campaigns_completed)} label="Campaigns completed" />
@@ -126,7 +126,7 @@ export default function PublicProfilePage() {
 
       <section className="mt-5 rounded-[var(--radius-card)] bg-lime p-6 text-ink sm:p-8">
         <h2 className="text-lg font-extrabold">Run a local offer with @{p.handle}</h2>
-        <p className="mt-1">Businesses on Double invite creators whose followers live near them, and pay only on verified sales.</p>
+        <p className="mt-1">Businesses on NextBanyan invite creators whose followers live near them, and pay only on verified sales.</p>
         <ButtonLink to="/signup?as=business" className="mt-4">
           I'm a business
         </ButtonLink>

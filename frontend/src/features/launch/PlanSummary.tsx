@@ -4,7 +4,7 @@ import { formatBps, formatINR, formatNumber } from "@/lib/format";
 import type { PlanTotals } from "@/lib/launchFees";
 
 /**
- * "Base fees for delivery / Bonuses up to / Double fee · 20% of cap / Cap before tax" — the money
+ * "Base fees for delivery / Bonuses up to / NextBanyan fee · 20% of cap / Cap before tax" — the money
  * box from the LocalPulse brief, with the budget check underneath.
  */
 export function PlanSummary({
@@ -33,7 +33,7 @@ export function PlanSummary({
           <dd className="font-bold tabular-nums">{formatINR(plan.bonus_paise)}</dd>
         </div>
         <div className="flex justify-between gap-3">
-          <dt className="text-muted">Double fee · {formatBps(feeBps)} of the total</dt>
+          <dt className="text-muted">NextBanyan fee · {formatBps(feeBps)} of the total</dt>
           <dd className="font-bold tabular-nums">{formatINR(plan.fee_paise)}</dd>
         </div>
         <div className="mt-1 flex items-baseline justify-between gap-3 border-t border-forest/15 pt-3">
@@ -50,7 +50,7 @@ export function PlanSummary({
       )}
       <p className="mt-2 text-xs text-muted">
         The cap is the most you can pay. You're charged only for posts that are delivered and bonuses that are earned, plus
-        Double's fee on those.
+        NextBanyan's fee on those.
       </p>
     </div>
   );

@@ -142,7 +142,7 @@ function Results({ campaign }: { campaign: Campaign }) {
           >
             <option value="">Anyone</option>
             <option value="true">Has done campaigns</option>
-            <option value="false">New to Double</option>
+            <option value="false">New to NextBanyan</option>
           </select>
         </label>
         <label className="flex flex-col gap-1 text-sm font-semibold">

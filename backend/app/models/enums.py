@@ -203,7 +203,7 @@ class LaunchObjective(StrEnum):
 
 class BonusMetric(StrEnum):
     none = "none"
-    link_clicks = "link_clicks"  # valid clicks on the page's tracking link, counted by Double
+    link_clicks = "link_clicks"  # valid clicks on the page's tracking link, counted by NextBanyan
     conversions = "conversions"  # results the brand confirms (purchases, test drives, installs)
 
 
@@ -225,7 +225,7 @@ class BookingStatus(StrEnum):
     submitted = "submitted"  # draft waiting for the brand
     changes_requested = "changes_requested"
     approved = "approved"
-    published = "published"  # page sent the post link; Double checks it
+    published = "published"  # page sent the post link; NextBanyan checks it
     verified = "verified"  # delivery verified: base fee payable within 48 hours
     completed = "completed"  # bonus decided too
     cancelled = "cancelled"
@@ -256,7 +256,7 @@ class BonusStatus(StrEnum):
     pending = "pending"  # results still coming in
     earned = "earned"
     missed = "missed"
-    held = "held"  # suspicious engagement: waiting for the Double team
+    held = "held"  # suspicious engagement: waiting for the NextBanyan team
 
 
 class PayoutKind(StrEnum):
@@ -265,5 +265,5 @@ class PayoutKind(StrEnum):
 
 
 class LedgerKind(StrEnum):
-    funding = "funding"  # money the brand paid Double for the campaign
-    refund = "refund"  # unspent budget Double returned
+    funding = "funding"  # money the brand paid NextBanyan for the campaign
+    refund = "refund"  # unspent budget NextBanyan returned

@@ -26,7 +26,7 @@ function AccountActions({ block = false }: { block?: boolean }) {
   if (me.data) {
     return (
       <ButtonLink to="/app" size="sm" block={block}>
-        Open Double
+        Open NextBanyan
       </ButtonLink>
     );
   }
@@ -58,7 +58,7 @@ export function MarketingLayout({ children }: { children: ReactNode }) {
       </a>
       <header className="sticky top-0 z-30 border-b border-line/70 bg-cream/90 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-5">
-          <Link to="/" aria-label="Double home" className="shrink-0">
+          <Link to="/" aria-label="NextBanyan home" className="shrink-0">
             <Logo className="h-8" />
           </Link>
           <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
@@ -124,7 +124,7 @@ export function MarketingLayout({ children }: { children: ReactNode }) {
             </Link>
           </nav>
           <nav aria-label="Company" className="flex flex-col gap-2">
-            <p className="font-bold text-lime">Double</p>
+            <p className="font-bold text-lime">NextBanyan</p>
             <Link to="/contact" className="text-cream/80 hover:text-cream">
               Contact us
             </Link>
@@ -134,7 +134,7 @@ export function MarketingLayout({ children }: { children: ReactNode }) {
           </nav>
         </div>
         <p className="mx-auto max-w-6xl border-t border-cream/15 px-5 py-5 text-sm text-cream/70">
-          © {new Date().getFullYear()} Double · Made in Hyderabad
+          © {new Date().getFullYear()} NextBanyan · Made in Hyderabad
         </p>
       </footer>
     </div>

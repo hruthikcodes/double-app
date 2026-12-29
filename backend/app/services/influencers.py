@@ -39,12 +39,12 @@ from app.services import audit, notifications
 from app.services.codes import ALPHABET
 
 AGE_ORDER = ["13-17", "18-24", "25-34", "35-44", "45+"]
-OWNERSHIP_PREFIX = "DOUBLE-"
+OWNERSHIP_PREFIX = "BANYAN-"
 OWNERSHIP_LENGTH = 6
 
 
 def new_ownership_code(db: Session) -> str:
-    """A code like DOUBLE-7KQ2MX that the creator adds to their bio to prove they run the page."""
+    """A code like BANYAN-7KQ2MX that the creator adds to their bio to prove they run the page."""
     while True:
         code = OWNERSHIP_PREFIX + "".join(secrets.choice(ALPHABET) for _ in range(OWNERSHIP_LENGTH))
         taken = db.scalar(
@@ -150,7 +150,7 @@ def create_profile(db: Session, user: User, data: InfluencerProfileIn) -> Influe
     if db.scalar(select(InfluencerProfile.id).where(InfluencerProfile.user_id == user.id)):
         raise conflict("You already have a profile.", code="profile_exists")
     if not handle_available(db, data.handle):
-        raise conflict("That handle is already taken on Double.", code="handle_taken")
+        raise conflict("That handle is already taken on NextBanyan.", code="handle_taken")
     _check_city(db, data.home_city_id)
     values = data.model_dump()
     values["niches"] = [n.value for n in data.niches]
@@ -161,7 +161,7 @@ def create_profile(db: Session, user: User, data: InfluencerProfileIn) -> Influe
         db.flush()
     except IntegrityError as exc:
         db.rollback()
-        raise conflict("That handle is already taken on Double.", code="handle_taken") from exc
+        raise conflict("That handle is already taken on NextBanyan.", code="handle_taken") from exc
     return profile
 
 
@@ -193,7 +193,7 @@ def update_profile(
 ) -> InfluencerProfile:
     changes = data.model_dump(exclude_unset=True)
     if changes.get("handle") and not handle_available(db, changes["handle"], exclude=profile.id):
-        raise conflict("That handle is already taken on Double.", code="handle_taken")
+        raise conflict("That handle is already taken on NextBanyan.", code="handle_taken")
     if "home_city_id" in changes:
         _check_city(db, changes["home_city_id"])
     old_handle, old_type = profile.handle, profile.account_type
@@ -233,7 +233,7 @@ def update_profile(
             db,
             profile,
             actor,
-            "Account type changed; waiting for the Double team to re-check.",
+            "Account type changed; waiting for the NextBanyan team to re-check.",
             "account_type",
         )
     return profile
@@ -242,7 +242,7 @@ def update_profile(
 def decide_ownership(
     db: Session, profile: InfluencerProfile, verified: bool, actor: User, ip: str | None
 ) -> InfluencerProfile:
-    """An admin found (or didn't find) the creator's DOUBLE-XXXXXX code in their bio."""
+    """An admin found (or didn't find) the creator's BANYAN-XXXXXX code in their bio."""
     if profile.ownership_code is None:
         profile.ownership_code = new_ownership_code(db)
     was = profile.ownership_verified_at is not None
@@ -316,7 +316,7 @@ def set_audience(
             db,
             profile,
             actor,
-            "Audience data changed; waiting for the Double team to re-check.",
+            "Audience data changed; waiting for the NextBanyan team to re-check.",
             "audience_data",
         )
     return profile
@@ -383,7 +383,7 @@ def decide_verification(
             db,
             profile.user_id,
             "verification_approved",
-            "You're verified on Double",
+            "You're verified on NextBanyan",
             "Businesses can now find you and send you proposals.",
             "/app/profile",
         )

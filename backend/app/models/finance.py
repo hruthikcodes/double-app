@@ -11,7 +11,7 @@ from app.models.enums import InvoiceStatus
 
 
 class InfluencerPayout(IdMixin, TimestampMixin, Base):
-    """Money the business paid an influencer directly (Double only records it)."""
+    """Money the business paid an influencer directly (NextBanyan only records it)."""
 
     __tablename__ = "influencer_payouts"
     __table_args__ = (CheckConstraint("amount_paise > 0", name="amount_positive"),)
@@ -30,7 +30,7 @@ class InfluencerPayout(IdMixin, TimestampMixin, Base):
 
 
 class Invoice(IdMixin, TimestampMixin, Base):
-    """Double's invoice to a business for its per-bill fees."""
+    """NextBanyan's invoice to a business for its per-bill fees."""
 
     __tablename__ = "invoices"
 

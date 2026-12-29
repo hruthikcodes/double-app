@@ -306,7 +306,7 @@ def make_page(
     profile.median_reach = median_reach
     profile.avg_shares = avg_shares
     profile.rate_post_paise = rate_post_paise
-    profile.ownership_code = "DOUBLE-" + uuid.uuid4().hex[:6].upper()
+    profile.ownership_code = "BANYAN-" + uuid.uuid4().hex[:6].upper()
     profile.ownership_verified_at = clock.now() if ownership else None
     db.commit()
     return profile

@@ -1,4 +1,4 @@
-"""Launch Campaigns API: planning and running campaigns (brands, agencies, the Double team) and
+"""Launch Campaigns API: planning and running campaigns (brands, agencies, the NextBanyan team) and
 offers, drafts, posts and payments (pages)."""
 
 import uuid

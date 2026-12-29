@@ -50,7 +50,7 @@ export default function SignupPage() {
       title="Create your account"
       subtitle={
         <>
-          Already on Double?{" "}
+          Already on NextBanyan?{" "}
           <Link to="/login" className="font-semibold text-forest underline underline-offset-4">
             Log in
           </Link>

@@ -1,8 +1,8 @@
-"""Launch Campaign results (brief §7④), the Double team's work queue and page earnings.
+"""Launch Campaign results (brief §7④), the NextBanyan team's work queue and page earnings.
 
 Results count only what was delivered: a page's cost is its earned fee (base once verified, bonus
-once earned) plus Double's fee on it. "Results" are what the campaign measures: valid link clicks,
-brand-confirmed conversions, or views when there's nothing else to count.
+once earned) plus NextBanyan's fee on it. "Results" are what the campaign measures: valid link
+clicks, brand-confirmed conversions, or views when there's nothing else to count.
 
 Views and reach are added up page by page. Followers overlap between pages, so the sums are not the
 number of unique people reached, and the dashboard says so.
@@ -217,7 +217,7 @@ def daily_clicks(db: Session, campaign: LaunchCampaign) -> list[DailyClicks]:
     ]
 
 
-# ---- the Double team's queue -----------------------------------------------------------------
+# ---- the NextBanyan team's queue -----------------------------------------------------------------
 
 
 def _item(b: LaunchBooking, **extra: Any) -> QueueItem:
@@ -315,7 +315,7 @@ def admin_queue(db: Session) -> LaunchQueue:
             _item(
                 b,
                 due_at=b.updated_at,
-                note="Double reviews (managed)" if b.campaign.is_managed else "Brand reviews",
+                note="NextBanyan reviews (managed)" if b.campaign.is_managed else "Brand reviews",
             )
             for b in drafts
         ],
@@ -338,7 +338,7 @@ def queue_size(db: Session) -> int:
         + len(q.bonuses_to_decide)
         + len(q.payouts_due)
         + len(q.disputes)
-        + sum(1 for d in q.drafts_to_review if d.note and d.note.startswith("Double"))
+        + sum(1 for d in q.drafts_to_review if d.note and d.note.startswith("NextBanyan"))
     )
 
 

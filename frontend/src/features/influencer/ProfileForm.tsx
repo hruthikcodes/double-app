@@ -117,7 +117,7 @@ export function ProfileForm({
     if (!/^[a-z0-9](?:[a-z0-9._]{1,28}[a-z0-9])$/.test(v)) return;
     try {
       const res = await checkHandle(v);
-      if (!res.available) setError("handle", { message: "That handle is already on Double." });
+      if (!res.available) setError("handle", { message: "That handle is already on NextBanyan." });
       else setHandleNote(`@${res.handle} is available.`);
     } catch {
       /* ignore: the server re-checks on save */
@@ -273,7 +273,7 @@ export function ProfileForm({
           optional
           autoCapitalize="none"
           placeholder="yourname@okaxis"
-          hint="Double pays your base fee within 48 hours of verifying your post. Only the Double team sees this."
+          hint="NextBanyan pays your base fee within 48 hours of verifying your post. Only the NextBanyan team sees this."
           error={e.payout_upi?.message}
           {...register("payout_upi")}
         />

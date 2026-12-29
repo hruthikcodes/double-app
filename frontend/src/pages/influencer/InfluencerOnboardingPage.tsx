@@ -82,7 +82,7 @@ export default function InfluencerOnboardingPage() {
           <p className="mx-auto mb-4 inline-block rounded-full bg-mint px-3 py-1 text-sm font-bold text-forest">Pending verification</p>
           <h1 className="text-2xl font-extrabold tracking-tight">Thanks, @{p.handle}!</h1>
           <p className="mx-auto mt-2 max-w-md text-muted">
-            The Double team will check your screenshot, usually within a day. You'll get a notification when you're verified and
+            The NextBanyan team will check your screenshot, usually within a day. You'll get a notification when you're verified and
             businesses can start sending you proposals.
           </p>
           <div className="mt-6 text-left">

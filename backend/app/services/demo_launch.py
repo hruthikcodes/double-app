@@ -181,7 +181,7 @@ PAGES: tuple[DemoPage, ...] = (
 
 
 def demo_png(width: int = 480, height: int = 480) -> bytes:
-    """A small valid PNG (Double's colours) standing in for a meme draft."""
+    """A small valid PNG (NextBanyan's colours) standing in for a meme draft."""
 
     def chunk(kind: bytes, data: bytes) -> bytes:
         crc = zlib.crc32(kind + data) & 0xFFFFFFFF
@@ -466,7 +466,7 @@ def _activity(
     )
     _log(db, live, "delivery_verified", live.delivery_verified_at, None)
 
-    # 3. Posted, waiting for the Double team to verify.
+    # 3. Posted, waiting for the NextBanyan team to verify.
     posted = booking("vizag.vibes.memes", BookingStatus.published, 70)
     draft(posted, now - timedelta(hours=60), SubmissionStatus.approved, caption)
     _post(db, posted, now - timedelta(hours=3), pages_by_id)

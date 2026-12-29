@@ -93,7 +93,7 @@ export function LaunchResults({ report, canSaveGroup }: { report: LaunchReport; 
             hint={report.valid_clicks && !label.includes("click") ? `${formatNumber(report.valid_clicks)} valid link clicks` : undefined}
           />
           <Stat label="Cost per result" value={report.cost_per_result_paise != null ? formatINR(report.cost_per_result_paise) : "—"} hint={report.cost_per_thousand_views_paise != null ? `${formatINR(report.cost_per_thousand_views_paise)} per 1,000 views` : undefined} />
-          <Stat label="Spent so far" value={formatINR(spent)} hint={`incl. ${formatINR(report.spend.earned_fee_paise)} Double fee`} />
+          <Stat label="Spent so far" value={formatINR(spent)} hint={`incl. ${formatINR(report.spend.earned_fee_paise)} NextBanyan fee`} />
           <Stat label="Left of your budget" value={formatINR(report.remaining_budget_paise)} hint="After pages already booked" />
           <Stat label="Paid to pages" value={formatINR(report.spend.paid_out_paise)} />
           <Stat label="Cap" value={formatINR(report.plan.total_paise)} hint={`${formatNumber(report.plan.pages)} pages planned`} />

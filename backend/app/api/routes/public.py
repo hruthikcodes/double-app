@@ -58,4 +58,4 @@ def create_lead(body: LeadIn, request: Request, db: DbSession) -> Message:
         "/admin/leads",
     )
     db.commit()
-    return Message(message="Thanks! The Double team will get in touch within one working day.")
+    return Message(message="Thanks! The NextBanyan team will get in touch within one working day.")

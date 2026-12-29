@@ -7,7 +7,7 @@ A click counts (is *valid*) when:
 - the post is live (published, verified or completed) and the campaign isn't cancelled;
 - it isn't from a bot or link-preview fetcher;
 - the same visitor hasn't clicked this page's link in the last 24 hours. A visitor is the
-  first-party cookie Double sets on the redirect; without it, the IP + browser pair. The cookie
+  first-party cookie NextBanyan sets on the redirect; without it, the IP + browser pair. The cookie
   matters in India, where mobile networks put thousands of people behind one IP address;
 - the same IP isn't hammering the link (more than 20 clicks a minute).
 Only keyed hashes of the cookie, IP and user agent are stored.
@@ -78,7 +78,7 @@ def destination(booking: LaunchBooking) -> str:
     parts = urlsplit(base)
     query = dict(parse_qsl(parts.query, keep_blank_values=True))
     tags = {
-        "utm_source": "double",
+        "utm_source": "nextbanyan",
         "utm_medium": "social",
         "utm_campaign": slugify(campaign.title, 60),
         "utm_content": booking.influencer.handle,

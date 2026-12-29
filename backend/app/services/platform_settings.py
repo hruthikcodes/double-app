@@ -30,15 +30,15 @@ SPECS: dict[str, SettingSpec] = {
         3000,
         0,
         1_000_000,
-        "Double fee per verified bill",
+        "NextBanyan fee per verified bill",
         "Pilot price ₹30. Copied onto new campaigns; existing campaigns keep their fee.",
     ),
     "fee_cap_paise": SettingSpec(
         150000,
         0,
         100_000_000,
-        "Double fee cap per campaign",
-        "Pilot cap ₹1,500. Bills after the cap carry no Double fee.",
+        "NextBanyan fee cap per campaign",
+        "Pilot cap ₹1,500. Bills after the cap carry no NextBanyan fee.",
     ),
     "default_refund_window_days": SettingSpec(
         3,
@@ -55,7 +55,7 @@ SPECS: dict[str, SettingSpec] = {
         0,
         5000,
         "Launch Campaign fee",
-        "Double's share of what the brand pays (creators + fee); 20% to start. Charged on work "
+        "NextBanyan's share of what the brand pays (creators + fee); 20% to start. Charged on work "
         "actually delivered. Copied onto new launch campaigns.",
     ),
     "launch_offer_expiry_hours": SettingSpec(

@@ -50,11 +50,11 @@ const DELIVERABLES = "One original meme and a 24-hour Story with your tracking l
 
 const FLOW = [
   { title: "Brand creates a campaign", text: "Industry, budget, audience, language and posting waves." },
-  { title: "Double matches the pages", text: "Ranked by local audience, age, reach, shares, track record and price." },
+  { title: "NextBanyan matches the pages", text: "Ranked by local audience, age, reach, shares, track record and price." },
   { title: "Pages receive fixed offers", text: "Terms up front. If a page says no or doesn't answer in 24 hours, the next best page gets it." },
   { title: "Pages submit original content", text: "Drafts must be labelled as ads; the brand approves or asks for changes." },
   { title: "Posts go live on schedule", text: "Each page posts in its wave's window with its own tracking link." },
-  { title: "Double verifies results", text: "Live post, ad label, valid clicks and confirmed results. Odd patterns get a human check." },
+  { title: "NextBanyan verifies results", text: "Live post, ad label, valid clicks and confirmed results. Odd patterns get a human check." },
   { title: "Payments and bonuses", text: "Pages are paid within 48 hours of verification; bonuses once results are confirmed." },
 ];
 
@@ -164,7 +164,7 @@ export default function LaunchPage() {
           Promote a release through dozens of the right pages, in one campaign.
         </h1>
         <p className="mt-5 max-w-2xl text-lg text-muted sm:text-xl">
-          Movies, car launches, cosmetics, apps and events. Double picks meme, movie, college and city pages whose followers match
+          Movies, car launches, cosmetics, apps and events. NextBanyan picks meme, movie, college and city pages whose followers match
           your audience, sends fixed offers, checks every post and pays the pages. No negotiating with 80 Instagram admins.
         </p>
         <div className="mt-8 flex flex-wrap gap-3">
@@ -178,7 +178,7 @@ export default function LaunchPage() {
       </section>
 
       <div className="bg-paper">
-        <Section id="calculator" eyebrow="Try it" title="Change the pages and the price. See the cap and the offer." intro="Illustrative prices. In the app, Double suggests prices from what matching pages actually charge.">
+        <Section id="calculator" eyebrow="Try it" title="Change the pages and the price. See the cap and the offer." intro="Illustrative prices. In the app, NextBanyan suggests prices from what matching pages actually charge.">
           <Calculator feeBps={feeBps} />
         </Section>
       </div>
@@ -288,7 +288,7 @@ export default function LaunchPage() {
                   <strong>Pages are paid fast.</strong> Base fees within 48 hours of verification.
                 </>,
                 <>
-                  <strong>Disputes go to the Double team</strong>, and unused budget comes back to you.
+                  <strong>Disputes go to the NextBanyan team</strong>, and unused budget comes back to you.
                 </>,
                 <>
                   <strong>Honest numbers.</strong> Views are added up page by page, and we say so: followers overlap, so it isn't unique
@@ -303,17 +303,17 @@ export default function LaunchPage() {
       <Section
         id="pricing"
         eyebrow="Pricing"
-        title={`Double's fee is ${formatBps(feeBps)} of what you pay, and only on delivered work.`}
-        intro="You set a cap. You're charged for posts that are verified and bonuses that are earned, plus Double's fee on those. Unfilled slots and unearned bonuses cost nothing."
+        title={`NextBanyan's fee is ${formatBps(feeBps)} of what you pay, and only on delivered work.`}
+        intro="You set a cap. You're charged for posts that are verified and bonuses that are earned, plus NextBanyan's fee on those. Unfilled slots and unearned bonuses cost nothing."
       />
 
       <CtaBand
         title="Launching something soon?"
-        text="Plan it yourself in a few minutes, or tell us about it and the Double team will run it for you."
+        text="Plan it yourself in a few minutes, or tell us about it and the NextBanyan team will run it for you."
       >
         <ButtonLink to={plannerLink}>Plan a launch campaign</ButtonLink>
         <ButtonLink to="/contact" variant="secondary">
-          Talk to the Double team
+          Talk to the NextBanyan team
         </ButtonLink>
       </CtaBand>
     </MarketingLayout>
