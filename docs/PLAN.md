@@ -217,5 +217,5 @@ Spec, decisions and what's deferred: [`LAUNCH_CAMPAIGNS.md`](LAUNCH_CAMPAIGNS.md
       or numbers just before the button is pressed
 - [x] GitHub's checks pass; they had failed since Phase 9 on one test that depended on the
       database's language. Failing tests now show on the run's summary page
-- [ ] Live on nextbanyan.in: everything above except the new name is committed but not deployed yet.
-      `deploy/scripts/deploy.sh`, once the owner says so
+- [x] Live on nextbanyan.in (2026-12-29, `ccd1722`), after a fresh backup; pages, headers, log and
+      database version checked
