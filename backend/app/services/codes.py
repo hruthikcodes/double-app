@@ -2,20 +2,23 @@
 
 import re
 import secrets
+import uuid
 from datetime import timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, and_, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core import clock
 from app.core.config import get_settings
-from app.core.errors import AppError, not_found
+from app.core.errors import AppError, conflict, not_found
 from app.core.security import hmac_hash
 from app.core.validators import normalize_indian_phone
-from app.models import Branch, Campaign, Deal, OfferCode
+from app.models import Branch, Campaign, Deal, OfferCode, Redemption, User
 from app.models.enums import CodeStatus
 from app.schemas.offer import OfferBranch, OfferBusiness, OfferInfluencer, OfferOut
+from app.schemas.records import CodeOut
+from app.services import access, audit
 from app.services.issuing import REASON_MESSAGES, deal_block_reason
 
 # Crockford base32 without the characters people confuse: no 0/O, no 1/I/L (and no U).
@@ -186,6 +189,65 @@ def effective_status(code: OfferCode) -> CodeStatus:
     if code.status == CodeStatus.issued and code.expires_at <= clock.now():
         return CodeStatus.expired
     return code.status
+
+
+def has_status(status: CodeStatus) -> ColumnElement[bool]:
+    """`effective_status`, for a query."""
+    issued = OfferCode.status == CodeStatus.issued
+    over = OfferCode.expires_at <= clock.now()
+    if status == CodeStatus.issued:
+        return and_(issued, ~over)
+    if status == CodeStatus.expired:
+        return or_(OfferCode.status == status, and_(issued, over))
+    return OfferCode.status == status
+
+
+def cancel(db: Session, admin: User, code_id: uuid.UUID, reason: str, ip: str | None) -> OfferCode:
+    """An admin stops a code that isn't used yet. A used one has a bill: cancel that instead."""
+    code = db.get(OfferCode, code_id)
+    if code is None:
+        raise not_found("Code")
+    access.lock_row(db, code)
+    if (status := effective_status(code)) != CodeStatus.issued:
+        what = {CodeStatus.redeemed: "used", CodeStatus.expired: "expired"}.get(status, "cancelled")
+        raise conflict(f"This code is already {what}.", code="code_closed")
+    code.status = CodeStatus.void
+    audit.record(
+        db,
+        actor_id=admin.id,
+        action="code.cancelled",
+        entity_type="code",
+        entity_id=code.id,
+        data={"reason": reason},
+        ip=ip,
+    )
+    return code
+
+
+def codes_out(db: Session, codes: list[OfferCode]) -> list[CodeOut]:
+    used = select(Redemption).where(Redemption.code_id.in_([c.id for c in codes]))
+    bills = {bill.code_id: bill for bill in db.scalars(used)}
+    out = []
+    for code in codes:
+        bill, campaign = bills.get(code.id), code.deal.campaign
+        out.append(
+            CodeOut(
+                id=code.id,
+                code=code.code,
+                status=effective_status(code),
+                issued_at=code.issued_at,
+                expires_at=code.expires_at,
+                redeemed_at=code.redeemed_at,
+                deal_id=code.deal_id,
+                campaign_id=campaign.id,
+                campaign_title=campaign.title,
+                business_name=campaign.business.name,
+                influencer_handle=code.deal.influencer.handle,
+                bill_amount_paise=bill.bill_amount_paise if bill else None,
+                bill_status=bill.status if bill else None,
+            )
+        )
+    return out
 
 
 def public_code_status(db: Session, deal: Deal, raw_code: str) -> OfferCode:

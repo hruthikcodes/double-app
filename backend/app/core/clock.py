@@ -3,7 +3,7 @@
 Tests move time forward with `advance()`; production never changes the offset.
 """
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 IST = ZoneInfo("Asia/Kolkata")
@@ -34,6 +34,11 @@ def ist_today_bounds(at: datetime | None = None) -> tuple[datetime, datetime]:
     local = to_ist(at or now())
     start = local.replace(hour=0, minute=0, second=0, microsecond=0)
     return start.astimezone(UTC), (start + timedelta(days=1)).astimezone(UTC)
+
+
+def ist_midnight(day: date) -> datetime:
+    """When that day begins in India, in UTC."""
+    return datetime.combine(day, time.min, tzinfo=IST).astimezone(UTC)
 
 
 def period_of(dt: datetime) -> str:

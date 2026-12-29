@@ -2,20 +2,23 @@
 
 import uuid
 from datetime import datetime, timedelta
+from typing import Any
 
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core import clock
-from app.core.errors import AppError, forbidden, not_found
+from app.core.errors import AppError, conflict, forbidden, not_found
 from app.models import Branch, Business, Campaign, OfferCode, Redemption, User
 from app.models.enums import BusinessStatus, CampaignStatus, CodeStatus, RedemptionStatus
+from app.schemas.records import BillCorrection
 from app.schemas.redemption import RedeemBranch, RedeemIn, RedemptionOut
 from app.services import access, audit, notifications
 from app.services.codes import effective_status, normalize_code
 from app.services.fees import calculate_split
 from app.services.fraud import FLAG_LABELS, LIVE, flags_for
+from app.services.launch_fees import rupees
 
 OPEN = (RedemptionStatus.pending, RedemptionStatus.flagged)
 
@@ -48,20 +51,22 @@ def recompute_campaign_fees(db: Session, campaign: Campaign) -> None:
     """Re-apply the per-campaign fee cap deterministically.
 
     Verified bills are charged first, in verification order (verified_at, then redemption time),
-    then open bills in redemption order. Verified bills never change status again, so their fees
-    are final once verified. Refunded and rejected bills carry no NextBanyan fee.
+    then open bills in redemption order, so a bill's fee is final once it's verified, unless an
+    admin corrects or cancels one before it. Fees that are on an invoice never change. Refunded and
+    rejected bills carry no NextBanyan fee.
     """
     rows = db.scalars(
         select(Redemption)
         .where(Redemption.campaign_id == campaign.id)
         .with_for_update(of=Redemption)
     ).all()
+    invoiced = [r for r in rows if r.invoice_id is not None]
     verified = sorted(
-        (r for r in rows if r.status == RedemptionStatus.verified),
+        (r for r in rows if r.status == RedemptionStatus.verified and r.invoice_id is None),
         key=lambda r: (r.verified_at or r.created_at, r.created_at, str(r.id)),
     )
     open_ = sorted((r for r in rows if r.status in OPEN), key=lambda r: (r.created_at, str(r.id)))
-    charged = 0
+    charged = sum(r.double_fee_paise for r in invoiced)
     for r in [*verified, *open_]:
         split = calculate_split(
             r.bill_amount_paise,
@@ -157,8 +162,8 @@ def redeem(db: Session, user: User, data: RedeemIn, ip: str | None) -> Redemptio
     # Serialise redemptions per campaign so the provisional fee respects the cap.
     db.execute(select(Campaign.id).where(Campaign.id == campaign.id).with_for_update())
     if campaign.min_bill_paise and data.bill_amount_paise < campaign.min_bill_paise:
-        rupees = f"₹{campaign.min_bill_paise / 100:,.2f}".replace(".00", "")
-        raise AppError(422, "bill_below_minimum", f"This offer needs a bill of at least {rupees}.")
+        least = rupees(campaign.min_bill_paise)
+        raise AppError(422, "bill_below_minimum", f"This offer needs a bill of at least {least}.")
     bill_number = normalize_bill_number(data.bill_number)
     duplicate = db.scalar(
         select(Redemption.id).where(
@@ -341,6 +346,98 @@ def review(
         entity_id=r.id,
         data={"status": r.status.value, "flags": list(r.flag_reasons), "note": note},
         ip=ip,
+    )
+    return r
+
+
+def _lock_to_change(db: Session, redemption_id: uuid.UUID) -> Redemption:
+    r = access.lock_row(db, _redemption_or_404(db, redemption_id))
+    if r.invoice_id is not None:
+        raise conflict("This bill is on an invoice. Cancel that invoice first.", code="invoiced")
+    if r.status in (RedemptionStatus.refunded, RedemptionStatus.rejected):
+        raise conflict("This bill doesn't count, so there's nothing to change.", code="bill_closed")
+    return r
+
+
+def _tell_both(db: Session, r: Redemption, title: str, body: str) -> None:
+    campaign = r.deal.campaign
+    for user_id, link in (
+        (campaign.business.owner_user_id, f"/app/campaigns/{campaign.id}"),
+        (r.deal.influencer.user_id, f"/app/deals/{r.deal_id}"),
+    ):
+        notifications.notify(db, user_id, "bill_changed", title, body, link)
+
+
+def correct(
+    db: Session, admin: User, redemption_id: uuid.UUID, data: BillCorrection, ip: str | None
+) -> Redemption:
+    """An admin fixes a typing mistake, also after the bill was verified."""
+    r = _lock_to_change(db, redemption_id)
+    old_number = r.bill_number
+    values: dict[str, Any] = {}
+    if data.bill_amount_paise is not None:
+        values["bill_amount_paise"] = data.bill_amount_paise
+    if data.bill_number is not None:
+        values["bill_number"] = normalize_bill_number(data.bill_number)
+    changed = audit.changes({k: getattr(r, k) for k in values}, values)
+    if not changed:
+        raise conflict("The bill already says that.", code="nothing_changed")
+    for field, value in values.items():
+        setattr(r, field, value)
+    try:
+        with db.begin_nested():
+            db.flush()
+    except IntegrityError as exc:
+        raise conflict(
+            f"Bill {values.get('bill_number')} is already linked to a code at this branch.",
+            code="duplicate_bill",
+        ) from exc
+    recompute_campaign_fees(db, r.deal.campaign)
+    audit.record(
+        db,
+        actor_id=admin.id,
+        action="redemption.corrected",
+        entity_type="redemption",
+        entity_id=r.id,
+        data={**changed, "reason": data.reason},
+        ip=ip,
+    )
+    _tell_both(
+        db,
+        r,
+        f"We corrected bill {old_number}",
+        f"It's now bill {r.bill_number} of {rupees(r.bill_amount_paise)}, with "
+        f"{rupees(r.commission_paise)} commission. {data.reason}",
+    )
+    return r
+
+
+def cancel(
+    db: Session, admin: User, redemption_id: uuid.UUID, reason: str, ip: str | None
+) -> Redemption:
+    """An admin takes out a bill that shouldn't count, also after it was verified."""
+    r = _lock_to_change(db, redemption_id)
+    old = r.status
+    r.status = RedemptionStatus.rejected
+    r.rejected_at = clock.now()
+    r.verified_at = None
+    r.reviewed_by_user_id = admin.id
+    r.notes = reason
+    recompute_campaign_fees(db, r.deal.campaign)
+    audit.record(
+        db,
+        actor_id=admin.id,
+        action="redemption.cancelled",
+        entity_type="redemption",
+        entity_id=r.id,
+        data={"was": old, "reason": reason},
+        ip=ip,
+    )
+    _tell_both(
+        db,
+        r,
+        f"We cancelled bill {r.bill_number}",
+        f"It no longer counts toward commission or fees. {reason}",
     )
     return r
 

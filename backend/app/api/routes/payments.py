@@ -25,7 +25,8 @@ def _out(payment: OnlinePayment) -> OnlinePaymentOut:
         invoice_id=payment.invoice_id,
         launch_campaign_id=payment.launch_campaign_id,
         page_url=payment.link_url if payment.status == PaymentStatus.open else None,
-        is_refund_due=payment.problem is not None,
+        is_refund_due=payment.problem is not None and payment.refunded_at is None,
+        refunded_at=payment.refunded_at,
     )
 
 

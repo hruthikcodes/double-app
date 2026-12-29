@@ -1560,12 +1560,19 @@ def booking_detail(db: Session, booking: LaunchBooking, viewer: User) -> Booking
         .where(AuditLog.entity_type == "launch_booking", AuditLog.entity_id == str(booking.id))
         .order_by(AuditLog.created_at, AuditLog.id)
     ).all()
+    helped = {row.data[audit.ON_BEHALF_OF] for row, _, _ in rows if audit.ON_BEHALF_OF in row.data}
+    names = {
+        str(user_id): name
+        for user_id, name in db.execute(select(User.id, User.full_name).where(User.id.in_(helped)))
+    }
     timeline = []
     for row, name, role in rows:
         key = row.action.removeprefix("launch_booking.")
         data = row.data or {}
         note = data.get("reason") or data.get("note") or data.get("reference")
         actor = None if name is None else ("NextBanyan" if role == Role.admin else name)
+        if someone := names.get(data.get(audit.ON_BEHALF_OF, "")):
+            actor = f"NextBanyan for {someone}"
         text = DESIGN_TIMELINE_TEXT.get(key) if booking.is_design else None
         text = text or TIMELINE_TEXT.get(key, key.replace("_", " ").capitalize())
         timeline.append(

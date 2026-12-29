@@ -9,6 +9,9 @@
   bonuses whose results window has closed, and reminds approved pages when their window opens.
 - Then asks Razorpay about payment pages still open, in case a payment's message got lost, and
   reads the connected Instagram accounts that are due (once a day each).
+- Tells admins when something is wrong with the server, such as backups that stopped.
+
+Every run is kept in `job_runs` for a month: admins see the last one on the System page.
 
 Run it by hand with:  uv run python -m app.jobs.verify
 """
@@ -27,7 +30,7 @@ from app.core.db import session_factory
 from app.models import Campaign, OfferCode, Redemption
 from app.models.enums import CodeStatus, RedemptionStatus
 from app.schemas.redemption import VerifyResult
-from app.services import audit, auth, instagram_accounts, launch_bookings, payments
+from app.services import audit, auth, instagram_accounts, launch_bookings, payments, system
 from app.services.redemptions import recompute_campaign_fees
 
 log = logging.getLogger("double.jobs.verify")
@@ -91,18 +94,32 @@ def main(argv: list[str] | None = None) -> int:
     parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     with session_factory()() as db:
-        result = run_verification(db)
-        if result is None:
-            log.warning("Another verification run is in progress; skipping.")
-            return 0
-        db.commit()
-        if paid := payments.check_open(db, clock.now()):
-            log.info("booked %s online payments nobody had told us about", paid)
-        if read := instagram_accounts.sync_due(db, clock.now()):
-            log.info("read %s Instagram accounts", read)
-    print(json.dumps(result.model_dump()))
-    log.info("verified=%s expired_codes=%s", result.verified, result.expired_codes)
+        run = system.job_started(db)
+        try:
+            result = _run_everything(db)
+        except Exception as exc:
+            db.rollback()
+            system.job_finished(db, run, {}, exc)
+            raise
+        system.job_finished(db, run, result)
+    print(json.dumps(result))
     return 0
+
+
+def _run_everything(db: Session) -> dict[str, int]:
+    result = run_verification(db)
+    if result is None:
+        log.warning("Another verification run is in progress; skipping.")
+        return {}
+    db.commit()
+    log.info("verified=%s expired_codes=%s", result.verified, result.expired_codes)
+    if paid := payments.check_open(db, clock.now()):
+        log.info("booked %s online payments nobody had told us about", paid)
+    if read := instagram_accounts.sync_due(db, clock.now()):
+        log.info("read %s Instagram accounts", read)
+    system.tell_admins(db)
+    db.commit()
+    return {**result.model_dump(), "online_payments_found": paid, "instagram_accounts_read": read}
 
 
 if __name__ == "__main__":

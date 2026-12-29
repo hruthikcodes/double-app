@@ -4,6 +4,7 @@ from fastapi import APIRouter, File, Query, Request, UploadFile, status
 from fastapi.responses import FileResponse
 
 from app.api.deps import (
+    AccountHolder,
     CurrentUser,
     DbSession,
     InfluencerOrAdmin,
@@ -49,9 +50,9 @@ def handle_available(
 
 @router.post("/me", response_model=InfluencerProfileOut, status_code=status.HTTP_201_CREATED)
 def create_profile(
-    body: InfluencerProfileIn, user: InfluencerUser, db: DbSession
+    body: InfluencerProfileIn, request: Request, user: InfluencerUser, db: DbSession
 ) -> InfluencerProfileOut:
-    profile = svc.create_profile(db, user, body)
+    profile = svc.create_profile(db, user, body, client_ip(request))
     db.commit()
     return svc.profile_out(db, profile)
 
@@ -63,24 +64,30 @@ def get_profile(user: InfluencerUser, db: DbSession) -> InfluencerProfileOut:
 
 @router.patch("/me", response_model=InfluencerProfileOut)
 def update_profile(
-    body: InfluencerProfileUpdate, user: InfluencerUser, db: DbSession
+    body: InfluencerProfileUpdate, request: Request, user: InfluencerUser, db: DbSession
 ) -> InfluencerProfileOut:
     profile = access.my_influencer_profile(db, user, lock=True)
-    svc.update_profile(db, profile, body, user)
+    svc.update_profile(db, profile, body, user, client_ip(request))
     db.commit()
     return svc.profile_out(db, profile)
 
 
 @router.post("/me/instagram/start", response_model=LoginPage)
 @limiter.limit("10/minute")
-def start_instagram(request: Request, user: InfluencerUser, db: DbSession) -> LoginPage:
+def start_instagram(
+    request: Request, user: InfluencerUser, _: AccountHolder, db: DbSession
+) -> LoginPage:
     return LoginPage(url=instagram_accounts.start(db, user))
 
 
 @router.post("/me/instagram", response_model=InfluencerProfileOut)
 @limiter.limit("10/minute")
 def connect_instagram(
-    request: Request, body: InstagramLoginIn, user: InfluencerUser, db: DbSession
+    request: Request,
+    body: InstagramLoginIn,
+    user: InfluencerUser,
+    _: AccountHolder,
+    db: DbSession,
 ) -> InfluencerProfileOut:
     """They're back from logging in on instagram.com."""
     profile = instagram_accounts.finish(db, user, body.code, body.state, client_ip(request))
@@ -99,9 +106,11 @@ def disconnect_instagram(
 
 
 @router.put("/me/audience", response_model=InfluencerProfileOut)
-def set_audience(body: AudienceIn, user: InfluencerUser, db: DbSession) -> InfluencerProfileOut:
+def set_audience(
+    body: AudienceIn, request: Request, user: InfluencerUser, db: DbSession
+) -> InfluencerProfileOut:
     profile = access.my_influencer_profile(db, user, lock=True)
-    svc.set_audience(db, profile, body, user)
+    svc.set_audience(db, profile, body, user, client_ip(request))
     db.commit()
     db.refresh(profile)
     return svc.profile_out(db, profile)

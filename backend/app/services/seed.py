@@ -1,4 +1,4 @@
-"""Idempotent reference-data seeding: cities, Hyderabad localities, platform settings."""
+"""The first cities, Hyderabad's areas and the platform settings. Safe to run again."""
 
 from dataclasses import dataclass
 
@@ -18,22 +18,17 @@ class SeedResult:
 
 
 def seed_reference_data(db: Session) -> SeedResult:
+    """The first places, only while there are none: after that they're the admins' to change, and
+    one they removed or renamed mustn't come back with the next deploy."""
     result = SeedResult()
-    by_name: dict[str, City] = {c.name: c for c in db.scalars(select(City))}
-    for name, state in CITIES:
-        if name not in by_name:
-            city = City(name=name, state=state)
-            db.add(city)
-            by_name[name] = city
-            result.cities += 1
-    db.flush()
-
-    hyderabad = by_name["Hyderabad"]
-    existing = set(db.scalars(select(Locality.name).where(Locality.city_id == hyderabad.id)))
-    for name, lat, lng in HYDERABAD_LOCALITIES:
-        if name not in existing:
-            db.add(Locality(city_id=hyderabad.id, name=name, lat=lat, lng=lng))
-            result.localities += 1
+    if db.scalar(select(City.id).limit(1)) is None:
+        cities = {name: City(name=name, state=state) for name, state in CITIES}
+        areas = [
+            Locality(city=cities["Hyderabad"], name=name, lat=lat, lng=lng)
+            for name, lat, lng in HYDERABAD_LOCALITIES
+        ]
+        db.add_all([*cities.values(), *areas])
+        result.cities, result.localities = len(cities), len(areas)
 
     result.settings = platform_settings.seed_defaults(db)
     db.commit()

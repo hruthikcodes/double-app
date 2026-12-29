@@ -76,10 +76,17 @@ def needs_rehash(password_hash: str) -> bool:
     return _hasher().check_needs_rehash(password_hash)
 
 
-def create_access_token(user_id: uuid.UUID, role: str) -> tuple[str, datetime]:
+def create_access_token(
+    user_id: uuid.UUID,
+    role: str,
+    *,
+    opened_by: uuid.UUID | None = None,
+    lifetime: timedelta | None = None,
+) -> tuple[str, datetime]:
+    """`opened_by`: the admin who will be using this account."""
     s = get_settings()
     issued = clock.now()
-    expires = issued + timedelta(minutes=s.access_token_minutes)
+    expires = issued + (lifetime or timedelta(minutes=s.access_token_minutes))
     payload = {
         "sub": str(user_id),
         "role": role,
@@ -87,6 +94,8 @@ def create_access_token(user_id: uuid.UUID, role: str) -> tuple[str, datetime]:
         "iat": int(issued.timestamp()),
         "exp": int(expires.timestamp()),
     }
+    if opened_by is not None:
+        payload["act"] = str(opened_by)
     return jwt.encode(payload, s.secret_key, algorithm=JWT_ALGORITHM), expires
 
 

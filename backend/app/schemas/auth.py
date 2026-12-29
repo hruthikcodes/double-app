@@ -98,6 +98,13 @@ class StaffBranchBrief(BaseModel):
     locality_name: str
 
 
+class OpenedBy(BaseModel):
+    """The admin who has this account open, and until when."""
+
+    name: str
+    until: datetime
+
+
 class MeOut(BaseModel):
     user: UserOut
     business: BusinessBrief | None = None
@@ -105,3 +112,4 @@ class MeOut(BaseModel):
     staff_branches: list[StaffBranchBrief] = []
     unread_notifications: int = 0
     updates: UpdatesOut = UpdatesOut()
+    opened_by: OpenedBy | None = None

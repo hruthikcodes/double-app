@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from typing import Annotated, Any
+from typing import Annotated
 
 from pydantic import BaseModel, EmailStr, StringConstraints
 
@@ -30,18 +30,6 @@ class ConnectionOut(BaseModel):
 
 class SettingsUpdate(BaseModel):
     values: dict[str, int]
-
-
-class AuditEntry(BaseModel):
-    id: uuid.UUID
-    created_at: datetime
-    actor_name: str | None
-    actor_email: str | None
-    action: str
-    entity_type: str
-    entity_id: str | None
-    data: dict[str, Any]
-    ip: str | None
 
 
 class LeadIn(BaseModel):

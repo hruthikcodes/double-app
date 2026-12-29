@@ -212,6 +212,33 @@ def settle(db: Session, campaign_id: uuid.UUID, now: datetime) -> list[Invoice]:
     return settled
 
 
+def unsettle(db: Session, campaign_id: uuid.UUID) -> None:
+    """A payment on the campaign turned out to be a mistake: the invoices it covered are open
+    again, newest first."""
+    lock_campaign(db, campaign_id)
+    db.flush()
+    paid = db.scalars(
+        select(Invoice)
+        .where(Invoice.launch_campaign_id == campaign_id, Invoice.status == InvoiceStatus.paid)
+        .order_by(Invoice.issued_at.desc(), Invoice.number.desc())
+    ).all()
+    short = sum(i.total_paise for i in paid) - net_funding(db, campaign_id)[0]
+    for invoice in paid:
+        if short <= 0:
+            break
+        short -= invoice.total_paise
+        invoice.status = InvoiceStatus.issued
+        invoice.paid_at = None
+        audit.record(
+            db,
+            actor_id=None,
+            action="invoice.unpaid",
+            entity_type="invoice",
+            entity_id=invoice.id,
+            data={"number": invoice.number, "reason": "a payment on the campaign was removed"},
+        )
+
+
 def amount_due(db: Session, invoice: Invoice) -> int:
     """What the brand still has to pay for this invoice, after its campaign payments."""
     if invoice.status != InvoiceStatus.issued or invoice.launch_campaign_id is None:

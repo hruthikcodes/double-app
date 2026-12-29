@@ -37,4 +37,6 @@ class OnlinePayment(IdMixin, TimestampMixin, Base):
     method: Mapped[str | None] = mapped_column(String(32))  # upi, card, netbanking…
     paid_at: Mapped[datetime | None]
     problem: Mapped[str | None] = mapped_column(String(300))  # why paid money wasn't booked
+    refunded_at: Mapped[datetime | None]  # when an admin sent that money back
+    refund_reference: Mapped[str | None] = mapped_column(String(120))
     started_by_user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))

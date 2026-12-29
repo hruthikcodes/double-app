@@ -5,16 +5,16 @@ from typing import Annotated
 from fastapi import APIRouter, Query, Request, Response, status
 from sqlalchemy import select
 
-from app.api.deps import DbSession, OptionalUser
+from app.api.deps import DbSession, OptionalUser, client_ip
 from app.core.errors import not_found
 from app.core.rate_limit import limiter
-from app.models import InfluencerProfile, Lead
+from app.models import InfluencerProfile, Lead, User
 from app.models.enums import Role, VerificationStatus
 from app.schemas.admin import LeadIn
 from app.schemas.common import Message
 from app.schemas.report import PublicInfluencer, PublicPricing
 from app.schemas.updates import LinkToken
-from app.services import notifications, platform_settings, reports, updates
+from app.services import audit, notifications, platform_settings, reports, updates
 
 router = APIRouter(tags=["public"])
 
@@ -27,9 +27,11 @@ def public_influencer(
     profile = db.scalar(
         select(InfluencerProfile).where(InfluencerProfile.handle == handle.lower().lstrip("@"))
     )
-    if profile is None:
+    creator = db.get(User, profile.user_id) if profile else None
+    if profile is None or creator is None:
         raise not_found("Profile")
-    visible = profile.verification_status == VerificationStatus.verified or (
+    shown = profile.verification_status == VerificationStatus.verified and creator.is_active
+    visible = shown or (
         user is not None and (user.role == Role.admin or user.id == profile.user_id)
     )
     if not visible:
@@ -68,6 +70,15 @@ def create_lead(body: LeadIn, request: Request, db: DbSession) -> Message:
         f"New enquiry from {body.business_name or body.name}",
         f"{body.name} · {body.email}" + (f" · {body.city}" if body.city else ""),
         "/admin/leads",
+    )
+    audit.record(
+        db,
+        actor_id=None,
+        action="lead.received",
+        entity_type="lead",
+        entity_id=lead.id,
+        data={"name": lead.name, "business": lead.business_name, "city": lead.city},
+        ip=client_ip(request),
     )
     db.commit()
     return Message(message="Thanks! The NextBanyan team will get in touch within one working day.")

@@ -49,6 +49,19 @@ class AuditLog(IdMixin, TimestampMixin, Base):
     ip: Mapped[str | None] = mapped_column(String(45))
 
 
+class JobRun(IdMixin, TimestampMixin, Base):
+    """One run of a background job, so the team can see that it still works. `created_at` is when
+    it started; without `finished_at` it's still busy, or was cut off."""
+
+    __tablename__ = "job_runs"
+    __table_args__ = (Index("ix_job_runs_name_created", "name", "created_at"),)
+
+    name: Mapped[str] = mapped_column(String(40))
+    finished_at: Mapped[datetime | None]
+    result: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default=text("'{}'"))
+    error: Mapped[str | None] = mapped_column(String(500))
+
+
 class Lead(IdMixin, TimestampMixin, Base):
     """'Want us to run it for you?' enquiries from the public contact form."""
 

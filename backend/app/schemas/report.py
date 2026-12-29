@@ -4,6 +4,7 @@ from datetime import date
 from pydantic import BaseModel
 
 from app.models.enums import CampaignStatus, DealStatus
+from app.schemas.launch import LaunchEarnings
 
 
 class Metrics(BaseModel):
@@ -86,6 +87,13 @@ class InfluencerReport(BaseModel):
     unconfirmed_payouts: int
 
 
+class CreatorEarnings(BaseModel):
+    """For the team: what a creator earned from businesses, and from us for Launch Campaigns."""
+
+    local: InfluencerReport
+    launch: LaunchEarnings
+
+
 class AdminOverview(BaseModel):
     businesses: int
     active_businesses: int
@@ -99,6 +107,8 @@ class AdminOverview(BaseModel):
     influencers_waiting: int
     flagged_redemptions: int
     new_leads: int
+    refunds_due: int  # online payments we couldn't book
+    problems: list[str]  # with the server
     draft_invoices: int
     active_launch_campaigns: int = 0
     launch_actions: int = 0

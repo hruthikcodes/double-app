@@ -33,6 +33,7 @@ def test_job_verifies_after_refund_window(db: Session, make_user: MakeUser) -> N
     assert _status(db, pending) == RedemptionStatus.pending
 
     clock.advance(timedelta(hours=1, seconds=1))
+    before = clock.now()
     result = run_verification(db)
     db.commit()
     assert result is not None and result.verified == 1
@@ -41,7 +42,7 @@ def test_job_verifies_after_refund_window(db: Session, make_user: MakeUser) -> N
     assert _status(db, refunded) == RedemptionStatus.refunded
     got = db.get(Redemption, pending.id)
     assert got is not None and got.verified_at is not None
-    assert abs(got.verified_at - clock.now()) < timedelta(seconds=10)
+    assert before <= got.verified_at <= clock.now()
     assert got.double_fee_paise == 3000 and got.commission_paise == 7200
     assert db.scalar(select(AuditLog.action).where(AuditLog.entity_id == str(pending.id))) == (
         "redemption.verified"

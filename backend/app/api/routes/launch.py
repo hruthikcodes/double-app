@@ -6,7 +6,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile, status
 from fastapi.responses import FileResponse
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 
 from app.api.deps import (
     AdminUser,
@@ -18,10 +18,10 @@ from app.api.deps import (
 )
 from app.core import storage
 from app.core.config import get_settings
-from app.core.errors import AppError, not_found
+from app.core.errors import AppError, forbidden, not_found
 from app.core.rate_limit import limiter
-from app.models import InfluencerProfile, LaunchBooking, PageGroup
-from app.models.enums import BookingStatus, LaunchStatus
+from app.models import InfluencerProfile, LaunchBooking, LaunchCampaign, PageGroup
+from app.models.enums import BookingStatus, LaunchStatus, Role
 from app.schemas.common import Page, PageParams, page_params
 from app.schemas.launch import (
     BonusDecisionIn,
@@ -352,8 +352,17 @@ def create_group(
 
 
 @router.delete("/groups/{group_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_group(group_id: uuid.UUID, user: OwnerOrAdmin, db: DbSession) -> None:
+def delete_group(group_id: uuid.UUID, request: Request, user: OwnerOrAdmin, db: DbSession) -> None:
     group = access.page_group_for(db, user, group_id)
+    audit.record(
+        db,
+        actor_id=user.id,
+        action="page_group.deleted",
+        entity_type="page_group",
+        entity_id=group.id,
+        data={"name": group.name, "pages": len(group.influencer_ids)},
+        ip=client_ip(request),
+    )
     db.delete(group)
     db.commit()
 
@@ -381,15 +390,39 @@ BOOKING_VIEWS: dict[str, set[BookingStatus]] = {
 
 
 @router.get("/bookings", response_model=Page[BookingOut])
-def my_bookings(
-    user: InfluencerUser,
+def list_bookings(
+    user: CurrentUser,
     db: DbSession,
     params: PageParams = Depends(page_params),
     view: Literal["offers", "active", "done"] | None = None,
+    status: BookingStatus | None = None,
+    business_id: uuid.UUID | None = None,
+    influencer_id: uuid.UUID | None = None,
+    q: str | None = Query(None, max_length=100),
 ) -> Page[BookingOut]:
-    """A page's offers and bookings."""
-    profile = access.my_influencer_profile(db, user)
-    stmt = select(LaunchBooking).where(LaunchBooking.influencer_id == profile.id)
+    """A page's own offers and bookings; admins see everyone's. Brands see theirs in each
+    campaign."""
+    stmt = select(LaunchBooking)
+    if user.role == Role.influencer:
+        profile = access.my_influencer_profile(db, user)
+        stmt = stmt.where(LaunchBooking.influencer_id == profile.id)
+    elif user.role != Role.admin:
+        raise forbidden("Open the campaign to see its bookings.")
+    if q and (words := q.strip().lstrip("@")):
+        stmt = stmt.where(
+            or_(
+                LaunchBooking.influencer.has(
+                    InfluencerProfile.handle.icontains(words, autoescape=True)
+                ),
+                LaunchBooking.campaign.has(LaunchCampaign.title.icontains(words, autoescape=True)),
+            )
+        )
+    if status is not None:
+        stmt = stmt.where(LaunchBooking.status == status)
+    if business_id is not None:
+        stmt = stmt.where(LaunchBooking.campaign.has(LaunchCampaign.business_id == business_id))
+    if influencer_id is not None:
+        stmt = stmt.where(LaunchBooking.influencer_id == influencer_id)
     if view is not None:
         stmt = stmt.where(LaunchBooking.status.in_(BOOKING_VIEWS[view]))
     total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0

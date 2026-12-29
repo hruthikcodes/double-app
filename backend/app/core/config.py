@@ -48,6 +48,7 @@ class Settings(BaseSettings):
     # Files
     upload_dir: Path = BACKEND_DIR.parent / "uploads"
     max_upload_bytes: int = 5 * 1024 * 1024
+    backup_dir: Path = Path("/var/backups/double")  # where deploy/scripts/backup.sh writes
 
     # Email updates: off until SMTP_HOST and SMTP_FROM are set
     smtp_host: str = ""

@@ -189,6 +189,8 @@ def record_payout(db: Session, actor: User, data: PayoutIn, ip: str | None) -> I
         data={
             "business_id": str(business.id),
             "influencer_id": str(influencer.id),
+            "business": business.name,
+            "page": f"@{influencer.handle}",
             "amount_paise": data.amount_paise,
             "period": data.period,
             "reference": data.reference,
@@ -226,7 +228,13 @@ def confirm_payout(
         action="payout.confirmed",
         entity_type="payout",
         entity_id=payout.id,
-        data={"amount_paise": payout.amount_paise},
+        data={
+            "business_id": str(business.id),
+            "influencer_id": str(profile.id),
+            "business": business.name,
+            "page": f"@{profile.handle}",
+            "amount_paise": payout.amount_paise,
+        },
         ip=ip,
     )
     notifications.notify(

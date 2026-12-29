@@ -1,6 +1,13 @@
 from fastapi import APIRouter, BackgroundTasks, Request, Response, status
 
-from app.api.deps import ACCESS_COOKIE, REFRESH_COOKIE, CurrentUser, DbSession, client_ip
+from app.api.deps import (
+    ACCESS_COOKIE,
+    REFRESH_COOKIE,
+    AccountHolder,
+    CurrentUser,
+    DbSession,
+    client_ip,
+)
 from app.core.config import get_settings
 from app.core.errors import AppError
 from app.core.rate_limit import limiter
@@ -26,23 +33,32 @@ ACCESS_PATH = "/api"
 REFRESH_PATH = "/api/v1/auth"
 
 
+def set_access_cookie(response: Response, access: str, max_age: int) -> None:
+    s = get_settings()
+    response.set_cookie(
+        ACCESS_COOKIE,
+        access,
+        max_age=max_age,
+        path=ACCESS_PATH,
+        httponly=True,
+        secure=s.cookie_secure,
+        samesite="lax",
+        domain=s.cookie_domain,
+    )
+
+
 def set_session_cookies(response: Response, access: str, refresh: str) -> None:
     s = get_settings()
-    common = {
-        "httponly": True,
-        "secure": s.cookie_secure,
-        "samesite": "lax",
-        "domain": s.cookie_domain,
-    }
-    response.set_cookie(
-        ACCESS_COOKIE, access, max_age=s.access_token_minutes * 60, path=ACCESS_PATH, **common
-    )
+    set_access_cookie(response, access, s.access_token_minutes * 60)
     response.set_cookie(
         REFRESH_COOKIE,
         refresh,
         max_age=s.refresh_token_days * 86400,
         path=REFRESH_PATH,
-        **common,
+        httponly=True,
+        secure=s.cookie_secure,
+        samesite="lax",
+        domain=s.cookie_domain,
     )
 
 
@@ -86,7 +102,7 @@ def signup(
     db: DbSession,
     background: BackgroundTasks,
 ) -> MeOut:
-    user = auth_service.signup(db, body)
+    user = auth_service.signup(db, body, client_ip(request))
     user.last_login_at = None
     access, refresh, _ = auth_service.issue_tokens(db, user, user_agent=_ua(request))
     db.commit()
@@ -100,7 +116,12 @@ def signup(
 @limiter.limit("10/minute;100/hour")
 def login(request: Request, response: Response, body: LoginIn, db: DbSession) -> MeOut:
     user = auth_service.authenticate(
-        db, body.email, body.password, device=request.cookies.get(DEVICE_COOKIE)
+        db,
+        body.email,
+        body.password,
+        device=request.cookies.get(DEVICE_COOKIE),
+        ip=client_ip(request),
+        user_agent=_ua(request),
     )
     access, refresh, _ = auth_service.issue_tokens(db, user, user_agent=_ua(request))
     db.commit()
@@ -122,7 +143,7 @@ def refresh(request: Request, response: Response, db: DbSession) -> MeOut:
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
 def logout(request: Request, db: DbSession) -> Response:
-    auth_service.logout(db, request.cookies.get(REFRESH_COOKIE))
+    auth_service.logout(db, request.cookies.get(REFRESH_COOKIE), client_ip(request))
     response = Response(status_code=status.HTTP_204_NO_CONTENT)
     clear_session_cookies(response)
     return response
@@ -134,17 +155,17 @@ def me(user: CurrentUser, db: DbSession) -> MeOut:
 
 
 @router.patch("/me", response_model=MeOut)
-def update_me(body: UpdateAccountIn, user: CurrentUser, db: DbSession) -> MeOut:
-    if body.full_name is not None:
-        user.full_name = body.full_name
-    if "phone" in body.model_fields_set:
-        user.phone = body.phone
+def update_me(body: UpdateAccountIn, request: Request, user: CurrentUser, db: DbSession) -> MeOut:
+    values = body.model_dump(exclude_unset=True)
+    if values.get("full_name", "") is None:
+        del values["full_name"]
+    auth_service.update_account(db, user, values, user, client_ip(request))
     db.commit()
     return auth_service.build_me(db, user)
 
 
 @router.patch("/me/updates", response_model=MeOut)
-def switch_updates(body: UpdatesIn, request: Request, user: CurrentUser, db: DbSession) -> MeOut:
+def switch_updates(body: UpdatesIn, request: Request, user: AccountHolder, db: DbSession) -> MeOut:
     """Turn email or WhatsApp updates on or off."""
     updates.set_switches(
         db, user, email_on=body.email_on, whatsapp_on=body.whatsapp_on, ip=client_ip(request)
@@ -173,7 +194,7 @@ def confirm_email(request: Request, body: LinkTokenIn, db: DbSession) -> Respons
 
 @router.post("/me/whatsapp", response_model=ChatLink)
 @limiter.limit("10/minute")
-def connect_whatsapp(request: Request, user: CurrentUser, db: DbSession) -> ChatLink:
+def connect_whatsapp(request: Request, user: AccountHolder, db: DbSession) -> ChatLink:
     """A link that opens WhatsApp with a code. Sending that message links the number."""
     url = updates.start_whatsapp(db, user)
     db.commit()
@@ -193,10 +214,12 @@ def change_password(
     request: Request,
     response: Response,
     body: ChangePasswordIn,
-    user: CurrentUser,
+    user: AccountHolder,
     db: DbSession,
 ) -> MeOut:
-    auth_service.change_password(db, user, body.current_password, body.new_password)
+    auth_service.change_password(
+        db, user, body.current_password, body.new_password, client_ip(request)
+    )
     # All other sessions are signed out; this one gets fresh tokens.
     access, refresh, _ = auth_service.issue_tokens(db, user, user_agent=_ua(request))
     db.commit()
@@ -209,7 +232,7 @@ def change_password(
 def forgot_password(
     request: Request, body: ForgotPasswordIn, db: DbSession, background: BackgroundTasks
 ) -> Message:
-    email = auth_service.request_password_reset(db, body.email)
+    email = auth_service.request_password_reset(db, body.email, client_ip(request))
     db.commit()
     if email is not None:
         background.add_task(mailer.send_quietly, email)
@@ -223,5 +246,5 @@ def forgot_password(
 @router.post("/reset-password", status_code=status.HTTP_204_NO_CONTENT)
 @limiter.limit("10/minute")
 def reset_password(request: Request, body: ResetPasswordIn, db: DbSession) -> Response:
-    auth_service.reset_password(db, body.token, body.new_password)
+    auth_service.reset_password(db, body.token, body.new_password, client_ip(request))
     return Response(status_code=status.HTTP_204_NO_CONTENT)

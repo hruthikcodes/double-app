@@ -1,10 +1,10 @@
 import uuid
 
-from fastapi import APIRouter, Response, status
+from fastapi import APIRouter, Request, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.deps import DbSession, OwnerOrAdmin, OwnerUser
+from app.api.deps import DbSession, OwnerOrAdmin, OwnerUser, client_ip
 from app.models import Branch, Business
 from app.schemas.business import (
     BranchIn,
@@ -42,8 +42,10 @@ def business_out(db: Session, business: Business) -> BusinessOut:
 
 
 @router.post("/businesses", response_model=BusinessOut, status_code=status.HTTP_201_CREATED)
-def create_business(body: BusinessIn, user: OwnerUser, db: DbSession) -> BusinessOut:
-    business = svc.create_business(db, user, body)
+def create_business(
+    body: BusinessIn, request: Request, user: OwnerUser, db: DbSession
+) -> BusinessOut:
+    business = svc.create_business(db, user, body, user, client_ip(request))
     db.commit()
     return business_out(db, business)
 
@@ -60,10 +62,14 @@ def get_business(business_id: uuid.UUID, user: OwnerOrAdmin, db: DbSession) -> B
 
 @router.patch("/businesses/{business_id}", response_model=BusinessOut)
 def update_business(
-    business_id: uuid.UUID, body: BusinessUpdate, user: OwnerOrAdmin, db: DbSession
+    business_id: uuid.UUID,
+    body: BusinessUpdate,
+    request: Request,
+    user: OwnerOrAdmin,
+    db: DbSession,
 ) -> BusinessOut:
     business = access.business_for(db, user, business_id)
-    svc.update_business(db, business, body)
+    svc.update_business(db, business, body, user, client_ip(request))
     db.commit()
     return business_out(db, business)
 
@@ -73,9 +79,11 @@ def update_business(
     response_model=BranchOut,
     status_code=status.HTTP_201_CREATED,
 )
-def add_branch(business_id: uuid.UUID, body: BranchIn, user: OwnerOrAdmin, db: DbSession) -> Branch:
+def add_branch(
+    business_id: uuid.UUID, body: BranchIn, request: Request, user: OwnerOrAdmin, db: DbSession
+) -> Branch:
     business = access.business_for(db, user, business_id)
-    branch = svc.add_branch(db, business, body)
+    branch = svc.add_branch(db, business, body, user, client_ip(request))
     db.commit()
     db.refresh(branch)
     return branch
@@ -83,10 +91,10 @@ def add_branch(business_id: uuid.UUID, body: BranchIn, user: OwnerOrAdmin, db: D
 
 @router.patch("/branches/{branch_id}", response_model=BranchOut)
 def update_branch(
-    branch_id: uuid.UUID, body: BranchUpdate, user: OwnerOrAdmin, db: DbSession
+    branch_id: uuid.UUID, body: BranchUpdate, request: Request, user: OwnerOrAdmin, db: DbSession
 ) -> Branch:
     branch = access.branch_for(db, user, branch_id)
-    svc.update_branch(db, branch, body)
+    svc.update_branch(db, branch, body, user, client_ip(request))
     db.commit()
     db.refresh(branch)
     return branch
@@ -102,9 +110,11 @@ def list_staff(business_id: uuid.UUID, user: OwnerOrAdmin, db: DbSession) -> lis
     response_model=StaffOut,
     status_code=status.HTTP_201_CREATED,
 )
-def add_staff(business_id: uuid.UUID, body: StaffIn, user: OwnerOrAdmin, db: DbSession) -> StaffOut:
+def add_staff(
+    business_id: uuid.UUID, body: StaffIn, request: Request, user: OwnerOrAdmin, db: DbSession
+) -> StaffOut:
     business = access.business_for(db, user, business_id)
-    out = svc.add_staff(db, business, body)
+    out = svc.add_staff(db, business, body, user, client_ip(request))
     db.commit()
     return out
 
@@ -114,22 +124,27 @@ def update_staff(
     business_id: uuid.UUID,
     user_id: uuid.UUID,
     body: StaffUpdate,
+    request: Request,
     user: OwnerOrAdmin,
     db: DbSession,
 ) -> StaffOut:
     business = access.business_for(db, user, business_id)
     member = svc.staff_member(db, business, user_id)
-    out = svc.update_staff(db, business, member, body)
+    out = svc.update_staff(db, business, member, body, user, client_ip(request))
     db.commit()
     return out
 
 
 @router.delete("/businesses/{business_id}/staff/{user_id}", status_code=204)
 def remove_staff(
-    business_id: uuid.UUID, user_id: uuid.UUID, user: OwnerOrAdmin, db: DbSession
+    business_id: uuid.UUID,
+    user_id: uuid.UUID,
+    request: Request,
+    user: OwnerOrAdmin,
+    db: DbSession,
 ) -> Response:
     business = access.business_for(db, user, business_id)
     member = svc.staff_member(db, business, user_id)
-    svc.remove_staff(db, business, member)
+    svc.remove_staff(db, business, member, user, client_ip(request))
     db.commit()
     return Response(status_code=204)

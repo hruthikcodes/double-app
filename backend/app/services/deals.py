@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core import clock
+from app.core import acting, clock
 from app.core.config import get_settings
 from app.core.errors import AppError, forbidden
 from app.core.validators import slugify
@@ -37,6 +37,7 @@ from app.services import audit, notifications
 
 Side = Literal["business", "influencer"]
 OPEN_OR_ACTIVE = (DealStatus.proposed, DealStatus.countered, DealStatus.accepted)
+BY_TEAM = "by_team"  # in an event: an admin did it, in the person's account
 
 
 def _pct(bps: int) -> str:
@@ -81,6 +82,8 @@ def _business_recipients(campaign: Campaign) -> set[uuid.UUID]:
 def _event(
     db: Session, deal: Deal, actor: User | None, type_: DealEventType, payload: dict[str, Any]
 ) -> None:
+    if actor is not None and acting.current(db) is not None:
+        payload = {**payload, BY_TEAM: True}
     db.add(
         DealEvent(
             deal_id=deal.id,
@@ -425,13 +428,19 @@ def deal_detail(db: Session, deal: Deal) -> DealDetail:
             return "admin"
         return "influencer" if user.role == Role.influencer else "business"
 
+    def actor_name(user: User | None, event: DealEvent) -> str | None:
+        if user is None:
+            return None
+        by_team = (event.payload or {}).get(BY_TEAM)
+        return f"NextBanyan for {user.full_name}" if by_team else user.full_name
+
     return DealDetail(
         **deal_out(db, deal).model_dump(),
         events=[
             DealEventOut(
                 id=e.id,
                 type=e.type,
-                actor_name=u.full_name if u else None,
+                actor_name=actor_name(u, e),
                 actor_side=actor_side(u),
                 payload=e.payload or {},
                 created_at=e.created_at,

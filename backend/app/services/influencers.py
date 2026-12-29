@@ -5,6 +5,7 @@ import hashlib
 import json
 import secrets
 import uuid
+from typing import Any
 from urllib.parse import urlsplit
 
 from sqlalchemy import func, or_, select
@@ -184,7 +185,28 @@ def _check_city(db: Session, city_id: uuid.UUID | None) -> None:
         raise AppError(422, "validation_error", "Choose a city from the list.")
 
 
-def create_profile(db: Session, user: User, data: InfluencerProfileIn) -> InfluencerProfile:
+def _record(
+    db: Session,
+    profile: InfluencerProfile,
+    actor: User,
+    action: str,
+    ip: str | None,
+    **data: Any,
+) -> None:
+    audit.record(
+        db,
+        actor_id=actor.id,
+        action=f"influencer.{action}",
+        entity_type="influencer_profile",
+        entity_id=profile.id,
+        data=data,
+        ip=ip,
+    )
+
+
+def create_profile(
+    db: Session, user: User, data: InfluencerProfileIn, ip: str | None = None
+) -> InfluencerProfile:
     if db.scalar(select(InfluencerProfile.id).where(InfluencerProfile.user_id == user.id)):
         raise conflict("You already have a profile.", code="profile_exists")
     if not handle_available(db, data.handle):
@@ -200,6 +222,16 @@ def create_profile(db: Session, user: User, data: InfluencerProfileIn) -> Influe
     except IntegrityError as exc:
         db.rollback()
         raise conflict("That handle is already taken on NextBanyan.", code="handle_taken") from exc
+    _record(
+        db,
+        profile,
+        user,
+        "created",
+        ip,
+        handle=profile.handle,
+        account_type=profile.account_type,
+        follower_count=profile.follower_count,
+    )
     return profile
 
 
@@ -227,7 +259,11 @@ def _send_back_for_review(
 
 
 def update_profile(
-    db: Session, profile: InfluencerProfile, data: InfluencerProfileUpdate, actor: User
+    db: Session,
+    profile: InfluencerProfile,
+    data: InfluencerProfileUpdate,
+    actor: User,
+    ip: str | None = None,
 ) -> InfluencerProfile:
     changes = data.model_dump(exclude_unset=True)
     login = instagram_accounts.connected(db, profile)
@@ -250,12 +286,26 @@ def update_profile(
         "languages",
         "content_rating",
     }
+    changes = {k: v for k, v in changes.items() if v is not None or k not in required}
+    for field in {"niches", "languages"} & changes.keys():
+        changes[field] = list(
+            dict.fromkeys(v.value if hasattr(v, "value") else v for v in changes[field])
+        )
+    changed = audit.changes({field: getattr(profile, field) for field in changes}, changes)
+    if "home_city_id" in changed:
+        old_city, new_city = (
+            db.get(City, city_id) if city_id else None
+            for city_id in (profile.home_city_id, changes["home_city_id"])
+        )
+        del changed["home_city_id"]
+        changed["home_city"] = {
+            "old": old_city.name if old_city else None,
+            "new": new_city.name if new_city else None,
+        }
     for field, value in changes.items():
-        if value is None and field in required:
-            continue
-        if field in ("niches", "languages"):
-            value = list(dict.fromkeys(v.value if hasattr(v, "value") else v for v in value))
         setattr(profile, field, value)
+    if changed:
+        _record(db, profile, actor, "updated", ip, **changed)
     renamed_there = login is not None and profile.handle == login.username
     moved = profile.platform != old_platform or (profile.handle != old_handle and not renamed_there)
     new_link = profile.profile_url not in (old_link, None) and not _own_link(profile)
@@ -418,7 +468,11 @@ def _audience_signature(profile: InfluencerProfile) -> tuple[frozenset[tuple[str
 
 
 def set_audience(
-    db: Session, profile: InfluencerProfile, data: AudienceIn, actor: User
+    db: Session,
+    profile: InfluencerProfile,
+    data: AudienceIn,
+    actor: User,
+    ip: str | None = None,
 ) -> InfluencerProfile:
     city_ids = {c.city_id for c in data.cities}
     loc_ids = {loc.locality_id for loc in data.localities}
@@ -451,6 +505,17 @@ def set_audience(
     )
     db.flush()
     changed = before != _audience_signature(profile)
+    if changed:
+        _record(
+            db,
+            profile,
+            actor,
+            "audience_updated",
+            ip,
+            cities=len(profile.city_shares),
+            areas=len(profile.locality_shares),
+            age_groups=len(profile.age_shares),
+        )
     if changed and profile.verification_status == VerificationStatus.verified:
         # Audience data drives matching, so a verified profile is checked again after edits.
         _send_back_for_review(

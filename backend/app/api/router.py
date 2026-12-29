@@ -2,6 +2,11 @@ from fastapi import APIRouter
 
 from app.api.routes import (
     admin,
+    admin_activity,
+    admin_money,
+    admin_platform,
+    admin_records,
+    admin_users,
     auth,
     businesses,
     campaigns,
@@ -41,5 +46,10 @@ for module in (
     notifications,
     webhooks,
     admin,
+    admin_activity,
+    admin_money,
+    admin_platform,
+    admin_records,
+    admin_users,
 ):
     api_router.include_router(module.router)

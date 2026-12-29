@@ -151,6 +151,7 @@ class OnlinePaymentOut(BaseModel):
     launch_campaign_id: uuid.UUID | None
     page_url: str | None  # to finish paying, while the page is open
     is_refund_due: bool  # paid, but there was nothing left to pay
+    refunded_at: datetime | None
 
 
 class InvoiceListItem(BaseModel):

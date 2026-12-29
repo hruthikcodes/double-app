@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import select
 
 from app.api.deps import CurrentUser, DbSession
+from app.core import acting
 from app.models import Notification
 from app.schemas.common import Page, PageParams, page_params, paginate
 from app.schemas.notification import MarkReadIn, NotificationOut, UnreadCount
@@ -40,6 +41,7 @@ def unread_count(user: CurrentUser, db: DbSession) -> UnreadCount:
 
 @router.post("/read", response_model=UnreadCount)
 def mark_read(body: MarkReadIn, user: CurrentUser, db: DbSession) -> UnreadCount:
-    svc.mark_read(db, user.id, body.ids)
-    db.commit()
+    if acting.current(db) is None:  # an admin looking around leaves their news unread
+        svc.mark_read(db, user.id, body.ids)
+        db.commit()
     return UnreadCount(count=svc.unread_count(db, user.id))

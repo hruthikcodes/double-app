@@ -24,17 +24,6 @@ def test_platform_settings(db: Session, make_user: MakeUser, client_for: ClientF
     assert owner.get("/api/v1/admin/settings").status_code == 403
 
 
-def test_audit_log_viewer(db: Session, make_user: MakeUser, client_for: ClientFor) -> None:
-    admin = client_for(make_user(Role.admin, full_name="Ada Admin"))
-    admin.patch("/api/v1/admin/settings", json={"values": {"fee_cap_paise": 100000}})
-    r = admin.get("/api/v1/admin/audit", params={"action": "settings"})
-    assert r.status_code == 200
-    [entry] = r.json()["items"]
-    assert entry["actor_name"] == "Ada Admin"
-    assert entry["entity_type"] == "platform_setting"
-    assert client_for(make_user(Role.influencer)).get("/api/v1/admin/audit").status_code == 403
-
-
 def test_leads(db: Session, make_user: MakeUser, client_for: ClientFor) -> None:
     admin_user = make_user(Role.admin)
     public = client_for(None)
@@ -91,6 +80,19 @@ def test_public_influencer_profile(db: Session, make_user: MakeUser, client_for:
     assert client_for(None).get("/api/v1/public/influencers/newcomer").status_code == 404
     assert client_for(pending_user).get("/api/v1/public/influencers/newcomer").status_code == 200
     assert client_for(None).get("/api/v1/public/influencers/ghost").status_code == 404
+
+
+def test_a_disabled_creators_page_is_hidden(
+    db: Session, make_user: MakeUser, client_for: ClientFor
+) -> None:
+    raj = make_user(Role.influencer)
+    make_influencer(db, raj, "foodieraj")
+    url = "/api/v1/public/influencers/foodieraj"
+    assert client_for(None).get(url).status_code == 200
+    raj.is_active = False
+    db.commit()
+    assert client_for(None).get(url).status_code == 404
+    assert client_for(make_user(Role.admin)).get(url).status_code == 200
 
 
 def test_public_pricing(db: Session, make_user: MakeUser, client_for: ClientFor) -> None:

@@ -3,12 +3,13 @@
 import logging
 import uuid
 from datetime import datetime, timedelta
+from typing import Any
 
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core import clock, passwords
+from app.core import acting, clock, devices, passwords
 from app.core.config import get_settings
 from app.core.errors import AppError, conflict
 from app.core.security import (
@@ -35,6 +36,7 @@ from app.schemas.auth import (
     BusinessBrief,
     InfluencerBrief,
     MeOut,
+    OpenedBy,
     SignupIn,
     StaffBranchBrief,
     UserOut,
@@ -89,8 +91,23 @@ def create_user(
     return user
 
 
-def signup(db: Session, data: SignupIn) -> User:
-    return create_user(
+def _record(
+    db: Session, user: User, action: str, ip: str | None, *, by: User | None, **data: Any
+) -> None:
+    """`by` is None when we can't tell who it was."""
+    audit.record(
+        db,
+        actor_id=by.id if by else None,
+        action=f"user.{action}",
+        entity_type="user",
+        entity_id=user.id,
+        data=data,
+        ip=ip,
+    )
+
+
+def signup(db: Session, data: SignupIn, ip: str | None = None) -> User:
+    user = create_user(
         db,
         email=data.email,
         password=data.password,
@@ -98,6 +115,20 @@ def signup(db: Session, data: SignupIn) -> User:
         role=Role(data.role),
         phone=data.phone,
     )
+    _record(db, user, "signed_up", ip, by=user, role=user.role)
+    return user
+
+
+def update_account(
+    db: Session, user: User, values: dict[str, str | None], actor: User, ip: str | None
+) -> User:
+    """`values`: the full_name and phone to set, when they're in there."""
+    before = {field: getattr(user, field) for field in values}
+    for field, value in values.items():
+        setattr(user, field, value)
+    if changed := audit.changes(before, values):
+        _record(db, user, "updated", ip, by=actor, **changed)
+    return user
 
 
 def _lock_user(db: Session, user_id: uuid.UUID) -> User | None:
@@ -112,13 +143,14 @@ def _lock_user(db: Session, user_id: uuid.UUID) -> User | None:
     )
 
 
-def _wrong_password(db: Session, user: User) -> None:
+def _wrong_password(db: Session, user: User, ip: str | None) -> None:
     user.failed_logins += 1
     over = user.failed_logins - FREE_ATTEMPTS
     if over >= 0:
         pause = min(timedelta(minutes=2 ** min(over, 10)), MAX_PAUSE)
         user.login_paused_until = clock.now() + pause
         logger.warning("Logins for user %s paused after repeated wrong passwords", user.id)
+        _record(db, user, "logins_paused", ip, by=None, wrong_passwords=user.failed_logins)
     db.commit()
 
 
@@ -127,7 +159,15 @@ def device_token(user: User) -> str:
     return create_link_token("device", str(user.id), KNOWN_DEVICE_FOR)
 
 
-def authenticate(db: Session, email: str, password: str, device: str | None = None) -> User:
+def authenticate(
+    db: Session,
+    email: str,
+    password: str,
+    device: str | None = None,
+    *,
+    ip: str | None = None,
+    user_agent: str | None = None,
+) -> User:
     user = db.scalar(select(User).where(User.email == email.strip().lower()))
     checked = user.password_hash if user else None
     db.commit()  # don't hold a database connection while waiting for the password check
@@ -144,7 +184,7 @@ def authenticate(db: Session, email: str, password: str, device: str | None = No
             "password.",
         )
     if user is not None and not valid and not known:
-        _wrong_password(db, user)
+        _wrong_password(db, user, ip)
     if user is None or not valid or user.password_hash != checked:
         raise AppError(401, "invalid_credentials", "Email or password is incorrect.")
     user.failed_logins, user.login_paused_until = 0, None
@@ -155,6 +195,7 @@ def authenticate(db: Session, email: str, password: str, device: str | None = No
     if needs_rehash(user.password_hash):
         user.password_hash = hash_password(password)
     user.last_login_at = clock.now()
+    _record(db, user, "logged_in", ip, by=user, device=devices.describe(user_agent))
     return user
 
 
@@ -237,14 +278,23 @@ def rotate_refresh(db: Session, raw: str, user_agent: str | None) -> tuple[User,
     return user, access, new_raw
 
 
-def logout(db: Session, raw_refresh: str | None) -> None:
+def logout(db: Session, raw_refresh: str | None, ip: str | None = None) -> None:
     if not raw_refresh:
         return
     row = db.scalar(select(RefreshToken).where(RefreshToken.token_hash == sha256_hex(raw_refresh)))
     if row is not None:
-        _lock_user(db, row.user_id)
+        user = _lock_user(db, row.user_id)
         revoke_family(db, row.family_id)
+        if user is not None and row.revoked_at is None:
+            _record(db, user, "logged_out", ip, by=user)
         db.commit()
+
+
+def sign_out_everywhere(db: Session, user: User) -> None:
+    """Every device, at once: tokens handed out up to this second stop working too."""
+    _lock_user(db, user.id)
+    user.sessions_valid_from = clock.now().replace(microsecond=0) + timedelta(seconds=1)
+    revoke_all_for_user(db, user.id)
 
 
 def set_password(db: Session, user: User, new: str) -> None:
@@ -265,10 +315,17 @@ def set_password(db: Session, user: User, new: str) -> None:
     )
 
 
-def change_password(db: Session, user: User, current: str, new: str) -> None:
+def confirm_password(user: User, password: str | None) -> None:
+    """For changes that matter too much to trust a phone somebody left unlocked."""
+    if not password or not verify_password(user.password_hash, password):
+        raise AppError(400, "wrong_password", "Your password is incorrect.")
+
+
+def change_password(db: Session, user: User, current: str, new: str, ip: str | None = None) -> None:
     if not verify_password(user.password_hash, current):
         raise AppError(400, "wrong_password", "Your current password is incorrect.")
     set_password(db, user, new)
+    _record(db, user, "password_changed", ip, by=user)
 
 
 def purge_expired(db: Session, now: datetime) -> int:
@@ -281,8 +338,9 @@ def purge_expired(db: Session, now: datetime) -> int:
 
 
 def create_reset_link(db: Session, user: User) -> str:
-    """A one-time link to choose a new password. Whoever holds it can take over the account, so
-    it's only ever sent to its owner: never logged, never shown in the app."""
+    """A one-time link to choose a new password. Whoever holds it can take over the account, so it's
+    never logged. It's emailed to its owner, or shown once to an admin who gave their own password
+    (`services/accounts.py`) or who works on the server (`cli.py`)."""
     raw = new_opaque_token()
     db.add(
         PasswordResetToken(
@@ -295,12 +353,11 @@ def create_reset_link(db: Session, user: User) -> str:
     return updates.site_url(f"/reset-password#token={raw}")
 
 
-def request_password_reset(db: Session, email: str) -> mailer.Email | None:
+def request_password_reset(db: Session, email: str, ip: str | None = None) -> mailer.Email | None:
     """The email to send, if any. Without email set up, admins are asked to help instead."""
     user = db.scalar(select(User).where(User.email == email.strip().lower()))
     if user is None or not user.is_active:
         return None
-    asked = "password_reset_requested"
     if mailer.enabled():
         recent = db.scalar(
             select(func.count())
@@ -321,20 +378,22 @@ def request_password_reset(db: Session, email: str) -> mailer.Email | None:
             button=("Choose a new password", create_reset_link(db, user)),
             footer="Didn't ask for this? Ignore this email: your password stays the same.",
         )
-        audit.record(db, actor_id=None, action=asked, entity_type="user", entity_id=user.id)
+        _record(db, user, "password_reset_requested", ip, by=None)
         return message
+    _record(db, user, "password_reset_requested", ip, by=None)
     notifications.notify_admins(
         db,
-        asked,
+        "password_reset_requested",
         "Password reset requested",
         f"{user.full_name} ({user.email}) can't log in, and email isn't set up yet. Check that "
-        "it's really them, then create a one-time link on the server and send it to them: "
-        f"double-manage reset-link --email {user.email}",
+        "it's really them, for example by calling the number you know. Then open their account "
+        "page, create a password link and send it to them.",
+        f"/admin/users/{user.id}",
     )
     return None
 
 
-def reset_password(db: Session, raw: str, new_password: str) -> None:
+def reset_password(db: Session, raw: str, new_password: str, ip: str | None = None) -> None:
     row = db.scalar(
         select(PasswordResetToken)
         .where(PasswordResetToken.token_hash == sha256_hex(raw))
@@ -349,14 +408,17 @@ def reset_password(db: Session, raw: str, new_password: str) -> None:
         raise AppError(400, "invalid_token", "This reset link is invalid or has expired.")
     row.used_at = clock.now()
     set_password(db, user, new_password)
+    _record(db, user, "password_reset", ip, by=user)
     db.commit()
 
 
 def build_me(db: Session, user: User) -> MeOut:
+    opened = acting.current(db)
     me = MeOut(
         user=UserOut.model_validate(user),
         unread_notifications=notifications.unread_count(db, user.id),
         updates=updates.overview(db, user),
+        opened_by=OpenedBy(name=opened.admin_name, until=opened.until) if opened else None,
     )
     if user.role == Role.business_owner:
         business = db.scalar(

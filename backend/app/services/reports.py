@@ -18,25 +18,17 @@ from app.models import (
     Deal,
     InfluencerPayout,
     InfluencerProfile,
-    Invoice,
-    LaunchCampaign,
-    Lead,
     Locality,
     OfferCode,
     Redemption,
 )
 from app.models.enums import (
-    BusinessStatus,
     CampaignStatus,
     DealStatus,
-    InvoiceStatus,
-    LaunchStatus,
-    LeadStatus,
     RedemptionStatus,
     VerificationStatus,
 )
 from app.schemas.report import (
-    AdminOverview,
     BusinessBalance,
     BusinessReport,
     CampaignRow,
@@ -50,7 +42,6 @@ from app.schemas.report import (
 )
 from app.services.deals import offer_url
 from app.services.launch_bookings import public_record as launch_public_record
-from app.services.launch_reports import queue_size as launch_queue_size
 
 V = RedemptionStatus.verified
 LIVE = (RedemptionStatus.pending, RedemptionStatus.flagged, RedemptionStatus.verified)
@@ -350,76 +341,6 @@ def influencer_report(db: Session, profile: InfluencerProfile) -> InfluencerRepo
         paid_paise=paid_total,
         outstanding_paise=earned_total - paid_total,
         unconfirmed_payouts=unconfirmed or 0,
-    )
-
-
-def admin_overview(db: Session) -> AdminOverview:
-    now = clock.now()
-    month = clock.period_of(now)
-    month_start, month_end = clock.period_bounds(month)
-
-    def count(stmt: Select) -> int:
-        return int(db.scalar(stmt) or 0)
-
-    verified_bills, gmv = db.execute(
-        select(func.count(), func.coalesce(func.sum(Redemption.bill_amount_paise), 0)).where(
-            Redemption.status == V
-        )
-    ).one()
-    revenue = db.scalar(
-        select(func.coalesce(func.sum(Redemption.double_fee_paise), 0)).where(
-            Redemption.status == V,
-            Redemption.verified_at >= month_start,
-            Redemption.verified_at < month_end,
-        )
-    )
-    return AdminOverview(
-        businesses=count(select(func.count()).select_from(Business)),
-        active_businesses=count(
-            select(func.count())
-            .select_from(Business)
-            .where(Business.status == BusinessStatus.active)
-        ),
-        influencers=count(select(func.count()).select_from(InfluencerProfile)),
-        verified_influencers=count(
-            select(func.count())
-            .select_from(InfluencerProfile)
-            .where(InfluencerProfile.verification_status == VerificationStatus.verified)
-        ),
-        active_campaigns=count(
-            select(func.count())
-            .select_from(Campaign)
-            .where(Campaign.status == CampaignStatus.active, Campaign.ends_at > now)
-        ),
-        verified_bills=verified_bills,
-        gmv_paise=int(gmv),
-        double_revenue_month_paise=int(revenue or 0),
-        month=month,
-        influencers_waiting=count(
-            select(func.count())
-            .select_from(InfluencerProfile)
-            .where(
-                InfluencerProfile.verification_status == VerificationStatus.pending,
-                InfluencerProfile.submitted_at.is_not(None),
-            )
-        ),
-        flagged_redemptions=count(
-            select(func.count())
-            .select_from(Redemption)
-            .where(Redemption.status == RedemptionStatus.flagged)
-        ),
-        new_leads=count(
-            select(func.count()).select_from(Lead).where(Lead.status == LeadStatus.new)
-        ),
-        draft_invoices=count(
-            select(func.count()).select_from(Invoice).where(Invoice.status == InvoiceStatus.draft)
-        ),
-        active_launch_campaigns=count(
-            select(func.count())
-            .select_from(LaunchCampaign)
-            .where(LaunchCampaign.status == LaunchStatus.active)
-        ),
-        launch_actions=launch_queue_size(db),
     )
 
 

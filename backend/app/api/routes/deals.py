@@ -1,8 +1,8 @@
 import uuid
 from collections.abc import Callable
 
-from fastapi import APIRouter, Depends, Request
-from sqlalchemy import select
+from fastapi import APIRouter, Depends, Query, Request
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import CurrentUser, DbSession, client_ip
@@ -24,20 +24,30 @@ def list_deals(
     params: PageParams = Depends(page_params),
     status: DealStatus | None = None,
     campaign_id: uuid.UUID | None = None,
+    business_id: uuid.UUID | None = None,
+    influencer_id: uuid.UUID | None = None,
+    q: str | None = Query(None, max_length=100),
 ) -> Page[DealOut]:
-    stmt = select(Deal).order_by(Deal.updated_at.desc())
+    stmt = (
+        select(Deal)
+        .join(InfluencerProfile, InfluencerProfile.id == Deal.influencer_id)
+        .join(Campaign, Campaign.id == Deal.campaign_id)
+        .join(Business, Business.id == Campaign.business_id)
+        .order_by(Deal.updated_at.desc())
+    )
     if user.role == Role.influencer:
-        stmt = stmt.join(InfluencerProfile, InfluencerProfile.id == Deal.influencer_id).where(
-            InfluencerProfile.user_id == user.id
-        )
+        stmt = stmt.where(InfluencerProfile.user_id == user.id)
     elif user.role == Role.business_owner:
-        stmt = (
-            stmt.join(Campaign, Campaign.id == Deal.campaign_id)
-            .join(Business, Business.id == Campaign.business_id)
-            .where(Business.owner_user_id == user.id)
-        )
+        stmt = stmt.where(Business.owner_user_id == user.id)
     elif user.role != Role.admin:
         raise forbidden("Your account type can't view deals.")
+    if q and (words := q.strip().lstrip("@")):
+        columns = (InfluencerProfile.handle, Campaign.title, Business.name)
+        stmt = stmt.where(or_(*(c.icontains(words, autoescape=True) for c in columns)))
+    if business_id is not None:
+        stmt = stmt.where(Campaign.business_id == business_id)
+    if influencer_id is not None:
+        stmt = stmt.where(Deal.influencer_id == influencer_id)
     if status is not None:
         stmt = stmt.where(Deal.status == status)
     if campaign_id is not None:

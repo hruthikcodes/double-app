@@ -207,7 +207,11 @@ def create(db: Session, actor: User, data: LaunchCampaignIn, ip: str | None) -> 
         action="launch.created",
         entity_type="launch_campaign",
         entity_id=campaign.id,
-        data={"title": campaign.title, "managed": campaign.is_managed, "budget": data.budget_paise},
+        data={
+            "title": campaign.title,
+            "managed": campaign.is_managed,
+            "budget_paise": data.budget_paise,
+        },
         ip=ip,
     )
     return campaign

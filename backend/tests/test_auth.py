@@ -219,14 +219,14 @@ def test_forgot_and_reset_password(
 ) -> None:
     """While email isn't set up, the team is asked to send the link."""
     admin = make_user(Role.admin)
-    make_user(Role.influencer, email="forgetful@example.com")
+    user = make_user(Role.influencer, email="forgetful@example.com")
     with caplog.at_level(logging.INFO):
         res = client.post("/api/v1/auth/forgot-password", json={"email": "forgetful@example.com"})
     assert res.status_code == 202
     note = db.scalar(select(Notification).where(Notification.user_id == admin.id))
     assert note is not None and note.type == "password_reset_requested"
-    assert "double-manage reset-link --email forgetful@example.com" in note.body
-    assert "token" not in caplog.text + note.body  # a link is only made on the server, by hand
+    assert "forgetful@example.com" in note.body and note.link == f"/admin/users/{user.id}"
+    assert "token" not in caplog.text + note.body  # an admin makes the link, once they're sure
 
     # Unknown emails get the same response, and nobody is told.
     same = client.post("/api/v1/auth/forgot-password", json={"email": "ghost@example.com"})

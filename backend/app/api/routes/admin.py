@@ -13,24 +13,19 @@ from app.core.rate_limit import limiter
 from app.jobs import deliver
 from app.jobs.verify import run_verification
 from app.models import (
-    AuditLog,
     Branch,
     Business,
     InfluencerProfile,
     Invoice,
     Lead,
-    Redemption,
-    User,
 )
 from app.models.enums import (
     BusinessStatus,
     InvoiceStatus,
     LeadStatus,
-    RedemptionStatus,
     VerificationStatus,
 )
 from app.schemas.admin import (
-    AuditEntry,
     ConnectionOut,
     LeadOut,
     LeadUpdate,
@@ -55,11 +50,12 @@ from app.schemas.influencer import (
     VerificationDecision,
 )
 from app.schemas.launch import LaunchQueue
-from app.schemas.redemption import RedemptionOut, ReviewIn, VerifyResult
-from app.schemas.report import AdminOverview
+from app.schemas.redemption import VerifyResult
+from app.schemas.report import AdminOverview, CreatorEarnings
 from app.services import (
     access,
     audit,
+    insights,
     instagram,
     launch_reports,
     mailer,
@@ -71,7 +67,6 @@ from app.services import (
 from app.services import businesses as business_svc
 from app.services import influencers as influencer_svc
 from app.services import invoices as invoice_svc
-from app.services import redemptions as redemption_svc
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -99,6 +94,15 @@ def _profile(db: DbSession, profile_id: uuid.UUID, *, lock: bool = False) -> Inf
 @router.get("/influencers/{profile_id}", response_model=AdminInfluencerOut)
 def get_influencer(profile_id: uuid.UUID, _: AdminUser, db: DbSession) -> AdminInfluencerOut:
     return influencer_svc.admin_profile_out(db, _profile(db, profile_id))
+
+
+@router.get("/influencers/{profile_id}/earnings", response_model=CreatorEarnings)
+def get_earnings(profile_id: uuid.UUID, _: AdminUser, db: DbSession) -> CreatorEarnings:
+    profile = _profile(db, profile_id)
+    return CreatorEarnings(
+        local=reports.influencer_report(db, profile),
+        launch=launch_reports.page_earnings(db, profile.id),
+    )
 
 
 @router.post("/influencers/{profile_id}/verification", response_model=AdminInfluencerOut)
@@ -195,43 +199,6 @@ def set_pricing_plan(
     return branch
 
 
-@router.get("/redemptions", response_model=Page[RedemptionOut])
-def list_redemptions(
-    _: AdminUser,
-    db: DbSession,
-    params: PageParams = Depends(page_params),
-    status: RedemptionStatus | None = None,
-    campaign_id: uuid.UUID | None = None,
-) -> Page[RedemptionOut]:
-    stmt = select(Redemption).order_by(Redemption.created_at.desc())
-    if status is not None:
-        stmt = stmt.where(Redemption.status == status)
-    if campaign_id is not None:
-        stmt = stmt.where(Redemption.campaign_id == campaign_id)
-    rows, total = paginate(db, stmt, params)
-    return Page(
-        items=[redemption_svc.redemption_out(db, r) for r in rows],
-        total=total,
-        page=params.page,
-        page_size=params.page_size,
-    )
-
-
-@router.post("/redemptions/{redemption_id}/review", response_model=RedemptionOut)
-def review_redemption(
-    redemption_id: uuid.UUID,
-    body: ReviewIn,
-    request: Request,
-    admin: AdminUser,
-    db: DbSession,
-) -> RedemptionOut:
-    redemption = redemption_svc.review(
-        db, admin, redemption_id, body.decision, body.note, client_ip(request)
-    )
-    db.commit()
-    return redemption_svc.redemption_out(db, redemption)
-
-
 @router.post("/jobs/verify", response_model=VerifyResult)
 def run_verify_job(request: Request, admin: AdminUser, db: DbSession) -> VerifyResult:
     result = run_verification(db)
@@ -259,7 +226,7 @@ def launch_queue(_: AdminUser, db: DbSession) -> LaunchQueue:
 
 @router.get("/overview", response_model=AdminOverview)
 def overview(_: AdminUser, db: DbSession) -> AdminOverview:
-    return reports.admin_overview(db)
+    return insights.admin_overview(db)
 
 
 def _settings_out(db: DbSession) -> list[SettingOut]:
@@ -326,49 +293,6 @@ def update_settings(
 ) -> list[SettingOut]:
     platform_settings.update(db, body.values, admin.id, client_ip(request))
     return _settings_out(db)
-
-
-@router.get("/audit", response_model=Page[AuditEntry])
-def audit_log(
-    _: AdminUser,
-    db: DbSession,
-    params: PageParams = Depends(page_params),
-    entity_type: str | None = None,
-    entity_id: str | None = None,
-    action: str | None = None,
-) -> Page[AuditEntry]:
-    stmt = (
-        select(AuditLog, User)
-        .outerjoin(User, User.id == AuditLog.actor_user_id)
-        .order_by(AuditLog.created_at.desc(), AuditLog.id)
-    )
-    if entity_type:
-        stmt = stmt.where(AuditLog.entity_type == entity_type)
-    if entity_id:
-        stmt = stmt.where(AuditLog.entity_id == entity_id)
-    if action:
-        stmt = stmt.where(AuditLog.action.ilike(f"{action}%"))
-    total = db.scalar(select(func.count()).select_from(stmt.order_by(None).subquery())) or 0
-    rows = db.execute(stmt.limit(params.page_size).offset(params.offset)).all()
-    return Page(
-        items=[
-            AuditEntry(
-                id=a.id,
-                created_at=a.created_at,
-                actor_name=u.full_name if u else None,
-                actor_email=u.email if u else None,
-                action=a.action,
-                entity_type=a.entity_type,
-                entity_id=a.entity_id,
-                data=a.data or {},
-                ip=a.ip,
-            )
-            for a, u in rows
-        ],
-        total=total,
-        page=params.page,
-        page_size=params.page_size,
-    )
 
 
 @router.get("/leads", response_model=Page[LeadOut])

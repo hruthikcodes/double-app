@@ -1,7 +1,8 @@
-"""Businesses, branches and staff."""
+"""Businesses, branches and staff. `actor` is whoever makes the change: the owner or an admin."""
 
 import secrets
 import uuid
+from typing import Any
 
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session
@@ -22,7 +23,27 @@ from app.schemas.business import (
 )
 from app.schemas.common import PageParams
 from app.services import audit
-from app.services.auth import create_user
+from app.services.auth import create_user, revoke_all_for_user, set_password
+
+
+def _record(
+    db: Session,
+    actor: User,
+    action: str,
+    on: Business | Branch | User,
+    ip: str | None,
+    data: dict[str, Any],
+) -> None:
+    kind = {Business: "business", Branch: "branch", User: "user"}[type(on)]
+    audit.record(
+        db,
+        actor_id=actor.id,
+        action=action,
+        entity_type=kind,
+        entity_id=on.id,
+        data=data,
+        ip=ip,
+    )
 
 
 def _require_locality(db: Session, locality_id: uuid.UUID) -> Locality:
@@ -32,39 +53,74 @@ def _require_locality(db: Session, locality_id: uuid.UUID) -> Locality:
     return locality
 
 
-def create_business(db: Session, owner: User, data: BusinessIn) -> Business:
+def create_business(
+    db: Session, owner: User, data: BusinessIn, actor: User, ip: str | None
+) -> Business:
     existing = db.scalar(select(Business.id).where(Business.owner_user_id == owner.id))
     if existing is not None:
         raise conflict("You already have a business on NextBanyan.", code="business_exists")
     business = Business(owner_user_id=owner.id, **data.model_dump())
     db.add(business)
     db.flush()
+    _record(
+        db,
+        actor,
+        "business.created",
+        business,
+        ip,
+        {"name": business.name, "category": business.category},
+    )
     return business
 
 
-def update_business(db: Session, business: Business, data: BusinessUpdate) -> Business:
-    for field, value in data.model_dump(exclude_unset=True).items():
-        if field in {"name", "category"} and value is None:
-            continue
+def update_business(
+    db: Session, business: Business, data: BusinessUpdate, actor: User, ip: str | None
+) -> Business:
+    values = {
+        field: value
+        for field, value in data.model_dump(exclude_unset=True).items()
+        if value is not None or field not in {"name", "category"}
+    }
+    before = {field: getattr(business, field) for field in values}
+    for field, value in values.items():
         setattr(business, field, value)
+    if changed := audit.changes(before, values):
+        _record(db, actor, "business.updated", business, ip, changed)
     return business
 
 
-def add_branch(db: Session, business: Business, data: BranchIn) -> Branch:
-    _require_locality(db, data.locality_id)
+def add_branch(
+    db: Session, business: Business, data: BranchIn, actor: User, ip: str | None
+) -> Branch:
+    area = _require_locality(db, data.locality_id)
     branch = Branch(business_id=business.id, **data.model_dump())
     db.add(branch)
     db.flush()
+    _record(
+        db,
+        actor,
+        "branch.created",
+        branch,
+        ip,
+        {"name": branch.name, "area": area.name, "business": business.name},
+    )
     return branch
 
 
-def update_branch(db: Session, branch: Branch, data: BranchUpdate) -> Branch:
-    changes = data.model_dump(exclude_unset=True)
-    if changes.get("locality_id") is not None:
-        _require_locality(db, changes["locality_id"])
-    for field, value in changes.items():
-        if value is not None:
-            setattr(branch, field, value)
+def update_branch(
+    db: Session, branch: Branch, data: BranchUpdate, actor: User, ip: str | None
+) -> Branch:
+    values = {k: v for k, v in data.model_dump(exclude_unset=True).items() if v is not None}
+    before = {field: getattr(branch, field) for field in values}
+    changed = audit.changes(before, values)
+    if "locality_id" in values:
+        area = _require_locality(db, values["locality_id"])
+        if changed.pop("locality_id", None):
+            changed["area"] = {"old": branch.locality.name, "new": area.name}
+    for field, value in values.items():
+        setattr(branch, field, value)
+    if changed:
+        _record(db, actor, "branch.updated", branch, ip, changed)
     return branch
 
 
@@ -72,16 +128,9 @@ def set_pricing_plan(
     db: Session, branch: Branch, plan: PricingPlan, actor: User, ip: str | None
 ) -> Branch:
     if branch.pricing_plan != plan:
-        audit.record(
-            db,
-            actor_id=actor.id,
-            action="branch.pricing_plan_changed",
-            entity_type="branch",
-            entity_id=branch.id,
-            data={"old": branch.pricing_plan.value, "new": plan.value},
-            ip=ip,
-        )
-        branch.pricing_plan = plan
+        old, branch.pricing_plan = branch.pricing_plan, plan
+        data = {"old": old, "new": plan}
+        _record(db, actor, "branch.pricing_plan_changed", branch, ip, data)
     return branch
 
 
@@ -89,16 +138,9 @@ def set_business_status(
     db: Session, business: Business, status: BusinessStatus, actor: User, ip: str | None
 ) -> Business:
     if business.status != status:
-        audit.record(
-            db,
-            actor_id=actor.id,
-            action="business.status_changed",
-            entity_type="business",
-            entity_id=business.id,
-            data={"old": business.status.value, "new": status.value},
-            ip=ip,
-        )
-        business.status = status
+        old, business.status = business.status, status
+        data = {"old": old, "new": status}
+        _record(db, actor, "business.status_changed", business, ip, data)
     return business
 
 
@@ -158,7 +200,14 @@ def staff_member(db: Session, business: Business, user_id: uuid.UUID) -> User:
     return user
 
 
-def add_staff(db: Session, business: Business, data: StaffIn) -> StaffOut:
+def _branch_names(db: Session, branch_ids: list[uuid.UUID]) -> list[str]:
+    stmt = select(Branch.name).where(Branch.id.in_(branch_ids)).order_by(Branch.name)
+    return list(db.scalars(stmt))
+
+
+def add_staff(
+    db: Session, business: Business, data: StaffIn, actor: User, ip: str | None
+) -> StaffOut:
     _validate_branches(db, business, data.branch_ids)
     user = create_user(
         db,
@@ -170,12 +219,27 @@ def add_staff(db: Session, business: Business, data: StaffIn) -> StaffOut:
     for branch_id in set(data.branch_ids):
         db.add(BranchStaff(branch_id=branch_id, user_id=user.id))
     db.flush()
+    _record(
+        db,
+        actor,
+        "staff.added",
+        user,
+        ip,
+        {"business": business.name, "branches": _branch_names(db, data.branch_ids)},
+    )
     return _staff_out(db, user, business)
 
 
-def update_staff(db: Session, business: Business, user: User, data: StaffUpdate) -> StaffOut:
-    from app.services.auth import revoke_all_for_user, set_password
-
+def update_staff(
+    db: Session,
+    business: Business,
+    user: User,
+    data: StaffUpdate,
+    actor: User,
+    ip: str | None,
+) -> StaffOut:
+    values = data.model_dump(include={"full_name", "is_active"}, exclude_none=True)
+    changed = audit.changes({field: getattr(user, field) for field in values}, values)
     if data.full_name is not None:
         user.full_name = data.full_name
     if data.is_active is not None:
@@ -184,8 +248,12 @@ def update_staff(db: Session, business: Business, user: User, data: StaffUpdate)
             revoke_all_for_user(db, user.id)
     if data.password is not None:
         set_password(db, user, data.password)
+        changed["password"] = "changed"
     if data.branch_ids is not None:
         _validate_branches(db, business, data.branch_ids)
+        before = _branch_names(db, _staff_out(db, user, business).branch_ids)
+        after = _branch_names(db, data.branch_ids)
+        changed |= audit.changes({"branches": before}, {"branches": after})
         db.execute(
             delete(BranchStaff).where(
                 BranchStaff.user_id == user.id,
@@ -195,12 +263,12 @@ def update_staff(db: Session, business: Business, user: User, data: StaffUpdate)
         for branch_id in set(data.branch_ids):
             db.add(BranchStaff(branch_id=branch_id, user_id=user.id))
     db.flush()
+    if changed:
+        _record(db, actor, "staff.updated", user, ip, {"business": business.name, **changed})
     return _staff_out(db, user, business)
 
 
-def remove_staff(db: Session, business: Business, user: User) -> None:
-    from app.services.auth import revoke_all_for_user
-
+def remove_staff(db: Session, business: Business, user: User, actor: User, ip: str | None) -> None:
     db.execute(
         delete(BranchStaff).where(
             BranchStaff.user_id == user.id,
@@ -209,6 +277,7 @@ def remove_staff(db: Session, business: Business, user: User) -> None:
     )
     user.is_active = False
     revoke_all_for_user(db, user.id)
+    _record(db, actor, "staff.removed", user, ip, {"business": business.name})
 
 
 # ---- admin ------------------------------------------------------------------------------------
@@ -226,17 +295,9 @@ def admin_create_business(
         role=Role.business_owner,
         phone=data.owner_phone,
     )
-    business = create_business(db, owner, data.business)
-    add_branch(db, business, data.branch)
-    audit.record(
-        db,
-        actor_id=actor.id,
-        action="business.created_by_admin",
-        entity_type="business",
-        entity_id=business.id,
-        data={"owner_email": owner.email, "name": business.name},
-        ip=ip,
-    )
+    _record(db, actor, "user.created", owner, ip, {"role": owner.role})
+    business = create_business(db, owner, data.business, actor, ip)
+    add_branch(db, business, data.branch, actor, ip)
     return business, owner, password
 
 
