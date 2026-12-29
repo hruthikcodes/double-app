@@ -36,6 +36,7 @@ from app.models.enums import (
 from app.schemas.launch import (
     DailyClicks,
     FundingItem,
+    InvoiceDueItem,
     LaunchEarnings,
     LaunchEarningsRow,
     LaunchQueue,
@@ -46,7 +47,7 @@ from app.schemas.launch import (
 )
 from app.services import launch_tracking
 from app.services.launch_bookings import page_brief
-from app.services.launch_campaigns import _plan, earned_creator_paise, spend_out
+from app.services.launch_campaigns import _plan, cap_with_tax, earned_creator_paise, spend_out
 from app.services.launch_fees import charge_for, fee_for
 
 OVERLAP_NOTE = (
@@ -288,15 +289,26 @@ def admin_queue(db: Session) -> LaunchQueue:
     payouts.sort(key=lambda q: (q.due_at is None, q.due_at))
 
     funding: list[FundingItem] = []
+    invoices_due: list[InvoiceDueItem] = []
     for c in db.scalars(
         select(LaunchCampaign)
-        .where(LaunchCampaign.status.in_([LaunchStatus.active, LaunchStatus.completed]))
+        .where(LaunchCampaign.status != LaunchStatus.draft)
         .order_by(LaunchCampaign.launched_at)
     ):
         spend = spend_out(db, c)
-        plan_total = _plan(c).total_paise
+        plan_total = cap_with_tax(db, c)
+        closed = c.status in (LaunchStatus.completed, LaunchStatus.cancelled)
+        if closed and spend.uninvoiced_paise > 0:
+            invoices_due.append(
+                InvoiceDueItem(
+                    campaign_id=c.id,
+                    title=c.title,
+                    business_name=c.business.name,
+                    amount_paise=spend.uninvoiced_paise,
+                )
+            )
         needs_money = c.status == LaunchStatus.active and spend.funded_paise < plan_total
-        needs_refund = c.status == LaunchStatus.completed and spend.balance_paise != 0
+        needs_refund = closed and spend.balance_paise != 0
         if needs_money or needs_refund:
             funding.append(
                 FundingItem(
@@ -305,7 +317,7 @@ def admin_queue(db: Session) -> LaunchQueue:
                     business_name=c.business.name,
                     status=c.status,
                     plan_total_paise=plan_total,
-                    owed_paise=spend.earned_total_paise,
+                    owed_paise=spend.earned_total_paise + spend.tax_paise,
                     funded_paise=spend.funded_paise,
                 )
             )
@@ -327,6 +339,7 @@ def admin_queue(db: Session) -> LaunchQueue:
         payouts_due=payouts,
         disputes=[_item(b, due_at=b.disputed_at, note=b.dispute_reason) for b in disputes],
         funding=funding,
+        invoices_due=invoices_due,
     )
 
 
@@ -338,6 +351,7 @@ def queue_size(db: Session) -> int:
         + len(q.bonuses_to_decide)
         + len(q.payouts_due)
         + len(q.disputes)
+        + len(q.invoices_due)
         + sum(1 for d in q.drafts_to_review if d.note and d.note.startswith("NextBanyan"))
     )
 

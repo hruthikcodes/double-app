@@ -424,34 +424,45 @@ def withdraw(db: Session, booking: LaunchBooking, actor: User, ip: str | None) -
 def expire_offers(db: Session, now: datetime | None = None) -> int:
     """Hourly: offers past their deadline expire, and their slots go to the next best pages."""
     now = now or clock.now()
-    due = list(
-        db.scalars(
-            select(LaunchBooking)
-            .where(
-                LaunchBooking.status == BookingStatus.offered,
-                LaunchBooking.offer_expires_at <= now,
-            )
-            .order_by(LaunchBooking.offer_expires_at)
-            .with_for_update(of=LaunchBooking)
-        )
+    overdue = (
+        LaunchBooking.status == BookingStatus.offered,
+        LaunchBooking.offer_expires_at <= now,
     )
-    for booking in due:
-        booking.status = BookingStatus.expired
-        _notify_page(
-            db,
-            booking,
-            "launch_expired",
-            f"An offer from {booking.campaign.business.name} expired",
-            booking.campaign.title,
+    expired = 0
+    for campaign_id in db.scalars(select(LaunchBooking.campaign_id).where(*overdue).distinct()):
+        # Same lock order as the API: the campaign, then its bookings (services/access.py).
+        campaign = db.scalar(
+            select(LaunchCampaign)
+            .where(LaunchCampaign.id == campaign_id)
+            .with_for_update(of=LaunchCampaign, key_share=True)
+            .execution_options(populate_existing=True)
         )
-        _audit(db, booking, None, "expired")
-    db.flush()
-    for line_id in dict.fromkeys(b.line_id for b in due):
-        line = db.get(LaunchLine, line_id)
-        campaign = db.get(LaunchCampaign, line.campaign_id) if line else None
-        if line is not None and campaign is not None:
-            fill_line(db, campaign, line, source="replacement")
-    return len(due)
+        if campaign is None:
+            continue
+        due = db.scalars(
+            select(LaunchBooking)
+            .where(LaunchBooking.campaign_id == campaign_id, *overdue)
+            .order_by(LaunchBooking.offer_expires_at)
+            .with_for_update(of=LaunchBooking, key_share=True)
+            .execution_options(populate_existing=True)
+        ).all()
+        for booking in due:
+            booking.status = BookingStatus.expired
+            _notify_page(
+                db,
+                booking,
+                "launch_expired",
+                f"An offer from {campaign.business.name} expired",
+                campaign.title,
+            )
+            _audit(db, booking, None, "expired")
+        db.flush()
+        for line_id in dict.fromkeys(b.line_id for b in due):
+            line = db.get(LaunchLine, line_id)
+            if line is not None:
+                fill_line(db, campaign, line, source="replacement")
+        expired += len(due)
+    return expired
 
 
 # ---- content and publishing ------------------------------------------------------------------
@@ -877,10 +888,13 @@ def settle_due_bonuses(db: Session, now: datetime | None = None) -> int:
     now = now or clock.now()
     decided = 0
     pending = db.scalars(
-        select(LaunchBooking).where(
+        select(LaunchBooking)
+        .where(
             LaunchBooking.bonus_status == BonusStatus.pending,
             LaunchBooking.status.in_(BOOKING_DELIVERED),
         )
+        # Someone acting on a booking right now goes first; the next run picks it up.
+        .with_for_update(of=LaunchBooking, key_share=True, skip_locked=True)
     ).all()
     for booking in pending:
         if evaluate_bonus(db, booking, now):
@@ -902,6 +916,7 @@ def send_window_reminders(db: Session, now: datetime | None = None) -> int:
             LaunchWave.publish_from <= now,
             LaunchWave.publish_until > now,
         )
+        .with_for_update(of=LaunchBooking, key_share=True, skip_locked=True)
     ).all()
     for booking in due:
         booking.reminded_at = now

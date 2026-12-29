@@ -19,7 +19,10 @@ router = APIRouter(prefix="/invoices", tags=["invoices"])
 
 @router.get("", response_model=Page[InvoiceListItem])
 def my_invoices(
-    user: OwnerOrAdmin, db: DbSession, params: PageParams = Depends(page_params)
+    user: OwnerOrAdmin,
+    db: DbSession,
+    params: PageParams = Depends(page_params),
+    launch_campaign_id: uuid.UUID | None = None,
 ) -> Page[InvoiceListItem]:
     business = access.my_business(db, user)
     stmt = (
@@ -27,9 +30,11 @@ def my_invoices(
         .where(Invoice.business_id == business.id, Invoice.status != InvoiceStatus.draft)
         .order_by(Invoice.issued_at.desc())
     )
+    if launch_campaign_id is not None:
+        stmt = stmt.where(Invoice.launch_campaign_id == launch_campaign_id)
     rows, total = paginate(db, stmt, params)
     return Page(
-        items=[svc.list_item(i, business.name) for i in rows],
+        items=svc.list_items(db, [(i, business.name) for i in rows]),
         total=total,
         page=params.page,
         page_size=params.page_size,

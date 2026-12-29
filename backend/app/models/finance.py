@@ -30,12 +30,16 @@ class InfluencerPayout(IdMixin, TimestampMixin, Base):
 
 
 class Invoice(IdMixin, TimestampMixin, Base):
-    """NextBanyan's invoice to a business for its per-bill fees."""
+    """NextBanyan's invoice to a business: per-bill fees (Local Promotions), or the delivered work
+    and fee of one Launch Campaign (`launch_campaign_id` set)."""
 
     __tablename__ = "invoices"
 
     business_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("businesses.id"), index=True)
     campaign_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("campaigns.id"))
+    launch_campaign_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("launch_campaigns.id"), index=True
+    )
     number: Mapped[str] = mapped_column(String(20), unique=True)
     period: Mapped[str | None] = mapped_column(String(7))
     line_items: Mapped[list[Any]] = mapped_column(JSONB, default=list, server_default=text("'[]'"))

@@ -122,6 +122,8 @@ serialise the result. Services own transactions and write audit-log rows for sta
   - Drafts carry a temporary `DRAFT-…` number. Issuing assigns the gap-free sequential number
     `NXB-YYYY-NNNN` from the row-locked `invoice_counters` table and notifies the owner.
   - Statuses run draft → issued → paid; void releases the invoice's bills for re-invoicing.
+  - Launch Campaign invoices (`launch_campaign_id` set) share the numbering and statuses; what goes on
+    them and when they count as paid is in `services/launch_invoices.py` (see `LAUNCH_CAMPAIGNS.md`).
   - Tax uses the `invoice_tax_bps` setting (default 0%, "configure with your accountant").
   - `/invoices/:id/print` renders the brand-receipt layout for Print → Save as PDF. Owners never
     see drafts.

@@ -11,11 +11,13 @@ export function PlanSummary({
   plan,
   feeBps,
   budgetPaise,
+  taxBps = 0,
   className,
 }: {
   plan: PlanTotals;
   feeBps: number;
   budgetPaise?: number | null;
+  taxBps?: number;
   className?: string;
 }) {
   const over = budgetPaise != null && plan.total_paise > budgetPaise;
@@ -50,7 +52,7 @@ export function PlanSummary({
       )}
       <p className="mt-2 text-xs text-muted">
         The cap is the most you can pay. You're charged only for posts that are delivered and bonuses that are earned, plus
-        NextBanyan's fee on those.
+        NextBanyan's fee on those.{taxBps > 0 && ` Tax (${formatBps(taxBps)}) is added on the invoice.`}
       </p>
     </div>
   );

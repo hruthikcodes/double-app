@@ -2,8 +2,8 @@ import { useState } from "react";
 import { Link } from "react-router";
 
 import { Card, EmptyState, PageHeader, Pager, QueryState, StatusBadge } from "@/components/ui";
-import { useMyInvoices } from "@/features/invoices/api";
-import { formatDate, formatINR, formatPeriod } from "@/lib/format";
+import { invoiceScope, useMyInvoices } from "@/features/invoices/api";
+import { formatDate, formatINR } from "@/lib/format";
 
 /** A business owner's invoices from NextBanyan (drafts stay hidden until issued). */
 export default function InvoicesPage() {
@@ -14,13 +14,13 @@ export default function InvoicesPage() {
       <PageHeader
         eyebrow="Billing"
         title="Invoices from NextBanyan"
-        description="NextBanyan's fee: ₹30 per verified bill, capped per campaign. Influencer commission is paid by you directly."
+        description="Local promotions: a small fee per verified bill, with a cap; you pay influencers directly. Launch campaigns: finished posts and earned bonuses, plus NextBanyan's fee."
       />
       <Card>
         <QueryState query={invoices}>
           {(data) =>
             data.items.length === 0 ? (
-              <EmptyState title="No invoices yet" description="NextBanyan invoices you monthly for verified bills." />
+              <EmptyState title="No invoices yet" description="NextBanyan invoices you for verified bills each month, and for finished work in launch campaigns." />
             ) : (
               <>
                 <ul className="-mx-5 divide-y divide-line sm:-mx-6">
@@ -33,7 +33,7 @@ export default function InvoicesPage() {
                         <div>
                           <p className="font-bold">{inv.number}</p>
                           <p className="text-sm text-muted">
-                            {inv.period ? formatPeriod(inv.period) : "Campaign invoice"} · issued {formatDate(inv.issued_at)}
+                            {invoiceScope(inv)} · issued {formatDate(inv.issued_at)}
                           </p>
                         </div>
                         <div className="flex items-center gap-3">

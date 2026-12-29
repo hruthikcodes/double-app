@@ -65,6 +65,7 @@ export type LaunchInput = {
 
 const invalidateLaunch = (qc: ReturnType<typeof useQueryClient>) => {
   void qc.invalidateQueries({ queryKey: ["launch"] });
+  void qc.invalidateQueries({ queryKey: ["invoices"] }); // campaign payments settle its invoices
   void qc.invalidateQueries({ queryKey: ["notifications"] });
 };
 
@@ -89,14 +90,15 @@ export function useRecommend() {
   });
 }
 
-export function useLaunchCampaigns(params: { status?: LaunchStatus | ""; q?: string; page: number }) {
+export function useLaunchCampaigns(params: { status?: LaunchStatus | ""; q?: string; page: number; pageSize?: number }, enabled = true) {
   return useQuery({
     queryKey: ["launch", "list", params],
     queryFn: () =>
       api<Page<LaunchCampaignListItem>>("/launch/campaigns", {
-        query: { status: params.status || undefined, q: params.q || undefined, page: params.page },
+        query: { status: params.status || undefined, q: params.q || undefined, page: params.page, page_size: params.pageSize },
       }),
     placeholderData: keepPreviousData,
+    enabled,
   });
 }
 

@@ -184,7 +184,8 @@ Spec, decisions and what's deferred: [`LAUNCH_CAMPAIGNS.md`](LAUNCH_CAMPAIGNS.md
       invoices, exports, docs; new logo mark and tab icon. New prefixes: offer codes and invoices
       `NXB-`, bio codes `BANYAN-` (a migration moves stored codes; old `DBL-` codes still redeem).
       Internal names stay `double` (see `CLAUDE.md` → Names)
-- [ ] Launch Campaign invoices
+- [x] Launch Campaign invoices: finished work and bonuses charged once, fee always adds up, tax set
+      aside before refunds, paid automatically from the payments recorded on the campaign
 - [ ] Meme designer marketplace (§7③)
 - [ ] Email and WhatsApp notifications (off until the accounts are set up)
 - [ ] Online payments with Razorpay (off until the keys are set)

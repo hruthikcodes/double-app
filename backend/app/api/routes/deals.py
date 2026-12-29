@@ -59,7 +59,7 @@ def _act(
     deal_id: uuid.UUID,
     fn: Callable[[Deal], Deal],
 ) -> DealDetail:
-    deal = fn(access.deal_for(db, user, deal_id))
+    deal = fn(access.deal_for(db, user, deal_id, lock=True))
     db.commit()
     return svc.deal_detail(db, deal)
 

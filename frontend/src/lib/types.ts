@@ -648,15 +648,29 @@ export type InvoiceLine = {
   capped: boolean;
 };
 
+/** What a Launch Campaign invoice charges for; `quantity` and `unit_paise` are null for the fee. */
+export type LaunchInvoiceLine = {
+  kind: "work" | "bonus" | "fee";
+  description: string;
+  quantity: number | null;
+  unit_paise: number | null;
+  amount_paise: number;
+};
+
 export type Invoice = {
   id: string;
   number: string;
+  kind: "fees" | "launch";
   business_id: string;
   business_name: string;
   business_gstin: string | null;
   campaign_id: string | null;
+  launch_campaign_id: string | null;
+  launch_campaign_title: string | null;
   period: string | null;
   line_items: InvoiceLine[];
+  launch_lines: LaunchInvoiceLine[];
+  amount_due_paise: number;
   subtotal_paise: number;
   tax_bps: number;
   tax_paise: number;
@@ -672,7 +686,19 @@ export type Invoice = {
 
 export type InvoiceListItem = Pick<
   Invoice,
-  "id" | "number" | "business_id" | "business_name" | "period" | "campaign_id" | "total_paise" | "status" | "issued_at" | "paid_at" | "created_at"
+  | "id"
+  | "number"
+  | "business_id"
+  | "business_name"
+  | "period"
+  | "campaign_id"
+  | "launch_campaign_id"
+  | "launch_campaign_title"
+  | "total_paise"
+  | "status"
+  | "issued_at"
+  | "paid_at"
+  | "created_at"
 >;
 
 export type PlatformSetting = {
@@ -785,6 +811,9 @@ export type Spend = {
   paid_out_paise: number;
   funded_paise: number;
   refunded_paise: number;
+  tax_paise: number;
+  invoiced_paise: number;
+  uninvoiced_paise: number;
   balance_paise: number;
 };
 export type LaunchWave = {
@@ -856,6 +885,7 @@ export type LaunchCampaign = {
   waves: LaunchWave[];
   lines: LaunchLine[];
   plan: Plan;
+  tax_bps: number;
   spend: Spend;
   counts: BookingCounts;
 };
@@ -1106,6 +1136,7 @@ export type LaunchQueue = {
     owed_paise: number;
     funded_paise: number;
   }[];
+  invoices_due: { campaign_id: string; title: string; business_name: string; amount_paise: number }[];
 };
 export type LaunchEarnings = {
   earned_paise: number;

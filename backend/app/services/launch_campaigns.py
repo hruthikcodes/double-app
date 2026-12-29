@@ -53,7 +53,14 @@ from app.schemas.launch import (
     SpendOut,
     WaveOut,
 )
-from app.services import access, audit, launch_bookings, notifications, platform_settings
+from app.services import (
+    access,
+    audit,
+    launch_bookings,
+    launch_invoices,
+    notifications,
+    platform_settings,
+)
 from app.services.launch_fees import PlanLine, charge_for, plan_totals, rupees
 from app.services.launch_templates import (
     ACCOUNT_TYPE_LABELS,
@@ -320,16 +327,31 @@ def complete(db: Session, campaign: LaunchCampaign, actor: User, ip: str | None)
         entity_id=campaign.id,
         ip=ip,
     )
+    _notify_closing_money(db, campaign)
+    return campaign
+
+
+def _notify_closing_money(db: Session, campaign: LaunchCampaign) -> None:
+    """When a campaign ends: remind the team to invoice finished work and refund what's unspent."""
+    db.flush()
     spend = spend_out(db, campaign)
+    link = f"/admin/launch/{campaign.id}"
+    if spend.uninvoiced_paise > 0:
+        notifications.notify_admins(
+            db,
+            "launch_invoice_due",
+            f"Create the invoice: {campaign.title}",
+            f"{rupees(spend.uninvoiced_paise)} of finished work isn't on an invoice yet.",
+            link,
+        )
     if spend.balance_paise > 0:
         notifications.notify_admins(
             db,
             "launch_refund_due",
             f"Refund unspent budget: {campaign.title}",
             f"{rupees(spend.balance_paise)} of the brand's payment wasn't used.",
-            f"/admin/launch/{campaign.id}",
+            link,
         )
-    return campaign
 
 
 def cancel(db: Session, campaign: LaunchCampaign, actor: User, ip: str | None) -> LaunchCampaign:
@@ -346,6 +368,7 @@ def cancel(db: Session, campaign: LaunchCampaign, actor: User, ip: str | None) -
         entity_id=campaign.id,
         ip=ip,
     )
+    _notify_closing_money(db, campaign)
     return campaign
 
 
@@ -473,6 +496,7 @@ def add_ledger_entry(
             f"Ref {entry.reference}",
             f"/app/launch/{campaign.id}",
         )
+    launch_invoices.settle(db, campaign.id, clock.now())
     return entry
 
 
@@ -494,6 +518,16 @@ def ledger_out(db: Session, campaign: LaunchCampaign) -> list[LedgerOut]:
         )
         for e in entries
     ]
+
+
+def _tax_bps(db: Session) -> int:
+    return platform_settings.get(db, "invoice_tax_bps")
+
+
+def cap_with_tax(db: Session, campaign: LaunchCampaign) -> int:
+    """The most the brand can pay for this campaign: the plan's cap plus tax at today's rate."""
+    cap = _plan(campaign).total_paise
+    return cap + launch_invoices.tax_on(cap, _tax_bps(db))
 
 
 def earned_creator_paise(booking: LaunchBooking) -> int:
@@ -525,24 +559,23 @@ def spend_out(db: Session, campaign: LaunchCampaign) -> SpendOut:
         )
         or 0
     )
-    ledger = dict(
-        db.execute(
-            select(LaunchLedgerEntry.kind, func.sum(LaunchLedgerEntry.amount_paise))
-            .where(LaunchLedgerEntry.campaign_id == campaign.id)
-            .group_by(LaunchLedgerEntry.kind)
-        ).all()
-    )
-    funded = int(ledger.get(LedgerKind.funding, 0) or 0)
-    refunded = int(ledger.get(LedgerKind.refund, 0) or 0)
+    funded, refunded = launch_invoices.net_funding(db, campaign.id)
+    invoiced = launch_invoices.invoiced(db, campaign.id)
+    uninvoiced = max(0, charge.total_paise - invoiced.subtotal_paise)
+    # Tax still to come on finished work is set aside, so it's never refunded by mistake.
+    tax = invoiced.tax_paise + launch_invoices.tax_on(uninvoiced, _tax_bps(db))
     return SpendOut(
         committed_creator_paise=committed,
         earned_creator_paise=charge.creator_paise,
         earned_fee_paise=charge.fee_paise,
         earned_total_paise=charge.total_paise,
         paid_out_paise=int(paid),
-        funded_paise=funded - refunded,
+        funded_paise=funded,
         refunded_paise=refunded,
-        balance_paise=funded - refunded - charge.total_paise,
+        tax_paise=tax,
+        invoiced_paise=invoiced.subtotal_paise,
+        uninvoiced_paise=uninvoiced,
+        balance_paise=funded - charge.total_paise - tax,
     )
 
 
@@ -666,6 +699,7 @@ def campaign_out(db: Session, campaign: LaunchCampaign) -> LaunchCampaignOut:
         ],
         lines=lines,
         plan=_plan(campaign),
+        tax_bps=_tax_bps(db),
         spend=spend_out(db, campaign),
         counts=counts,
     )

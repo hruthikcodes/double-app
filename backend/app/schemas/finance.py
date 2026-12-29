@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from pydantic import AwareDatetime, BaseModel, Field, StringConstraints, model_validator
 
@@ -72,13 +72,22 @@ class Statement(BaseModel):
 
 
 class InvoiceCreate(BaseModel):
-    business_id: uuid.UUID
+    """Per-bill fees (business + month and/or campaign), or one Launch Campaign's finished work."""
+
+    business_id: uuid.UUID | None = None
     period: Period | None = None
     campaign_id: uuid.UUID | None = None
+    launch_campaign_id: uuid.UUID | None = None
     notes: Annotated[str | None, StringConstraints(strip_whitespace=True, max_length=1000)] = None
 
     @model_validator(mode="after")
     def _scope(self) -> "InvoiceCreate":
+        if self.launch_campaign_id is not None:
+            if self.period is not None or self.campaign_id is not None:
+                raise ValueError("A Launch Campaign invoice covers that campaign only.")
+            return self
+        if self.business_id is None:
+            raise ValueError("Choose a business.")
         if self.period is None and self.campaign_id is None:
             raise ValueError("Choose a month, a campaign, or both.")
         return self
@@ -93,15 +102,28 @@ class InvoiceLine(BaseModel):
     capped: bool
 
 
+class LaunchInvoiceLine(BaseModel):
+    kind: Literal["work", "bonus", "fee"]
+    description: str
+    quantity: int | None = None  # None for the fee
+    unit_paise: int | None = None
+    amount_paise: int
+
+
 class InvoiceOut(BaseModel):
     id: uuid.UUID
     number: str
+    kind: Literal["fees", "launch"]
     business_id: uuid.UUID
     business_name: str
     business_gstin: str | None
     campaign_id: uuid.UUID | None
+    launch_campaign_id: uuid.UUID | None
+    launch_campaign_title: str | None
     period: str | None
-    line_items: list[InvoiceLine]
+    line_items: list[InvoiceLine]  # per-bill fees
+    launch_lines: list[LaunchInvoiceLine]  # Launch Campaign work, bonuses and fee
+    amount_due_paise: int  # still to pay: 0 once paid; Launch payments already made count
     subtotal_paise: int
     tax_bps: int
     tax_paise: int
@@ -122,6 +144,8 @@ class InvoiceListItem(BaseModel):
     business_name: str
     period: str | None
     campaign_id: uuid.UUID | None
+    launch_campaign_id: uuid.UUID | None
+    launch_campaign_title: str | None
     total_paise: int
     status: InvoiceStatus
     issued_at: datetime | None
@@ -131,3 +155,7 @@ class InvoiceListItem(BaseModel):
 
 def lines_from_json(raw: list[Any]) -> list[InvoiceLine]:
     return [InvoiceLine.model_validate(item) for item in raw]
+
+
+def launch_lines_from_json(raw: list[Any]) -> list[LaunchInvoiceLine]:
+    return [LaunchInvoiceLine.model_validate(item) for item in raw]

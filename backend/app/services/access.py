@@ -2,6 +2,11 @@
 
 Convention: 404 when the thing doesn't exist, 403 when it exists but belongs to someone else.
 Admins pass every ownership check.
+
+`lock=True` is for requests that change something: it holds the row until the request finishes, so a
+double click or two people acting at once run one after the other, each seeing the latest state.
+Launch bookings lock their campaign first and then the booking, always in that order: slots can't be
+filled twice, and two requests can't wait for each other forever.
 """
 
 import uuid
@@ -101,14 +106,25 @@ def assert_can_redeem_at(db: Session, user: User, branch_id: uuid.UUID) -> Branc
     return branch
 
 
-def campaign_for(db: Session, user: User, campaign_id: uuid.UUID) -> Campaign:
+def _lock[T](db: Session, row: T) -> T:
+    """Lock a row for this request and reload it, in case it changed while we waited.
+
+    `key_share` still lets others add rows that point at it, such as a visitor's click on a
+    tracking link."""
+    db.refresh(row, with_for_update={"key_share": True, "of": type(row)})
+    return row
+
+
+def campaign_for(
+    db: Session, user: User, campaign_id: uuid.UUID, *, lock: bool = False
+) -> Campaign:
     campaign = db.get(Campaign, campaign_id)
     if campaign is None:
         raise not_found("Campaign")
     if is_admin(user) or (
         user.role == Role.business_owner and campaign.business.owner_user_id == user.id
     ):
-        return campaign
+        return _lock(db, campaign) if lock else campaign
     raise forbidden("This campaign isn't yours.")
 
 
@@ -119,40 +135,47 @@ def my_influencer_profile(db: Session, user: User) -> InfluencerProfile:
     return profile
 
 
-def deal_for(db: Session, user: User, deal_id: uuid.UUID) -> Deal:
+def deal_for(db: Session, user: User, deal_id: uuid.UUID, *, lock: bool = False) -> Deal:
     deal = db.get(Deal, deal_id)
     if deal is None:
         raise not_found("Deal")
-    if is_admin(user):
-        return deal
-    if user.role == Role.business_owner and deal.campaign.business.owner_user_id == user.id:
-        return deal
-    if user.role == Role.influencer and deal.influencer.user_id == user.id:
-        return deal
+    if (
+        is_admin(user)
+        or (user.role == Role.business_owner and deal.campaign.business.owner_user_id == user.id)
+        or (user.role == Role.influencer and deal.influencer.user_id == user.id)
+    ):
+        return _lock(db, deal) if lock else deal
     raise forbidden("This deal isn't yours.")
 
 
-def launch_campaign_for(db: Session, user: User, campaign_id: uuid.UUID) -> LaunchCampaign:
+def launch_campaign_for(
+    db: Session, user: User, campaign_id: uuid.UUID, *, lock: bool = False
+) -> LaunchCampaign:
     campaign = db.get(LaunchCampaign, campaign_id)
     if campaign is None:
         raise not_found("Launch campaign")
     if is_admin(user) or (
         user.role == Role.business_owner and campaign.business.owner_user_id == user.id
     ):
-        return campaign
+        return _lock(db, campaign) if lock else campaign
     raise forbidden("This campaign isn't yours.")
 
 
-def booking_for(db: Session, user: User, booking_id: uuid.UUID) -> LaunchBooking:
+def booking_for(
+    db: Session, user: User, booking_id: uuid.UUID, *, lock: bool = False
+) -> LaunchBooking:
     """The brand that owns the campaign, the page that got the offer, and admins."""
     booking = db.get(LaunchBooking, booking_id)
     if booking is None:
         raise not_found("Booking")
-    if is_admin(user):
-        return booking
-    if user.role == Role.business_owner and booking.campaign.business.owner_user_id == user.id:
-        return booking
-    if user.role == Role.influencer and booking.influencer.user_id == user.id:
+    if (
+        is_admin(user)
+        or (user.role == Role.business_owner and booking.campaign.business.owner_user_id == user.id)
+        or (user.role == Role.influencer and booking.influencer.user_id == user.id)
+    ):
+        if lock:
+            _lock(db, booking.campaign)
+            _lock(db, booking)
         return booking
     raise forbidden("This booking isn't yours.")
 

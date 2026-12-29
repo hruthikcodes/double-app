@@ -111,6 +111,26 @@ export default function AdminLaunchQueuePage() {
               empty="No drafts waiting."
               render={(i) => <span className="text-xs text-muted">{i.note}</span>}
             />
+            {q.invoices_due.length > 0 && (
+              <Card className="lg:col-span-2">
+                <CardHeader
+                  title={`Invoices to create (${q.invoices_due.length})`}
+                  description="These campaigns have ended and some finished work isn't on an invoice yet. Open the campaign to create it."
+                />
+                <ul className="-my-2 divide-y divide-line">
+                  {q.invoices_due.map((c) => (
+                    <li key={c.campaign_id}>
+                      <Link to={`/admin/launch/${c.campaign_id}`} className="flex flex-wrap items-center justify-between gap-3 py-2.5 hover:bg-cream">
+                        <span>
+                          <span className="font-semibold">{c.title}</span> <span className="text-sm text-muted">· {c.business_name}</span>
+                        </span>
+                        <span className="text-sm font-bold">{formatINR(c.amount_paise)}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+            )}
             <Card className="lg:col-span-2">
               <CardHeader title="Campaign money" description="Collect from brands before paying pages; refund what's unused when a campaign ends." />
               {q.funding.length === 0 ? (

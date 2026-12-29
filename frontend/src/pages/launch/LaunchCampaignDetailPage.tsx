@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 
 import {
   Alert,
@@ -20,6 +20,7 @@ import {
   useToast,
 } from "@/components/ui";
 import { useMe } from "@/features/auth/api";
+import { useCreateInvoice, useLaunchInvoices } from "@/features/invoices/api";
 import {
   BOOKING_STATUS_TEXT,
   BOOKING_TONE,
@@ -40,7 +41,7 @@ import {
 import { LaunchResults } from "@/features/launch/LaunchResults";
 import { PlanSummary } from "@/features/launch/PlanSummary";
 import { errorMessage } from "@/lib/api";
-import { formatDate, formatDateTime, formatINR, formatNumber, paiseToRupeesInput, rupeesToPaise } from "@/lib/format";
+import { formatBps, formatDate, formatDateTime, formatINR, formatNumber, paiseToRupeesInput, rupeesToPaise } from "@/lib/format";
 import { bonusForBase } from "@/lib/launchFees";
 import { ACCOUNT_TYPES, LANGUAGES, type AccountType, type Booking, type LaunchCampaign, type LaunchLine } from "@/lib/types";
 
@@ -356,6 +357,61 @@ function BookingsCard({ campaignId }: { campaignId: string }) {
   );
 }
 
+function InvoicesSection({ campaign, isAdmin }: { campaign: LaunchCampaign; isAdmin: boolean }) {
+  const invoices = useLaunchInvoices(campaign.id, isAdmin);
+  const create = useCreateInvoice();
+  const navigate = useNavigate();
+  const toast = useToast();
+  const waiting = campaign.spend.uninvoiced_paise;
+  const items = invoices.data?.items ?? [];
+  if (items.length === 0 && waiting === 0) return null;
+  return (
+    <section className="mt-5" aria-label="Invoices">
+      <h3 className="font-bold">Invoices</h3>
+      {items.length > 0 && (
+        <ul className="divide-y divide-line text-sm">
+          {items.map((inv) => (
+            <li key={inv.id}>
+              <Link
+                to={`${isAdmin ? "/admin" : "/app"}/invoices/${inv.id}`}
+                className="flex flex-wrap items-center justify-between gap-3 py-2 hover:underline"
+              >
+                <span className="font-semibold text-forest">{inv.status === "draft" ? "Draft invoice" : inv.number}</span>
+                <span className="flex items-center gap-3">
+                  <span className="font-bold tabular-nums">{formatINR(inv.total_paise)}</span>
+                  <StatusBadge status={inv.status} />
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      {waiting > 0 && (
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-muted">
+            {formatINR(waiting)} of finished work isn't on an invoice yet{campaign.tax_bps > 0 ? ` (before ${formatBps(campaign.tax_bps)} tax)` : ""}.
+          </p>
+          {isAdmin && (
+            <Button
+              size="sm"
+              variant="secondary"
+              loading={create.isPending}
+              onClick={() =>
+                create.mutate(
+                  { launch_campaign_id: campaign.id },
+                  { onSuccess: (inv) => navigate(`/admin/invoices/${inv.id}`), onError: (e) => toast.error(errorMessage(e)) },
+                )
+              }
+            >
+              Create invoice
+            </Button>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
 function MoneyCard({ campaign, isAdmin }: { campaign: LaunchCampaign; isAdmin: boolean }) {
   const ledger = useLedger(campaign.id);
   const record = useRecordLedger(campaign.id);
@@ -371,7 +427,11 @@ function MoneyCard({ campaign, isAdmin }: { campaign: LaunchCampaign; isAdmin: b
         description="You pay NextBanyan for the campaign; NextBanyan pays the pages within 48 hours of verifying each post and returns what isn't used."
       />
       <dl className="grid grid-cols-2 gap-3 md:grid-cols-3">
-        <Stat label="Owed for delivered work" value={formatINR(s.earned_total_paise)} hint={`${formatINR(s.earned_creator_paise)} pages + ${formatINR(s.earned_fee_paise)} fee`} />
+        <Stat
+          label="Owed for finished work"
+          value={formatINR(s.earned_total_paise + s.tax_paise)}
+          hint={`${formatINR(s.earned_creator_paise)} pages + ${formatINR(s.earned_fee_paise)} fee${s.tax_paise ? ` + ${formatINR(s.tax_paise)} tax` : ""}`}
+        />
         <Stat label="Paid to NextBanyan" value={formatINR(s.funded_paise)} hint={s.refunded_paise ? `after ${formatINR(s.refunded_paise)} refunded` : undefined} />
         <Stat label={s.balance_paise >= 0 ? "Unused balance" : "Still to pay"} value={formatINR(Math.abs(s.balance_paise))} />
         <Stat label="Most still payable" value={formatINR(s.committed_creator_paise)} hint="To pages that said yes" />
@@ -396,6 +456,7 @@ function MoneyCard({ campaign, isAdmin }: { campaign: LaunchCampaign; isAdmin: b
           )
         }
       </QueryState>
+      <InvoicesSection campaign={campaign} isAdmin={isAdmin} />
       {isAdmin && (
         <form
           className="mt-4 grid gap-3 sm:grid-cols-[0.9fr_0.8fr_1.2fr_auto] sm:items-end"
@@ -540,7 +601,7 @@ export default function LaunchCampaignDetailPage() {
             <div className="flex flex-col gap-5">
               <Card>
                 <CardHeader title="Plan" />
-                <PlanSummary plan={c.plan} feeBps={c.fee_bps} budgetPaise={c.budget_paise} />
+                <PlanSummary plan={c.plan} feeBps={c.fee_bps} budgetPaise={c.budget_paise} taxBps={c.tax_bps} />
               </Card>
               <Card>
                 <CardHeader title="Brief" />

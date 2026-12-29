@@ -124,7 +124,7 @@ def replace_draft(
     user: OwnerOrAdmin,
     db: DbSession,
 ) -> LaunchCampaignOut:
-    campaign = access.launch_campaign_for(db, user, campaign_id)
+    campaign = access.launch_campaign_for(db, user, campaign_id, lock=True)
     svc.replace_draft(db, campaign, body, user, client_ip(request))
     db.commit()
     return svc.campaign_out(db, campaign)
@@ -138,7 +138,7 @@ def update_campaign(
     user: OwnerOrAdmin,
     db: DbSession,
 ) -> LaunchCampaignOut:
-    campaign = access.launch_campaign_for(db, user, campaign_id)
+    campaign = access.launch_campaign_for(db, user, campaign_id, lock=True)
     svc.update(db, campaign, body, user, client_ip(request))
     db.commit()
     return svc.campaign_out(db, campaign)
@@ -148,7 +148,7 @@ def update_campaign(
 def launch_campaign(
     campaign_id: uuid.UUID, body: LaunchIn, request: Request, user: OwnerOrAdmin, db: DbSession
 ) -> LaunchCampaignOut:
-    campaign = access.launch_campaign_for(db, user, campaign_id)
+    campaign = access.launch_campaign_for(db, user, campaign_id, lock=True)
     svc.launch(db, campaign, user, client_ip(request))
     db.commit()
     return svc.campaign_out(db, campaign)
@@ -158,7 +158,7 @@ def launch_campaign(
 def complete_campaign(
     campaign_id: uuid.UUID, request: Request, user: OwnerOrAdmin, db: DbSession
 ) -> LaunchCampaignOut:
-    campaign = access.launch_campaign_for(db, user, campaign_id)
+    campaign = access.launch_campaign_for(db, user, campaign_id, lock=True)
     svc.complete(db, campaign, user, client_ip(request))
     db.commit()
     return svc.campaign_out(db, campaign)
@@ -168,7 +168,7 @@ def complete_campaign(
 def cancel_campaign(
     campaign_id: uuid.UUID, request: Request, user: OwnerOrAdmin, db: DbSession
 ) -> LaunchCampaignOut:
-    campaign = access.launch_campaign_for(db, user, campaign_id)
+    campaign = access.launch_campaign_for(db, user, campaign_id, lock=True)
     svc.cancel(db, campaign, user, client_ip(request))
     db.commit()
     return svc.campaign_out(db, campaign)
@@ -178,7 +178,7 @@ def cancel_campaign(
 def add_line(
     campaign_id: uuid.UUID, body: LineAdd, request: Request, user: OwnerOrAdmin, db: DbSession
 ) -> LaunchCampaignOut:
-    campaign = access.launch_campaign_for(db, user, campaign_id)
+    campaign = access.launch_campaign_for(db, user, campaign_id, lock=True)
     svc.add_line(db, campaign, body, user, client_ip(request))
     db.commit()
     return svc.campaign_out(db, campaign)
@@ -193,7 +193,7 @@ def update_line(
     user: OwnerOrAdmin,
     db: DbSession,
 ) -> LaunchCampaignOut:
-    campaign = access.launch_campaign_for(db, user, campaign_id)
+    campaign = access.launch_campaign_for(db, user, campaign_id, lock=True)
     line = svc.line_for(db, campaign, line_id)
     svc.update_line(db, line, body.pages_needed, user, client_ip(request))
     db.commit()
@@ -222,7 +222,7 @@ def invite_pages(
     user: OwnerOrAdmin,
     db: DbSession,
 ) -> InviteResult:
-    campaign = access.launch_campaign_for(db, user, campaign_id)
+    campaign = access.launch_campaign_for(db, user, campaign_id, lock=True)
     line = svc.line_for(db, campaign, line_id)
     if body.group_id is not None:
         group = access.page_group_for(db, user, body.group_id)
@@ -238,7 +238,7 @@ def fill_line(
     campaign_id: uuid.UUID, line_id: uuid.UUID, user: OwnerOrAdmin, db: DbSession
 ) -> InviteResult:
     """Offer the line's open slots to the best-matching pages that haven't been asked yet."""
-    campaign = access.launch_campaign_for(db, user, campaign_id)
+    campaign = access.launch_campaign_for(db, user, campaign_id, lock=True)
     line = svc.line_for(db, campaign, line_id)
     if campaign.status != LaunchStatus.active:
         raise AppError(409, "campaign_not_active", "Launch the campaign first.")
@@ -284,7 +284,7 @@ def campaign_ledger(campaign_id: uuid.UUID, user: OwnerOrAdmin, db: DbSession) -
 def record_ledger(
     campaign_id: uuid.UUID, body: LedgerIn, request: Request, admin: AdminUser, db: DbSession
 ) -> LedgerOut:
-    campaign = access.launch_campaign_for(db, admin, campaign_id)
+    campaign = access.launch_campaign_for(db, admin, campaign_id, lock=True)
     entry = svc.add_ledger_entry(db, campaign, body, admin, client_ip(request))
     db.commit()
     return next(e for e in svc.ledger_out(db, campaign) if e.id == entry.id)
@@ -429,7 +429,7 @@ def _detail(db: DbSession, booking: LaunchBooking, user: CurrentUser) -> Booking
 def accept(
     booking_id: uuid.UUID, request: Request, user: InfluencerUser, db: DbSession
 ) -> BookingDetail:
-    booking = access.booking_for(db, user, booking_id)
+    booking = access.booking_for(db, user, booking_id, lock=True)
     bookings.accept(db, booking, user, client_ip(request))
     return _detail(db, booking, user)
 
@@ -438,7 +438,7 @@ def accept(
 def decline(
     booking_id: uuid.UUID, body: DeclineIn, request: Request, user: InfluencerUser, db: DbSession
 ) -> BookingDetail:
-    booking = access.booking_for(db, user, booking_id)
+    booking = access.booking_for(db, user, booking_id, lock=True)
     bookings.decline(db, booking, user, client_ip(request), body.reason)
     return _detail(db, booking, user)
 
@@ -447,7 +447,7 @@ def decline(
 def withdraw(
     booking_id: uuid.UUID, request: Request, user: OwnerOrAdmin, db: DbSession
 ) -> BookingDetail:
-    booking = access.booking_for(db, user, booking_id)
+    booking = access.booking_for(db, user, booking_id, lock=True)
     bookings.withdraw(db, booking, user, client_ip(request))
     return _detail(db, booking, user)
 
@@ -461,7 +461,7 @@ def submit_draft(
     media_link: Annotated[str | None, Form(max_length=500)] = None,
     files: Annotated[list[UploadFile] | None, File()] = None,
 ) -> BookingDetail:
-    booking = access.booking_for(db, user, booking_id)
+    booking = access.booking_for(db, user, booking_id, lock=True)
     limit = get_settings().max_upload_bytes
     images = [f.file.read(limit + 1) for f in (files or []) if f.filename]
     link = (media_link or "").strip() or None
@@ -501,7 +501,7 @@ def submission_media(
 def review(
     booking_id: uuid.UUID, body: ReviewIn, request: Request, user: OwnerOrAdmin, db: DbSession
 ) -> BookingDetail:
-    booking = access.booking_for(db, user, booking_id)
+    booking = access.booking_for(db, user, booking_id, lock=True)
     bookings.review_draft(db, booking, user, body.decision, body.feedback, client_ip(request))
     return _detail(db, booking, user)
 
@@ -510,7 +510,7 @@ def review(
 def publish(
     booking_id: uuid.UUID, body: PublishIn, request: Request, user: InfluencerUser, db: DbSession
 ) -> BookingDetail:
-    booking = access.booking_for(db, user, booking_id)
+    booking = access.booking_for(db, user, booking_id, lock=True)
     bookings.publish(db, booking, user, body.post_url, client_ip(request))
     return _detail(db, booking, user)
 
@@ -519,7 +519,7 @@ def publish(
 def verify(
     booking_id: uuid.UUID, request: Request, admin: AdminUser, db: DbSession
 ) -> BookingDetail:
-    booking = access.booking_for(db, admin, booking_id)
+    booking = access.booking_for(db, admin, booking_id, lock=True)
     bookings.verify_delivery(db, booking, admin, client_ip(request))
     return _detail(db, booking, admin)
 
@@ -535,7 +535,7 @@ def submit_metrics(
     shares: Annotated[int | None, Form(ge=0, le=2_000_000_000)] = None,
     likes: Annotated[int | None, Form(ge=0, le=2_000_000_000)] = None,
 ) -> BookingDetail:
-    booking = access.booking_for(db, user, booking_id)
+    booking = access.booking_for(db, user, booking_id, lock=True)
     data = file.file.read(get_settings().max_upload_bytes + 1)
     bookings.submit_metrics(
         db, booking, user, views=views, reach=reach, shares=shares, likes=likes, screenshot=data
@@ -559,7 +559,7 @@ def confirm_metrics(
     admin: AdminUser,
     db: DbSession,
 ) -> BookingDetail:
-    booking = access.booking_for(db, admin, booking_id)
+    booking = access.booking_for(db, admin, booking_id, lock=True)
     bookings.confirm_metrics(db, booking, admin, body, client_ip(request))
     return _detail(db, booking, admin)
 
@@ -572,7 +572,7 @@ def record_conversions(
     user: OwnerOrAdmin,
     db: DbSession,
 ) -> BookingDetail:
-    booking = access.booking_for(db, user, booking_id)
+    booking = access.booking_for(db, user, booking_id, lock=True)
     bookings.record_conversions(db, booking, user, body.conversions, client_ip(request))
     return _detail(db, booking, user)
 
@@ -585,7 +585,7 @@ def decide_bonus(
     admin: AdminUser,
     db: DbSession,
 ) -> BookingDetail:
-    booking = access.booking_for(db, admin, booking_id)
+    booking = access.booking_for(db, admin, booking_id, lock=True)
     bookings.decide_bonus(db, booking, admin, body.earned, body.note, client_ip(request))
     return _detail(db, booking, admin)
 
@@ -594,7 +594,7 @@ def decide_bonus(
 def cancel_booking(
     booking_id: uuid.UUID, body: CancelIn, request: Request, admin: AdminUser, db: DbSession
 ) -> BookingDetail:
-    booking = access.booking_for(db, admin, booking_id)
+    booking = access.booking_for(db, admin, booking_id, lock=True)
     bookings.cancel(db, booking, admin, body.reason, client_ip(request))
     return _detail(db, booking, admin)
 
@@ -603,7 +603,7 @@ def cancel_booking(
 def raise_dispute(
     booking_id: uuid.UUID, body: DisputeIn, request: Request, user: CurrentUser, db: DbSession
 ) -> BookingDetail:
-    booking = access.booking_for(db, user, booking_id)
+    booking = access.booking_for(db, user, booking_id, lock=True)
     bookings.raise_dispute(db, booking, user, body.reason, client_ip(request))
     return _detail(db, booking, user)
 
@@ -612,7 +612,7 @@ def raise_dispute(
 def resolve_dispute(
     booking_id: uuid.UUID, body: ResolveIn, request: Request, admin: AdminUser, db: DbSession
 ) -> BookingDetail:
-    booking = access.booking_for(db, admin, booking_id)
+    booking = access.booking_for(db, admin, booking_id, lock=True)
     bookings.resolve_dispute(
         db, booking, admin, body.resolution, body.cancel_booking, client_ip(request)
     )
@@ -631,7 +631,7 @@ def record_payout(
     admin: AdminUser,
     db: DbSession,
 ) -> LaunchPayoutOut:
-    booking = access.booking_for(db, admin, booking_id)
+    booking = access.booking_for(db, admin, booking_id, lock=True)
     payout = bookings.record_payout(db, booking, admin, body, client_ip(request))
     db.commit()
     return bookings.payout_out(payout)

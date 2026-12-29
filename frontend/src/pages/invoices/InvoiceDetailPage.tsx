@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 
-import { Button, ConfirmDialog, QueryState, buttonClasses, useToast } from "@/components/ui";
+import { Alert, Button, ConfirmDialog, QueryState, buttonClasses, useToast } from "@/components/ui";
 import { useMe } from "@/features/auth/api";
 import { type InvoiceAction, useInvoice, useInvoiceAction } from "@/features/invoices/api";
 import { InvoiceDocument } from "@/features/invoices/InvoiceDocument";
 import { errorMessage } from "@/lib/api";
+import { formatINR } from "@/lib/format";
 import type { Invoice } from "@/lib/types";
 
 const ACTIONS: Record<InvoiceAction, { label: string; confirm: string; done: string; danger?: boolean }> = {
@@ -25,8 +26,16 @@ const ACTIONS: Record<InvoiceAction, { label: string; confirm: string; done: str
 
 function actionsFor(inv: Invoice): InvoiceAction[] {
   if (inv.status === "draft") return ["issue", "void"];
+  // Launch campaign invoices are paid from the payments recorded on the campaign.
+  if (inv.kind === "launch") return inv.status === "void" ? [] : ["void"];
   if (inv.status === "issued") return ["mark-paid", "void"];
   return [];
+}
+
+function confirmText(inv: Invoice, action: InvoiceAction): string {
+  if (inv.kind === "launch" && action === "void")
+    return "Void this invoice? Its posts and bonuses can then go on a new one, and payments stay on the campaign. The number is kept for the record.";
+  return ACTIONS[action].confirm;
 }
 
 export default function InvoiceDetailPage() {
@@ -63,6 +72,18 @@ export default function InvoiceDetailPage() {
               </a>
             </div>
           </div>
+          {inv.kind === "launch" && inv.status === "issued" && (
+            <div className="mb-4">
+              <Alert tone="info" title={`${formatINR(inv.amount_due_paise)} still to pay`}>
+                {isAdmin
+                  ? "Record the brand's payment on the campaign. This invoice is marked paid by itself once the payments cover it."
+                  : "Pay NextBanyan by bank transfer or UPI and quote the invoice number. It's marked paid once the money arrives."}{" "}
+                <Link to={`${isAdmin ? "/admin" : "/app"}/launch/${inv.launch_campaign_id}`} className="font-semibold underline">
+                  Open the campaign
+                </Link>
+              </Alert>
+            </div>
+          )}
           <InvoiceDocument invoice={inv} />
           <ConfirmDialog
             open={pending != null}
@@ -83,7 +104,7 @@ export default function InvoiceDetailPage() {
               )
             }
           >
-            {pending && ACTIONS[pending].confirm}
+            {pending && confirmText(inv, pending)}
           </ConfirmDialog>
         </>
       )}

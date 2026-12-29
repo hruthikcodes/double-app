@@ -173,7 +173,9 @@ def test_status_transitions(db: Session, make_user: MakeUser, client_for: Client
     assert c.patch(f"/api/v1/campaigns/{cid}", json={"title": "x"}).status_code == 409
 
     logged = db.scalars(
-        select(AuditLog.data).where(AuditLog.action == "campaign.status_changed")
+        select(AuditLog.data)
+        .where(AuditLog.action == "campaign.status_changed")
+        .order_by(AuditLog.created_at)
     ).all()
     assert [d["new"] for d in logged] == ["active", "paused", "active", "completed"]
 

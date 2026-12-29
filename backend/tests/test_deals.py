@@ -99,7 +99,9 @@ def test_propose_counter_accept_flow(
     assert events[1]["payload"]["commission_bps"] == 1200
     assert events[0]["actor_name"] == "Mona Owner"
 
-    actions = db.scalars(select(AuditLog.action).where(AuditLog.entity_type == "deal")).all()
+    actions = db.scalars(
+        select(AuditLog.action).where(AuditLog.entity_type == "deal").order_by(AuditLog.created_at)
+    ).all()
     assert list(actions) == ["deal.proposed", "deal.countered", "deal.accepted"]
 
     # Can't invite the same influencer again while the deal is open.

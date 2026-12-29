@@ -86,9 +86,7 @@ class LaunchCampaign(IdMixin, TimestampMixin, Base):
         str_enum(ContentRating, "content_rating"), default=ContentRating.general
     )
     launch_date: Mapped[datetime | None]  # e.g. the release day; wave templates count from it
-    budget_paise: Mapped[int] = mapped_column(
-        BigInteger
-    )  # most the brand pays, incl. NextBanyan's fee
+    budget_paise: Mapped[int] = mapped_column(BigInteger)  # most the brand pays, fee included
     # Copied from platform settings at creation, so later changes never touch this campaign.
     fee_bps: Mapped[int]
     offer_expiry_hours: Mapped[int] = mapped_column(default=24)
@@ -223,6 +221,13 @@ class LaunchBooking(IdMixin, TimestampMixin, Base):
     )
     dispute_resolved_at: Mapped[datetime | None]
     dispute_resolution: Mapped[str | None] = mapped_column(Text)
+    # The invoice that charges the brand for the base fee / the bonus (each at most once).
+    base_invoice_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("invoices.id", ondelete="SET NULL"), index=True
+    )
+    bonus_invoice_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("invoices.id", ondelete="SET NULL"), index=True
+    )
 
     campaign: Mapped[LaunchCampaign] = relationship(lazy="joined")
     line: Mapped[LaunchLine] = relationship(lazy="joined")

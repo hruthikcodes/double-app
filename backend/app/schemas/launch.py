@@ -273,7 +273,10 @@ class SpendOut(BaseModel):
     paid_out_paise: int  # paid to pages
     funded_paise: int  # paid by the brand, minus refunds
     refunded_paise: int
-    balance_paise: int  # funded minus owed; positive = unspent
+    tax_paise: int  # on invoices, plus the tax still to come on finished work not invoiced yet
+    invoiced_paise: int  # finished work already on an invoice, before tax (drafts included)
+    uninvoiced_paise: int  # finished work not on any invoice yet, before tax
+    balance_paise: int  # funded minus owed (tax included); positive = unspent
 
 
 class BookingCounts(BaseModel):
@@ -325,6 +328,7 @@ class LaunchCampaignOut(BaseModel):
     waves: list[WaveOut]
     lines: list[LineOut]
     plan: PlanOut
+    tax_bps: int  # today's invoice tax rate; the cap is quoted before tax
     spend: SpendOut
     counts: BookingCounts
 
@@ -701,12 +705,21 @@ class QueueItem(BaseModel):
     note: str | None = None
 
 
+class InvoiceDueItem(BaseModel):
+    """A finished campaign with work that isn't on an invoice yet."""
+
+    campaign_id: uuid.UUID
+    title: str
+    business_name: str
+    amount_paise: int
+
+
 class FundingItem(BaseModel):
     campaign_id: uuid.UUID
     title: str
     business_name: str
     status: LaunchStatus
-    plan_total_paise: int
+    plan_total_paise: int  # tax included
     owed_paise: int
     funded_paise: int
 
@@ -719,6 +732,7 @@ class LaunchQueue(BaseModel):
     payouts_due: list[QueueItem]
     disputes: list[QueueItem]
     funding: list[FundingItem]
+    invoices_due: list[InvoiceDueItem]
 
 
 class LaunchEarningsRow(BaseModel):

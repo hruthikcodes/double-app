@@ -67,12 +67,19 @@ refused, late ones flagged). They then paste the post link and the NextBanyan te
 - The brand dashboard shows posts live and pending, views and shares (with the note that summed
   reach isn't unique reach), results, cost per result, cost per 1,000 views, best pages, daily
   clicks, budget left and money in and out. Best pages can be saved as a group and rebooked (§7⑤).
+- **Invoices** (`services/launch_invoices.py`). The NextBanyan team creates an invoice from the campaign
+  page or the invoice list: verified posts and earned bonuses that aren't on an invoice yet, grouped
+  by kind of page and price, plus the fee. A campaign can have several; the fee on each is the fee
+  on everything invoiced so far minus the fee already charged, so together they always equal what the
+  campaign owes. Tax uses the `invoice_tax_bps` setting and is set aside before any refund. Invoices
+  are marked paid by themselves once the payments recorded on the campaign cover them, oldest first.
+  Voiding one gives its work back; payments stay on the campaign.
 - Disputes can be raised by either side and resolved by the NextBanyan team (optionally cancelling the
   booking, which frees the slot for another page).
 
 **Operations.** Admins get a Launch queue: payouts due (with the page's UPI ID), posts to verify,
-insights to confirm, held bonuses, disputes, drafts waiting and campaign money to collect or
-refund. The hourly verification job also expires offers, decides bonuses and sends reminders.
+insights to confirm, held bonuses, disputes, drafts waiting, invoices to create and campaign money
+to collect or refund. The hourly verification job also expires offers, decides bonuses and sends reminders.
 
 **Public site.** `/launch` explains the product with the brief's calculator (Movie / Car launch /
 Cosmetics), the page owner's offer, the flow, the earning model for meme pages, the industry table,
@@ -103,8 +110,6 @@ safeguards and pricing. The home page introduces the three products.
 - **Instagram Graph API** for publishing and insights: needs a Meta app and review.
 - **Payment gateway and automated payouts** (e.g. RazorpayX): talk to a CA first about GST on the
   full invoice and TDS on page payouts; collect PAN when payouts cross the TDS threshold.
-- **Launch Campaign invoices.** The existing invoices cover Local Promotions fees. For now the
-  ledger records what the brand paid and what was refunded.
 - **Email/WhatsApp notifications.** In-app only, like the rest of NextBanyan.
 
 ## Running it locally

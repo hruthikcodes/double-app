@@ -373,6 +373,7 @@ def list_invoices(
     params: PageParams = Depends(page_params),
     business_id: uuid.UUID | None = None,
     status: InvoiceStatus | None = None,
+    launch_campaign_id: uuid.UUID | None = None,
 ) -> Page[InvoiceListItem]:
     stmt = (
         select(Invoice, Business.name)
@@ -383,10 +384,12 @@ def list_invoices(
         stmt = stmt.where(Invoice.business_id == business_id)
     if status is not None:
         stmt = stmt.where(Invoice.status == status)
+    if launch_campaign_id is not None:
+        stmt = stmt.where(Invoice.launch_campaign_id == launch_campaign_id)
     total = db.scalar(select(func.count()).select_from(stmt.order_by(None).subquery())) or 0
     rows = db.execute(stmt.limit(params.page_size).offset(params.offset)).all()
     return Page(
-        items=[invoice_svc.list_item(i, name) for i, name in rows],
+        items=invoice_svc.list_items(db, [(i, name) for i, name in rows]),
         total=total,
         page=params.page,
         page_size=params.page_size,
@@ -401,7 +404,8 @@ def _invoice_action(action: str) -> Callable[..., InvoiceOut]:
     def handler(
         invoice_id: uuid.UUID, request: Request, admin: AdminUser, db: DbSession
     ) -> InvoiceOut:
-        invoice = fn(db, admin, invoice_svc.get_invoice(db, invoice_id), client_ip(request))
+        invoice = invoice_svc.get_invoice(db, invoice_id, lock=True)
+        fn(db, admin, invoice, client_ip(request))
         db.commit()
         return invoice_svc.invoice_out(db, invoice)
 
